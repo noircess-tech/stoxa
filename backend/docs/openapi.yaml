@@ -1,0 +1,306 @@
+openapi: 3.1.0
+info:
+  title: STOXA API
+  version: 0.1.0
+  description: The health endpoint is live. Operations marked planned are onboarding contract drafts.
+paths:
+  /api/health:
+    get:
+      summary: Check API and database availability
+      responses:
+        '200':
+          description: The API and database are available.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    const: ok
+                  database:
+                    const: connected
+        '503':
+          description: The API cannot connect to the database.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    const: unavailable
+                  database:
+                    const: disconnected
+  /api/auth/organisation/signup:
+    post:
+      operationId: createOrganisationOwnerAccount
+      summary: Create an account and request email verification
+      x-implementation-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerSignup'
+      responses:
+        '202':
+          description: Continue to email verification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailVerificationChallenge'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/auth/organisation/email-verification/verify:
+    post:
+      operationId: verifyOrganisationOwnerEmail
+      summary: Verify the six-digit email code
+      x-implementation-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId, code]
+              properties:
+                challengeId: { type: string }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Establishes a restricted organisation setup session.
+          headers:
+            Set-Cookie:
+              description: Restricted organisation session for the web client.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifiedOwnerAccount'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/auth/organisation/email-verification/resend:
+    post:
+      operationId: resendOrganisationOwnerVerification
+      summary: Replace the prior email verification code
+      x-implementation-status: planned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId]
+              properties:
+                challengeId: { type: string }
+      responses:
+        '202':
+          description: A new challenge replaces the previous active challenge.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailVerificationChallenge'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/organisations:
+    post:
+      operationId: registerOrganisation
+      summary: Register an organisation for a verified account
+      x-implementation-status: planned
+      security:
+        - OrganisationSession: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganisationRegistration'
+      responses:
+        '201':
+          description: Organisation and Owner membership created in the same operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganisationRegistered'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/subscription/plans:
+    get:
+      operationId: listSubscriptionPlans
+      summary: List published subscription plans
+      x-implementation-status: planned
+      responses:
+        '200':
+          description: Published plan catalogue.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlanSummary'
+  /api/organisations/{organisationId}/onboarding:
+    get:
+      operationId: getOrganisationOnboarding
+      summary: Find the last incomplete onboarding step
+      x-implementation-status: planned
+      security:
+        - OrganisationSession: []
+      parameters:
+        - name: organisationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The authorised organisation's onboarding progress.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingProgress'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    OrganisationSession:
+      type: apiKey
+      in: cookie
+      name: stoxa_organisation_session
+    PlatformSession:
+      type: apiKey
+      in: cookie
+      name: stoxa_platform_session
+    CsrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+  responses:
+    InvalidRequest:
+      description: Request data or challenge is invalid, expired, or already used.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthenticated:
+      description: The required session is absent or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: The session lacks the required organisation scope or verification.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: The current attempt or resend limit has been reached.
+      headers:
+        Retry-After:
+          description: Seconds before the client should retry.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    OwnerSignup:
+      type: object
+      required: [firstName, lastName, email, phoneNumber, password, termsAccepted]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        phoneNumber: { type: string }
+        password: { type: string, writeOnly: true }
+        termsAccepted: { const: true }
+    EmailVerificationChallenge:
+      type: object
+      required: [challengeId, expiresAt, nextStep]
+      properties:
+        challengeId: { type: string }
+        expiresAt: { type: string, format: date-time }
+        nextStep: { const: VERIFY_EMAIL }
+    VerifiedOwnerAccount:
+      type: object
+      required: [accountStatus, emailVerified, nextStep, csrfToken]
+      properties:
+        accountStatus: { const: ACTIVE }
+        emailVerified: { const: true }
+        nextStep: { const: REGISTER_ORGANISATION }
+        csrfToken: { type: string }
+    OrganisationRegistration:
+      type: object
+      required: [name, type, industry, countryCode, businessEmail, businessPhone, businessAddress]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        industry: { type: string }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        businessEmail: { type: string, format: email }
+        businessPhone: { type: string }
+        businessAddress: { type: string }
+        registrationNumber: { type: string }
+        taxIdentificationNumber: { type: string }
+    OrganisationRegistered:
+      type: object
+      required: [organisationId, membership, onboarding]
+      properties:
+        organisationId: { type: string }
+        membership:
+          type: object
+          required: [role, status]
+          properties:
+            role: { const: OWNER }
+            status: { const: ACTIVE }
+        onboarding:
+          allOf:
+            - $ref: '#/components/schemas/OnboardingProgress'
+            - type: object
+              properties:
+                nextStep: { const: CHOOSE_PLAN }
+    OnboardingProgress:
+      type: object
+      required: [nextStep, completedAt]
+      properties:
+        nextStep:
+          enum: [CHOOSE_PLAN, COMPLETE_PAYMENT, ORGANISATION_PROFILE, BUSINESS_LOCATIONS, MODULE_CONFIGURATION, TEAM_INVITATIONS, REVIEW_SETUP, COMPLETE]
+        completedAt: { type: [string, 'null'], format: date-time }
+    PlanSummary:
+      type: object
+      required: [code, name, currency, monthlyPriceMinor, annualDiscountBps, includedUsers, moduleCodes]
+      properties:
+        code: { enum: [STARTER, GROWTH, BUSINESS, ENTERPRISE] }
+        name: { type: string }
+        currency: { type: string }
+        monthlyPriceMinor: { type: integer, minimum: 0 }
+        annualDiscountBps: { type: integer, minimum: 0, maximum: 10000 }
+        includedUsers: { type: integer, minimum: 0 }
+        extraUserPriceMinor: { type: [integer, 'null'], minimum: 0 }
+        moduleCodes:
+          type: array
+          items:
+            enum: [POINT_OF_SALE, INVENTORY, SALES, PRODUCT, PROCUREMENT, CRM, FINANCE, WAREHOUSE, SRM, LOGISTICS, HUMAN_RESOURCES, PROJECT]

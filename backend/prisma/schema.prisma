@@ -1,0 +1,413 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Portal {
+  ORGANISATION
+  PLATFORM
+}
+
+enum AccountStatus {
+  INVITED
+  EMAIL_VERIFICATION_PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum PlatformRole {
+  SUPER_ADMIN
+  PLATFORM_ADMIN
+  FINANCE_ADMIN
+  SUPPORT_ADMIN
+}
+
+enum OrganisationRole {
+  OWNER
+  ADMIN
+  MANAGER
+  STAFF
+  VIEWER
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum InvitationStatus {
+  PENDING
+  OTP_VERIFIED
+  PROFILE_PENDING
+  PASSWORD_PENDING
+  SECURITY_PENDING
+  ACCEPTED
+  REVOKED
+}
+
+enum ChallengePurpose {
+  INVITATION
+  EMAIL_VERIFICATION
+  RECOVERY
+}
+
+enum SessionKind {
+  SETUP
+  AUTHENTICATED
+}
+
+enum MfaMethod {
+  PASSKEY
+  AUTHENTICATOR_APP
+}
+
+enum PlanCode {
+  STARTER
+  GROWTH
+  BUSINESS
+  ENTERPRISE
+}
+
+enum ModuleCode {
+  POINT_OF_SALE
+  INVENTORY
+  SALES
+  PRODUCT
+  PROCUREMENT
+  CRM
+  FINANCE
+  WAREHOUSE
+  SRM
+  LOGISTICS
+  HUMAN_RESOURCES
+  PROJECT
+}
+
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+}
+
+enum SubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  SUSPENDED
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  MPESA
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+enum OnboardingStep {
+  CHOOSE_PLAN
+  COMPLETE_PAYMENT
+  ORGANISATION_PROFILE
+  BUSINESS_LOCATIONS
+  MODULE_CONFIGURATION
+  TEAM_INVITATIONS
+  REVIEW_SETUP
+  COMPLETE
+}
+
+model Account {
+  id              String        @id @default(cuid())
+  email           String        @unique
+  firstName       String?
+  lastName        String?
+  phoneNumber     String?
+  jobTitle        String?
+  profilePhotoUrl String?
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  termsAcceptedAt DateTime?
+  status          AccountStatus @default(EMAIL_VERIFICATION_PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  sessions            Session[]
+  challenges          AuthChallenge[]
+  mfaFactors          MfaFactor[]
+  recoveryCodes       MfaRecoveryCode[]
+  platformRole        PlatformRoleAssignment?
+  memberships         OrganisationMembership[]
+  receivedInvitations Invitation[]             @relation("InvitationRecipient")
+  sentInvitations     Invitation[]             @relation("InvitationSender")
+  auditEvents         AuditEvent[]
+}
+
+model Session {
+  id           String      @id @default(cuid())
+  tokenHash    String      @unique
+  portal       Portal
+  kind         SessionKind
+  accountId    String
+  invitationId String?
+  createdAt    DateTime    @default(now())
+  lastSeenAt   DateTime    @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+
+  account    Account     @relation(fields: [accountId], references: [id])
+  invitation Invitation? @relation(fields: [invitationId], references: [id])
+
+  @@index([accountId, portal, revokedAt])
+}
+
+model AuthChallenge {
+  id            String           @id @default(cuid())
+  accountId     String
+  invitationId  String?
+  portal        Portal
+  purpose       ChallengePurpose
+  verifier      String
+  attempts      Int              @default(0)
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  invalidatedAt DateTime?
+  createdAt     DateTime         @default(now())
+
+  account    Account     @relation(fields: [accountId], references: [id])
+  invitation Invitation? @relation(fields: [invitationId], references: [id])
+
+  @@index([accountId, portal, purpose, expiresAt])
+  @@index([invitationId])
+}
+
+model MfaFactor {
+  id               String    @id @default(cuid())
+  accountId        String
+  method           MfaMethod
+  credentialId     String?   @unique
+  publicKey        Bytes?
+  signatureCounter Int?
+  encryptedSecret  String?
+  verifiedAt       DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+}
+
+model MfaRecoveryCode {
+  id         String    @id @default(cuid())
+  accountId  String
+  codeHash   String
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, consumedAt])
+}
+
+model PlatformRoleAssignment {
+  accountId   String       @id
+  role        PlatformRole
+  activatedAt DateTime?
+  suspendedAt DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime     @default(now())
+
+  account Account @relation(fields: [accountId], references: [id])
+}
+
+model Invitation {
+  id                 String            @id @default(cuid())
+  portal             Portal
+  recipientId        String
+  createdByAccountId String?
+  organisationId     String?
+  platformRole       PlatformRole?
+  organisationRole   OrganisationRole?
+  locationIds        String[]          @default([])
+  status             InvitationStatus  @default(PENDING)
+  acceptedAt         DateTime?
+  createdAt          DateTime          @default(now())
+
+  recipient    Account         @relation("InvitationRecipient", fields: [recipientId], references: [id])
+  createdBy    Account?        @relation("InvitationSender", fields: [createdByAccountId], references: [id])
+  organisation Organisation?   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  challenges   AuthChallenge[]
+  sessions     Session[]
+
+  @@index([recipientId, portal, status])
+  @@index([organisationId])
+}
+
+model Organisation {
+  id                      String   @id @default(cuid())
+  name                    String
+  type                    String?
+  industry                String?
+  countryCode             String?
+  businessEmail           String?
+  businessPhone           String?
+  businessAddress         String?
+  registrationNumber      String?
+  taxIdentificationNumber String?
+  logoUrl                 String?
+  defaultCurrency         String?
+  timezone                String?
+  financialYearStartMonth Int?
+  financialYearStartDay   Int?
+  taxSettings             Json?
+  createdAt               DateTime @default(now())
+
+  memberships          OrganisationMembership[]
+  invitations          Invitation[]
+  locations            BusinessLocation[]
+  subscription         Subscription?
+  onboarding           OnboardingProgress?
+  moduleConfigurations OrganisationModuleConfiguration[]
+  auditEvents          AuditEvent[]
+}
+
+model OrganisationMembership {
+  id             String           @id @default(cuid())
+  organisationId String
+  accountId      String
+  role           OrganisationRole
+  status         MembershipStatus @default(PENDING)
+  createdAt      DateTime         @default(now())
+
+  organisation Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  account      Account              @relation(fields: [accountId], references: [id])
+  locations    MembershipLocation[]
+
+  @@unique([organisationId, accountId])
+  @@unique([organisationId, id])
+  @@index([accountId, status])
+}
+
+model BusinessLocation {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  type           String?
+  address        String?
+  createdAt      DateTime @default(now())
+
+  organisation Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  memberships  MembershipLocation[]
+
+  @@unique([organisationId, id])
+}
+
+model MembershipLocation {
+  organisationId String
+  membershipId   String
+  locationId     String
+
+  membership OrganisationMembership @relation(fields: [organisationId, membershipId], references: [organisationId, id], onDelete: Cascade)
+  location   BusinessLocation       @relation(fields: [organisationId, locationId], references: [organisationId, id], onDelete: Cascade)
+
+  @@id([membershipId, locationId])
+  @@index([organisationId, membershipId])
+  @@index([organisationId, locationId])
+}
+
+model SubscriptionPlan {
+  id                  String       @id @default(cuid())
+  code                PlanCode     @unique
+  name                String
+  currency            String
+  monthlyPriceMinor   Int
+  annualDiscountBps   Int
+  includedUsers       Int
+  extraUserPriceMinor Int?
+  moduleCodes         ModuleCode[] @default([])
+  publishedAt         DateTime?
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  organisationId     String             @unique
+  planId             String
+  billingCycle       BillingCycle
+  status             SubscriptionStatus @default(PENDING_PAYMENT)
+  additionalUsers    Int                @default(0)
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime           @default(now())
+
+  organisation Organisation     @relation(fields: [organisationId], references: [id])
+  plan         SubscriptionPlan @relation(fields: [planId], references: [id])
+  payments     PaymentAttempt[]
+
+  @@index([planId])
+}
+
+model PaymentAttempt {
+  id                String        @id @default(cuid())
+  subscriptionId    String
+  method            PaymentMethod
+  status            PaymentStatus @default(PENDING)
+  amountMinor       Int
+  currency          String
+  idempotencyKey    String
+  providerReference String?
+  confirmedAt       DateTime?
+  createdAt         DateTime      @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@unique([subscriptionId, idempotencyKey])
+  @@unique([method, providerReference])
+}
+
+model OnboardingProgress {
+  organisationId String         @id
+  nextStep       OnboardingStep @default(CHOOSE_PLAN)
+  completedAt    DateTime?
+  updatedAt      DateTime       @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+}
+
+model OrganisationModuleConfiguration {
+  organisationId String
+  module         ModuleCode
+  settings       Json
+  configuredAt   DateTime?
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@id([organisationId, module])
+}
+
+model AuditEvent {
+  id             String   @id @default(cuid())
+  actorAccountId String?
+  organisationId String?
+  portal         Portal
+  action         String
+  createdAt      DateTime @default(now())
+
+  actor        Account?      @relation(fields: [actorAccountId], references: [id], onDelete: SetNull)
+  organisation Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+
+  @@index([organisationId, createdAt])
+  @@index([actorAccountId, createdAt])
+}

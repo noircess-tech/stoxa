@@ -1,0 +1,33 @@
+{
+  "name": "stoxa-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "lint": "eslint .",
+    "db:setup": "prisma migrate deploy && prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:start": "prisma dev --name stoxa --port 51213 --db-port 51214 --shadow-db-port 51215 --detach",
+    "db:stop": "prisma dev stop stoxa"
+  },
+  "dependencies": {
+    "@prisma/client": "7.10.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.0.1",
+    "globals": "^17.14.0",
+    "prisma": "7.10.1"
+  },
+  "engines": {
+    "node": ">=24.3.0"
+  }
+}

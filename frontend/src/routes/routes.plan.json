@@ -1,0 +1,129 @@
+{
+  "status": "planned",
+  "sourceRoot": "frontend/src",
+  "groups": {
+    "public": [
+      {
+        "path": "/",
+        "page": "modules/landing/pages/LandingPage.jsx"
+      },
+      {
+        "path": "/features",
+        "page": "modules/landing/pages/FeaturesPage.jsx"
+      },
+      {
+        "path": "/pricing",
+        "page": "modules/landing/pages/PricingPage.jsx"
+      },
+      {
+        "path": "/about",
+        "page": "modules/landing/pages/AboutPage.jsx"
+      }
+    ],
+    "authentication": [
+      {
+        "path": "/auth/register",
+        "page": "modules/authentication/pages/RegisterPage.jsx"
+      },
+      {
+        "path": "/auth/verify-email",
+        "page": "modules/authentication/pages/VerifyEmailPage.jsx"
+      },
+      {
+        "path": "/auth/login",
+        "page": "modules/authentication/pages/LoginPage.jsx"
+      },
+      {
+        "path": "/auth/forgot-password",
+        "page": "modules/authentication/pages/ForgotPasswordPage.jsx"
+      },
+      {
+        "path": "/auth/verify-reset",
+        "page": "modules/authentication/pages/VerifyResetOTPPage.jsx"
+      },
+      {
+        "path": "/auth/reset-password",
+        "page": "modules/authentication/pages/ResetPasswordPage.jsx"
+      }
+    ],
+    "onboarding": [
+      {
+        "path": "/onboarding/organisation",
+        "page": "modules/organisation-onboarding/pages/OrganisationRegistrationPage.jsx"
+      },
+      {
+        "path": "/onboarding/organisation/review",
+        "page": "modules/organisation-onboarding/pages/OrganisationReviewPage.jsx"
+      },
+      {
+        "path": "/onboarding/subscription",
+        "page": "modules/subscriptions/pages/SubscriptionSelectionPage.jsx"
+      },
+      {
+        "path": "/onboarding/subscription/review",
+        "page": "modules/subscriptions/pages/SubscriptionReviewPage.jsx"
+      },
+      {
+        "path": "/onboarding/checkout",
+        "page": "modules/payments/pages/CheckoutPage.jsx"
+      },
+      {
+        "path": "/onboarding/payment/processing",
+        "page": "modules/payments/pages/PaymentProcessingPage.jsx"
+      },
+      {
+        "path": "/onboarding/payment/success",
+        "page": "modules/payments/pages/PaymentSuccessPage.jsx"
+      },
+      {
+        "path": "/onboarding/payment/failed",
+        "page": "modules/payments/pages/PaymentFailedPage.jsx"
+      },
+      {
+        "path": "/onboarding/payment/pending",
+        "page": "modules/payments/pages/PaymentPendingPage.jsx"
+      },
+      {
+        "path": "/onboarding/status",
+        "page": "modules/activation/pages/OnboardingStatusPage.jsx"
+      }
+    ],
+    "account": [
+      {
+        "path": "/account/subscription",
+        "page": "modules/subscriptions/pages/SubscriptionDetailsPage.jsx"
+      },
+      {
+        "path": "/account/sessions",
+        "page": "modules/sessions/pages/SessionsPage.jsx"
+      }
+    ],
+    "platformAdmin": [
+      {
+        "path": "/admin/login",
+        "page": "modules/admin-authentication/pages/AdminLoginPage.jsx"
+      },
+      {
+        "path": "/admin/first-time-login",
+        "page": "modules/admin-authentication/pages/AdminFirstTimeLoginPage.jsx"
+      },
+      {
+        "path": "/admin/verify-otp",
+        "page": "modules/admin-authentication/pages/AdminOTPVerificationPage.jsx"
+      },
+      {
+        "path": "/admin/setup/profile",
+        "page": "modules/admin-authentication/pages/AdminProfileSetupPage.jsx"
+      },
+      {
+        "path": "/admin/setup/password",
+        "page": "modules/admin-authentication/pages/AdminPasswordSetupPage.jsx"
+      },
+      {
+        "path": "/admin/setup/activation",
+        "page": "modules/admin-authentication/pages/AdminActivationPage.jsx"
+      }
+    ]
+  },
+  "notFoundPage": "modules/landing/pages/NotFoundPage.jsx"
+}
