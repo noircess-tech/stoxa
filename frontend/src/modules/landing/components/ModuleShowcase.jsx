@@ -14,11 +14,10 @@ export default function ModuleShowcase() {
 
   return (
     <section id="modules" tabIndex={-1} aria-labelledby="modules-title"
-      className="mt-[clamp(2.5rem,7vw,5rem)] scroll-mt-6 focus-visible:outline-2
-        focus-visible:outline-offset-4 focus-visible:outline-[#6926a4]">
+      className="section-spacing scroll-mt-6 focus-visible:outline-2
+        focus-visible:outline-offset-4 focus-visible:outline-accent">
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <h2 id="modules-title" className="text-[clamp(1.9rem,4.5vw,3.4rem)] leading-[1.05]
-          font-[740] tracking-[-0.05em] text-balance">
+        <h2 id="modules-title" className="section-heading">
           Explore STOXA modules
         </h2>
         <button
@@ -33,8 +32,8 @@ export default function ModuleShowcase() {
       </div>
 
       <ul className={`mt-5 ${cardGrid}`} aria-label="Featured STOXA modules">
-        {featuredModules.map(({ name, description }) => (
-          <li key={name}><ModuleCard name={name} description={description} /></li>
+        {featuredModules.map(module => (
+          <li key={module.name}><ModuleCard module={module} /></li>
         ))}
       </ul>
 
@@ -51,8 +50,8 @@ export default function ModuleShowcase() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
               >
-                {additionalModules.map(({ name, description }) => (
-                  <li key={name}><ModuleCard name={name} description={description} /></li>
+                {additionalModules.map(module => (
+                  <li key={module.name}><ModuleCard module={module} /></li>
                 ))}
               </m.ul>
             )}

@@ -4,7 +4,7 @@ export default function RegistrationStepper({ activeStep }) {
   const currentIndex = registrationSteps.findIndex(step => step.id === activeStep)
 
   return (
-    <nav className="registration-progress" aria-label="Registration progress">
+    <nav className="registration-progress public-glass" aria-label="Registration progress">
       <ol>
         {registrationSteps.map((step, index) => (
           <li key={step.id} aria-current={index === currentIndex ? 'step' : undefined}

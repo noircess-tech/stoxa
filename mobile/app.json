@@ -3,8 +3,18 @@
     "name": "STOXA",
     "slug": "stoxa",
     "version": "0.1.0",
-    "platforms": ["android", "ios"],
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "orientation": "portrait",
-    "icon": "./assets/icons/stoxa-app-icon.png"
+    "icon": "./assets/icons/stoxa-app-icon.png",
+    "plugins": [
+      ["expo-splash-screen", {
+        "image": "./assets/icons/stoxa-app-icon.png",
+        "imageWidth": 144,
+        "backgroundColor": "#F7F5FB"
+      }]
+    ]
   }
 }

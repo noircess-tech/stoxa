@@ -13,3 +13,27 @@ Open `http://localhost:5173`. Vite forwards `/api` to the local API on port `400
 Set `VITE_API_URL` in `.env` when the API uses a different origin.
 
 Run `npm run lint` to check the source and `npm run build` to build the site.
+
+## Public form integration
+
+Connect the forms to the backend API using `VITE_API_URL` or the same-origin `/api` routes.
+
+- `POST /api/public/contact` accepts `submissionId`, `name`, `email`, `subject`, and `message` as JSON. The frontend reuses the UUID `submissionId` when retrying an unchanged message.
+- `POST /api/public/waitlist` accepts `email` as JSON.
+- Both forms expect a successful HTTP status and `{ "status": "received" }` before they clear the form and show confirmation. Return HTTP 400 with `{ "error": "…" }` for a validation error. Other failures keep the entered values and allow a retry.
+
+## Design system
+
+The Tailwind theme in `src/index.css` defines the STOXA palette and shared UI styles.
+
+- Use `bg-canvas` for the midnight black page background and `text-heading` for ivory headings. Use `text-body` for supporting copy and `text-accent` for lavender emphasis.
+- Use `public-glass` for clear tinted panels, `public-raised` for module cards, and `public-inset` for recessed surfaces.
+- Use `public-action` with `public-action-primary` or `public-action-secondary` for controls. Use `section-heading` and `section-spacing` to keep sections consistent.
+
+## Registration and legal documents
+
+Web registration requires at least eight characters, including uppercase and lowercase letters, a number and a symbol. Password confirmation stays in the form.
+
+The effective Terms and Conditions, Privacy Policy and Data Processing Agreement are available under `/legal/`. The service order identifies the operator and the applicable schedules. Registration asks users to accept the terms separately from the privacy notice and any optional marketing consent.
+
+Set `VITE_API_URL` to connect to the backend team's API, or serve its `/api` routes alongside the frontend. Registration sends owner details, the password and `termsAccepted` to `POST /api/auth/organisation/signup`. Verify Email uses the challenge returned by the API and calls `POST /api/auth/organisation/email-verification/verify` or `/resend`. The backend records acceptance and controls account creation, verification email delivery and session cookies.
