@@ -15,7 +15,7 @@ export default function RegistrationLayout() {
   return (
     <main className="registration-layout">
       <RegistrationStepper activeStep={activeStep} />
-      <section className="registration-panel">
+      <section className="registration-panel public-glass">
         <Outlet />
       </section>
     </main>

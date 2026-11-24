@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
   createPreviewAccount,
-  firstAvailableStep,
   initialRegistration,
   registerPreviewOrganisation,
   registrationSteps,
@@ -12,10 +11,11 @@ import {
 import { previewPlans } from '../../../shared/onboarding/plans.mjs'
 import { Wordmark } from '../components/ui/RegistrationControls.jsx'
 import CreateAccountScreen from '../features/authentication/screens/RegisterScreen.jsx'
+import LoginScreen from '../features/authentication/screens/LoginScreen.jsx'
 import VerifyEmailScreen from '../features/authentication/screens/VerifyEmailScreen.jsx'
 import OrganisationDetailsScreen from '../features/organisation-onboarding/screens/OrganisationRegistrationScreen.jsx'
 import PlanSelectionScreen from '../features/subscriptions/screens/SubscriptionSelectionScreen.jsx'
-import LandingScreen from '../features/welcome/screens/WelcomeScreen.jsx'
+import WelcomeScreen from '../features/welcome/screens/WelcomeScreen.jsx'
 
 function backStep(step) {
   const index = registrationSteps.findIndex(item => item.id === step)
@@ -50,8 +50,15 @@ export default function RegistrationNavigator() {
     }
   }
 
+  if (step === 'landing') {
+    return <WelcomeScreen onSignIn={() => setStep('login')} onRegister={() => setStep('account')} />
+  }
+
   let screen
   switch (step) {
+    case 'login':
+      screen = <LoginScreen onBack={back} />
+      break
     case 'account':
       screen = <CreateAccountScreen account={state.account} onBack={back}
         onSubmit={values => apply(createPreviewAccount(state, values), 'verify')} />
@@ -75,16 +82,13 @@ export default function RegistrationNavigator() {
       screen = <PlanSelectionScreen organisation={state.organisation} selectedPlan={state.selectedPlan}
         onBack={back} onChoose={choose} />
       break
-    default:
-      screen = <LandingScreen resume={Boolean(state.account)}
-        onStart={() => setStep(firstAvailableStep(state))} />
   }
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <Wordmark />
-        <Text style={styles.preview}>Preview mode</Text>
+        {stepIndex >= 0 && <Text style={styles.preview}>Preview mode</Text>}
       </View>
       <ScrollView key={step} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {stepIndex >= 0 && (

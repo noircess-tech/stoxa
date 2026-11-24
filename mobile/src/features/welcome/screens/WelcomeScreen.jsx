@@ -1,15 +1,18 @@
-import { Text, View } from 'react-native'
-import { Action, registrationStyles as styles } from '../../../components/ui/RegistrationControls.jsx'
+import { StyleSheet, View } from 'react-native'
+import { Action } from '../../../components/ui/RegistrationControls.jsx'
 
-export default function LandingScreen({ onStart, resume }) {
+export default function WelcomeScreen({ onSignIn, onRegister }) {
   return (
-    <>
-      <Text accessibilityRole="header" style={styles.title}>Set up your organisation</Text>
-      <Text style={styles.intro}>Create an account, add your business details, and find a plan for your team.</Text>
-      <Action onPress={onStart}>{resume ? 'Resume setup' : 'Get started'}</Action>
-      <View style={{ marginTop: 12 }}>
-        <Text style={styles.muted}>Use sample details in this preview.</Text>
+    <View style={styles.screen}>
+      <View style={styles.actions}>
+        <Action secondary onPress={onSignIn}>Sign In</Action>
+        <Action onPress={onRegister}>Register</Action>
       </View>
-    </>
+    </View>
   )
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
+  actions: { width: '100%', maxWidth: 320, gap: 12 },
+})

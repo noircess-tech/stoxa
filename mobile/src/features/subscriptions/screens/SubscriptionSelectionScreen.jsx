@@ -10,7 +10,7 @@ export default function PlanSelectionScreen({ organisation, selectedPlan, onBack
   return (
     <>
       <Text accessibilityRole="header" style={styles.title}>Choose a plan</Text>
-      <Text style={styles.intro}>Compare the proposed plans for {organisation.name}.</Text>
+      <Text style={styles.intro}>Compare the plans for {organisation.name}.</Text>
       <View accessibilityRole="radiogroup">
         {previewPlans.map(plan => (
           <Pressable key={plan.code} accessibilityRole="radio" accessibilityState={{ checked: plan.code === choice }}

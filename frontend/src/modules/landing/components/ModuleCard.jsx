@@ -1,9 +1,15 @@
-export default function ModuleCard({ name, description }) {
+import ModuleIcon from './ModuleIcon.jsx'
+
+export default function ModuleCard({ module, heading: Heading = 'h3' }) {
+  const { name, description, icon } = module
+
   return (
-    <article className="h-full rounded-2xl border border-[#e8dcf1] bg-white/75 p-5
-      shadow-[inset_0_1px_0_white] sm:p-6">
-      <h3 className="text-lg leading-snug font-bold text-[#481474]">{name}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-[#51445e]">{description}</p>
+    <article className="public-raised h-full rounded-card p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <ModuleIcon icon={icon} />
+        <Heading className="text-lg leading-snug font-bold text-heading">{name}</Heading>
+      </div>
+      <p className="mt-2 text-sm leading-relaxed text-body/90">{description}</p>
     </article>
   )
 }

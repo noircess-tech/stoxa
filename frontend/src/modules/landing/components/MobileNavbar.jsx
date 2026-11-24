@@ -1,7 +1,7 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getStartedLink, publicNavigationLinks } from '../data/navigation.js'
+import { getStartedLink, publicNavigationLinks, signInLink } from '../data/navigation.js'
 
 export default function MobileNavbar() {
   const [isOpen, setIsOpen] = useState(false)
@@ -34,11 +34,14 @@ export default function MobileNavbar() {
         ref={menuToggle}
         aria-expanded={isOpen}
         aria-controls={menuId}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#d8c9e6]
-          bg-white/75 px-4 text-sm font-semibold text-[#481474] hover:bg-white"
+        aria-label={isOpen ? 'Close menu' : 'Open menu'}
+        className="public-action public-action-secondary size-12 cursor-pointer p-0"
         onClick={() => setIsOpen(open => !open)}
       >
-        {isOpen ? 'Close menu' : 'Menu'}
+        <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d={isOpen ? 'm6 6 12 12M18 6 6 18' : 'M4 6h16M4 12h16M4 18h16'} />
+        </svg>
       </button>
 
       <LazyMotion features={domAnimation}>
@@ -52,21 +55,25 @@ export default function MobileNavbar() {
           transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
           className="absolute inset-x-0 top-full overflow-hidden"
         >
-          <div className="mt-2 grid gap-2 rounded-2xl border border-[#e5d8ef] bg-[#fbfaff]/95
-            p-3 shadow-[0_12px_32px_-22px_#4e21796b] backdrop-blur-lg">
+          <div className="public-glass mt-2 grid max-h-[calc(100dvh-6rem)] gap-2 overflow-y-auto rounded-card bg-canvas/90 p-3">
             <ul className="grid gap-1">
               {publicNavigationLinks.map(({ label, to }) => (
                 <li key={to}>
                   <Link className="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold
-                    text-[#481474] hover:bg-[#eee9ff]" to={to} onClick={closeMenu}>
+                    text-body hover:bg-raised/70" to={to} onClick={closeMenu}>
                     {label}
                   </Link>
                 </li>
               ))}
             </ul>
-            <Link className="public-action public-action-primary" to={getStartedLink.to} onClick={closeMenu}>
-              {getStartedLink.label}
-            </Link>
+            <div className="grid grid-cols-2 gap-2 border-t border-accent/30 pt-3">
+              <Link className="public-action public-action-secondary px-2" to={signInLink.to} onClick={closeMenu}>
+                {signInLink.label}
+              </Link>
+              <Link className="public-action public-action-primary px-2" to={getStartedLink.to} onClick={closeMenu}>
+                {getStartedLink.label}
+              </Link>
+            </div>
           </div>
         </m.nav>
       </LazyMotion>

@@ -18,6 +18,22 @@
       {
         "path": "/about",
         "page": "modules/landing/pages/AboutPage.jsx"
+      },
+      {
+        "path": "/contact",
+        "page": "modules/landing/pages/ContactPage.jsx"
+      },
+      {
+        "path": "/legal/terms",
+        "page": "modules/legal/pages/LegalDocumentPage.jsx"
+      },
+      {
+        "path": "/legal/privacy",
+        "page": "modules/legal/pages/LegalDocumentPage.jsx"
+      },
+      {
+        "path": "/legal/data-processing-agreement",
+        "page": "modules/legal/pages/LegalDocumentPage.jsx"
       }
     ],
     "authentication": [
