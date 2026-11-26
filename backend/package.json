@@ -10,22 +10,25 @@
     "db:setup": "prisma migrate deploy && prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:start": "prisma dev --name stoxa --port 51213 --db-port 51214 --shadow-db-port 51215 --detach",
-    "db:stop": "prisma dev stop stoxa"
+    "db:stop": "prisma dev stop stoxa",
+    "test": "node --test --test-concurrency=1 tests/integration/auth-registration.test.js tests/security/auth-hardening.test.js"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
-    "@prisma/adapter-pg": "7.10.1",
     "pg": "^8.16.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.0.1",
     "globals": "^17.14.0",
-    "prisma": "7.10.1"
+    "prisma": "7.10.1",
+    "supertest": "^7.3.2"
   },
   "engines": {
     "node": ">=24.3.0"

@@ -1,14 +1,25 @@
+import cookieParser from 'cookie-parser'
 import express from 'express'
 import { corsMiddleware } from './config/cors.js'
 import { prisma } from './config/database.js'
 import { securityMiddleware } from './config/security.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { notFound } from './middleware/notFound.js'
+import { requestId } from './middleware/requestId.js'
+import authRoutes from './modules/authentication/auth.routes.js'
 
 export const app = express()
 
 app.disable('x-powered-by')
-app.use(securityMiddleware, corsMiddleware, express.json())
+
+// Behind a load balancer or Vercel, req.ip is the proxy unless this is set.
+// Without it every per-IP rate limit keys on the proxy and is bypassable.
+app.set('trust proxy', 1)
+
+app.use(requestId)
+app.use(securityMiddleware, corsMiddleware)
+app.use(express.json({ limit: '100kb' }))
+app.use(cookieParser())
 
 app.get('/api/health', async (_request, response) => {
   try {
@@ -19,6 +30,8 @@ app.get('/api/health', async (_request, response) => {
     response.status(503).json({ status: 'unavailable', database: 'disconnected' })
   }
 })
+
+app.use('/api/auth', authRoutes)
 
 app.use(notFound)
 app.use(errorHandler)

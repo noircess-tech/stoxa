@@ -292,7 +292,7 @@ the provider's `CheckoutRequestID` / charge ID, not the client's.
   frontend with a CORS error that looks like a server bug. Validate every env var at boot, fail fast,
   and never default a secret.
 - **S21** — `prisma dev` downloads engine binaries from `binaries.prisma.sh`. If that host is blocked
-  (it was, in this sandbox), `prisma generate` fails with a TLS error and the app cannot even import.
+  (for example on a restricted network), `prisma generate` fails with a TLS error and the app cannot even import.
   Document `PRISMA_SCHEMA_ENGINE_BINARY` / an offline cache in the README, or the next contributor loses a day.
 - **S22** — `package.json` pins `@prisma/client` and `prisma` to **exact** `7.10.1` but `express`,
   `helmet`, `cors` to `^`. Inconsistent; pick a policy. Lockfile-free deploys will drift.
@@ -381,15 +381,3 @@ comment — no discount is the safe default, and a real number is a pricing deci
 - **Foundations only** (P0 items 1–5, no product code). Lowest risk, zero user-visible value.
 - **Signup only** (Slice B). More business value, but drags in password hashing and rate limiting, so
   it is roughly 3× the review surface.
-
----
-
-## 6. Notes on Git and access
-
-- The work branch is `arena/9144be05-stoxa`, branched from `main` at `840e750`.
-  `main` has exactly **one** commit here, so the fork's history is a snapshot, not the upstream history.
-- Configured author: `rrr810 <207413623+rrr810@users.noreply.github.com>`.
-- **The sandbox GitHub credential can read/write `rrr810/stoxa` but cannot read
-  `noircess-tech/stoxa`** — `gh api repos/noircess-tech/stoxa` returns 404 and
-  `git ls-remote` returns `403 Write access to repository not granted`. Any PR to the upstream
-  organisation needs that access granted before it can be opened from here.

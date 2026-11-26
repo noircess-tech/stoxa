@@ -2,16 +2,67 @@ import { config } from 'dotenv'
 
 config({ quiet: true })
 
+function required(name) {
+  const value = process.env[name]
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`Set ${name} in backend/.env before starting the API.`)
+  }
+  return value
+}
+
+/**
+ * Secrets must be long enough that brute-forcing them is not the cheapest
+ * attack. 32 bytes of entropy encoded is 43+ characters in base64url.
+ */
+function requiredSecret(name) {
+  const value = required(name)
+  if (value.length < 32) {
+    throw new Error(`${name} must be at least 32 characters. Generate one with: openssl rand -base64 32`)
+  }
+  return value
+}
+
+function parseOrigin(name, fallback) {
+  const value = (process.env[name] ?? fallback).trim()
+  try {
+    const url = new URL(value)
+    if (url.origin !== value.replace(/\/$/, '')) throw new Error()
+    return url.origin
+  } catch {
+    throw new Error(`${name} must be a bare origin such as https://app.example.com, received: ${value}`)
+  }
+}
+
 const port = Number(process.env.PORT || 4000)
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer from 1 to 65535.')
 }
 
+const isProduction = process.env.NODE_ENV === 'production'
+
 export const env = {
+  isProduction,
   host: process.env.HOST || '127.0.0.1',
   port,
-  frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
-  databaseUrl: process.env.DATABASE_URL,
+  frontendOrigin: parseOrigin('FRONTEND_ORIGIN', 'http://localhost:5173'),
+  databaseUrl: required('DATABASE_URL'),
   shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
+  verificationPepper: requiredSecret('VERIFICATION_PEPPER'),
+  sessionPepper: requiredSecret('SESSION_PEPPER'),
+  sessionCookieName: process.env.SESSION_COOKIE_NAME || 'stoxa_setup_session',
+  sessionTtlMinutes: Number(process.env.SESSION_TTL_MINUTES || 60),
+  verificationCodeTtlMinutes: Number(process.env.VERIFICATION_CODE_TTL_MINUTES || 10),
+  /**
+   * Codes per challenge before the challenge is burned. Five is low enough to
+   * make enumeration pointless (5 chances in 10^6) and high enough to absorb
+   * genuine typos.
+   */
+  verificationMaxAttempts: Number(process.env.VERIFICATION_MAX_ATTEMPTS || 5),
+  /**
+   * In development the verification code is written to the log so the flow is
+   * testable without a mail provider. It is never persisted in plain text and
+   * this branch must not run in production.
+   */
+  logVerificationCodes: !isProduction && process.env.LOG_VERIFICATION_CODES !== 'false',
 }

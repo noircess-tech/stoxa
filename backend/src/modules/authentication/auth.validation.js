@@ -1,0 +1,87 @@
+import { typeCheckFailed } from './validation.js'
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const phonePattern = /^\+?[\d ()-]+$/
+
+// Mirrors frontend/src/modules/authentication/validation/registerSchema.js
+export const minimumPasswordLength = 8
+export const maximumPasswordLength = 128
+
+function text(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+export function isPasswordAcceptable(password) {
+  if (typeof password !== 'string') return false
+  const length = [...password].length
+  return length >= minimumPasswordLength &&
+    length <= maximumPasswordLength &&
+    /\p{Lu}/u.test(password) &&
+    /\p{Ll}/u.test(password) &&
+    /\p{Nd}/u.test(password) &&
+    /[\p{P}\p{S}]/u.test(password)
+}
+
+export function isEmail(value) {
+  return emailPattern.test(value)
+}
+
+/**
+ * Client sends { firstName, lastName, email, phoneNumber, password,
+ * termsAccepted }. Confirm password is intentionally not sent — it is a
+ * client-side concern.
+ *
+ * Field-level failures are reported under the same keys the form uses so the
+ * UI can highlight the input instead of showing a generic banner.
+ */
+export function parseSignup(body) {
+  if (typeof body !== 'object' || body === null) return typeCheckFailed()
+
+  const firstName = text(body.firstName)
+  const lastName = text(body.lastName)
+  const email = text(body.email).toLowerCase()
+  const phoneNumber = text(body.phoneNumber)
+  const password = typeof body.password === 'string' ? body.password : ''
+
+  const fields = {}
+
+  if (firstName === '' || firstName.length > 100) fields.firstName = 'Enter your first name.'
+  if (lastName === '' || lastName.length > 100) fields.lastName = 'Enter your last name.'
+  if (!isEmail(email) || email.length > 254) fields.email = 'Enter a valid email address.'
+
+  const digits = phoneNumber.replace(/\D/g, '')
+  if (!phonePattern.test(phoneNumber) || digits.length < 7 || digits.length > 15) {
+    fields.phoneNumber = 'Enter a valid phone number.'
+  }
+
+  if (!isPasswordAcceptable(password)) {
+    fields.password = 'Your password must include both letter cases, a number, and a symbol.'
+  }
+
+  if (body.termsAccepted !== true) fields.termsAccepted = 'Accept the Terms and Conditions to continue.'
+
+  if (Object.keys(fields).length > 0) return { ok: false, fields }
+
+  return {
+    ok: true,
+    value: { firstName, lastName, email, phoneNumber, password, termsAcceptedAt: new Date() },
+  }
+}
+
+export function parseChallengeId(body) {
+  if (typeof body !== 'object' || body === null) return typeCheckFailed()
+  const challengeId = text(body.challengeId)
+  if (challengeId === '' || challengeId.length > 64) return typeCheckFailed()
+  return { ok: true, value: { challengeId } }
+}
+
+export function parseVerification(body) {
+  if (typeof body !== 'object' || body === null) return typeCheckFailed()
+  const challengeId = text(body.challengeId)
+  const code = text(body.code)
+  if (challengeId === '' || challengeId.length > 64) return typeCheckFailed()
+  if (!/^\d{6}$/.test(code)) {
+    return { ok: false, fields: { code: 'Enter all six digits.' } }
+  }
+  return { ok: true, value: { challengeId, code } }
+}
