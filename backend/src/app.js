@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/errorHandler.js'
 import { notFound } from './middleware/notFound.js'
 import { requestId } from './middleware/requestId.js'
 import authRoutes from './modules/authentication/auth.routes.js'
+import organisationRoutes from './modules/organisations/organisation.routes.js'
 
 export const app = express()
 
@@ -32,6 +33,7 @@ app.get('/api/health', async (_request, response) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/organisations', organisationRoutes)
 
 app.use(notFound)
 app.use(errorHandler)

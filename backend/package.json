@@ -11,7 +11,7 @@
     "db:migrate": "prisma migrate dev",
     "db:start": "prisma dev --name stoxa --port 51213 --db-port 51214 --shadow-db-port 51215 --detach",
     "db:stop": "prisma dev stop stoxa",
-    "test": "node --test --test-concurrency=1 tests/integration/auth-registration.test.js tests/security/auth-hardening.test.js"
+    "test": "node --test --test-concurrency=1 tests/integration/auth-registration.test.js tests/integration/organisation-registration.test.js tests/security/auth-hardening.test.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
