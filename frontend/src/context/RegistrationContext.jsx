@@ -1,78 +1,54 @@
-import { createContext, useState } from 'react'
-import {
-  initialRegistration,
-  registerPreviewOrganisation,
-} from '../../../shared/onboarding/registration.mjs'
-import { previewPlans } from '../../../shared/onboarding/plans.mjs'
-import { createOwnerAccount, resendOwnerCode, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
+import { createContext, useRef, useState } from 'react'
+import { registerPreviewOrganisation } from '../../../shared/onboarding/registration.mjs'
+import { registerOrganisation } from '../modules/organisation-onboarding/services/organisationApi.js'
+import { useAuth } from './AuthContext.jsx'
 
 export const RegistrationContext = createContext(null)
 
 export function RegistrationProvider({ children }) {
-  const [state, setState] = useState(initialRegistration)
+  const { state: { csrfToken, ...auth } } = useAuth()
+  const [registration, setRegistration] = useState(null)
+  const pendingAccount = useRef(null)
+  const activeRegistration = registration?.account === auth.account ? registration : null
+  const state = {
+    ...auth,
+    organisationDraft: activeRegistration?.draft ?? null,
+    organisation: activeRegistration?.organisation ?? null,
+    submittingOrganisation: activeRegistration?.submitting ?? false,
+    organisationError: activeRegistration?.error ?? '',
+  }
 
-  function apply(result) {
-    if (result.state) setState(result.state)
+  function saveOrganisationDraft(values) {
+    if (state.organisation || (auth.account && pendingAccount.current === auth.account)) {
+      return { form: 'This organisation registration is already being processed.' }
+    }
+    const result = registerPreviewOrganisation(state, values)
+    if (result.state) setRegistration({ account: auth.account, draft: result.state.organisation })
     return result.errors ?? {}
   }
 
-  async function createAccount(values) {
-    const account = {
-      firstName: values.firstName.trim(),
-      lastName: values.lastName.trim(),
-      email: values.email.trim(),
-      phoneNumber: values.phoneNumber.trim(),
+  async function submitOrganisation() {
+    const { account, emailVerified, organisationDraft, organisation } = state
+    if (!account || !emailVerified || !csrfToken || !organisationDraft || organisation || pendingAccount.current === account) return
+
+    function update(patch) {
+      setRegistration(current => current?.account === account ? { ...current, ...patch } : current)
     }
 
+    pendingAccount.current = account
+    update({ submitting: true, error: '' })
     try {
-      const challenge = await createOwnerAccount({ ...account, password: values.password, termsAccepted: values.termsAccepted })
-      setState({ ...initialRegistration, account, challenge })
-      return {}
+      const organisationId = await registerOrganisation(organisationDraft, csrfToken)
+      update({ organisation: { ...organisationDraft, organisationId }, submitting: false })
     } catch (error) {
-      if (error.status === 409 || error.code === 'EMAIL_ALREADY_REGISTERED') {
-        return { email: 'This email is already registered. Sign in to continue.' }
-      }
-      return { form: error.message }
-    }
-  }
-
-  async function verifyEmail(code) {
-    const challengeId = state.challenge.id
-    try {
-      await verifyOwnerEmail(challengeId, code)
-      setState(current => current.challenge?.id === challengeId ? { ...current, emailVerified: true } : current)
-      return {}
-    } catch (error) {
-      return { code: error.message, retryAt: error.retryAt }
-    }
-  }
-
-  async function resend() {
-    const challengeId = state.challenge.id
-    try {
-      const challenge = await resendOwnerCode(challengeId)
-      setState(current => current.challenge?.id === challengeId ? { ...current, challenge } : current)
-      return {}
-    } catch (error) {
-      return { code: error.message, retryAt: error.retryAt }
-    }
-  }
-
-  function choosePlan(code) {
-    if (state.organisation && state.emailVerified && previewPlans.some(plan => plan.code === code)) {
-      setState({ ...state, selectedPlan: code })
+      update({ error: error.message, submitting: false })
+    } finally {
+      if (pendingAccount.current === account) pendingAccount.current = null
     }
   }
 
   return (
-    <RegistrationContext.Provider value={{
-      state,
-      createAccount,
-      verifyEmail,
-      resend,
-      register: values => apply(registerPreviewOrganisation(state, values)),
-      choosePlan,
-    }}>
+    <RegistrationContext.Provider value={{ state, saveOrganisationDraft, submitOrganisation }}>
       {children}
     </RegistrationContext.Provider>
   )

@@ -72,12 +72,20 @@
         "page": "modules/organisation-onboarding/pages/OrganisationReviewPage.jsx"
       },
       {
+        "path": "/onboarding/organisation/success",
+        "page": "modules/organisation-onboarding/pages/OrganisationRegistrationSuccessPage.jsx"
+      },
+      {
         "path": "/onboarding/subscription",
         "page": "modules/subscriptions/pages/SubscriptionSelectionPage.jsx"
       },
       {
         "path": "/onboarding/subscription/review",
         "page": "modules/subscriptions/pages/SubscriptionReviewPage.jsx"
+      },
+      {
+        "path": "/onboarding/subscription/billing",
+        "page": "modules/subscriptions/pages/BillingCycleSelection.jsx"
       },
       {
         "path": "/onboarding/checkout",

@@ -2,13 +2,13 @@ import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from '
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
-import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { useAuth } from '../../../context/AuthContext.jsx'
 import OTPInput from '../components/OTPInput.jsx'
 import OTPResendTimer, { formatCountdown, remainingSeconds } from '../components/OTPResendTimer.jsx'
 import { emptyOtpDigits, otpLength } from '../validation/otpSchema.js'
 
 export default function VerifyEmail({ preferredPlan }) {
-  const { state, verifyEmail, resend } = useRegistration()
+  const { state, verifyEmail, resend } = useAuth()
   const navigate = useNavigate()
   const reduceMotion = useReducedMotion()
   const form = useRef(null)
@@ -115,7 +115,7 @@ export default function VerifyEmail({ preferredPlan }) {
             <path d="m4 8 8 5 8-5" />
           </svg>
         </div>
-        <h1>Verify your email</h1>
+        <h1 tabIndex={-1}>Verify your email</h1>
         <p className="page-intro wrap-anywhere">
           {emailVerified ? 'Your email address is confirmed.' : (
             <>We sent a six-digit code to <strong className="text-heading">{state.account.email}</strong>.</>
