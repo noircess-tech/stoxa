@@ -22,6 +22,11 @@ function requiredSecret(name) {
   return value
 }
 
+function optional(name) {
+  const value = process.env[name]
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+}
+
 function parseOrigin(name, fallback) {
   const value = (process.env[name] ?? fallback).trim()
   try {
@@ -65,4 +70,12 @@ export const env = {
    * this branch must not run in production.
    */
   logVerificationCodes: !isProduction && process.env.LOG_VERIFICATION_CODES !== 'false',
+
+  /**
+   * Email delivery. Optional at boot so the API still starts without them,
+   * but signup fails loudly at send time when they are missing rather than
+   * silently creating accounts nobody can verify.
+   */
+  resendApiKey: optional('RESEND_API_KEY'),
+  resendFrom: optional('RESEND_FROM'),
 }

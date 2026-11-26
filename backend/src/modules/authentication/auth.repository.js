@@ -130,6 +130,31 @@ export function markEmailVerified(accountId) {
   })
 }
 
+/**
+ * Undoes a signup whose verification code could not be delivered.
+ *
+ * The account row is removed only when it has never been verified and has no
+ * other sessions, so this can never delete a real, working account.
+ */
+export function discardRegistration(challengeId, accountId) {
+  return prisma.$transaction(async (tx) => {
+    await tx.authChallenge.deleteMany({ where: { id: challengeId } })
+
+    const account = await tx.account.findUnique({
+      where: { id: accountId },
+      select: { emailVerifiedAt: true, _count: { select: { sessions: true, memberships: true } } },
+    })
+
+    if (!account || account.emailVerifiedAt || account._count.sessions > 0 || account._count.memberships > 0) {
+      return false
+    }
+
+    await tx.authChallenge.deleteMany({ where: { accountId } })
+    await tx.account.delete({ where: { id: accountId } })
+    return true
+  })
+}
+
 export function createSetupSession(accountId, tokenHash, expiresAt) {
   return prisma.session.create({
     data: { accountId, tokenHash, portal: 'ORGANISATION', kind: 'SETUP', expiresAt },
