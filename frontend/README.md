@@ -14,6 +14,13 @@ Set `VITE_API_URL` in `.env` when the API uses a different origin.
 
 Run `npm run lint` to check the source and `npm run build` to build the site.
 
+For a Vercel deployment, set `VITE_API_URL=/` and configure a rewrite from
+`/api/:path*` to `https://<deployed-api-host>/api/:path*`. The same-origin
+route lets browsers use the existing `SameSite=Lax` session cookie. For a
+direct same-site deployment, set `VITE_API_URL` to the backend origin and
+set the backend's `FRONTEND_ORIGIN` to the frontend origin. Redeploy after
+updating the variable.
+
 ## Public form integration
 
 Connect the forms to the backend API using `VITE_API_URL` or the same-origin `/api` routes.

@@ -13,7 +13,7 @@ export function usePublicSubmission(endpoint) {
     setStatus(null)
 
     try {
-      const response = await postJson(`/api/public/${endpoint}`, values)
+      const response = await postJson(`/api/public/${endpoint}`, values, { credentials: 'omit' })
       const result = await response.json()
 
       if (response.status === 400 && typeof result?.error === 'string' && result.error.trim()) {

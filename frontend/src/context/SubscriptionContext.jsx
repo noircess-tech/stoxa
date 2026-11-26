@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from 'react'
-import { previewPlans } from '../../../shared/onboarding/plans.mjs'
 import { useRegistration } from '../modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { useSubscriptionPlans } from '../modules/subscriptions/hooks/useSubscriptionPlans.js'
 import { billingCycles } from '../modules/subscriptions/utils/pricingFormatter.js'
 
 export const SubscriptionContext = createContext(null)
@@ -15,12 +15,13 @@ export function SubscriptionProvider({ children }) {
   const { state: { organisation } } = useRegistration()
   const [draft, setDraft] = useState(null)
   const organisationId = organisation?.organisationId
+  const catalogue = useSubscriptionPlans(organisationId)
   const activeDraft = draft?.organisationId === organisationId ? draft : null
-  const selectedPlan = previewPlans.find(plan => plan.code === activeDraft?.code) ?? null
+  const selectedPlan = catalogue.plans.find(plan => plan.code === activeDraft?.code) ?? null
   const billingCycle = activeDraft?.billingCycle ?? null
 
   function choosePlan(code) {
-    if (!organisationId || !previewPlans.some(plan => plan.code === code)) return false
+    if (!organisationId || !catalogue.plans.some(plan => plan.code === code)) return false
 
     setDraft(current => {
       if (current?.organisationId === organisationId && current.code === code) return current
@@ -40,7 +41,7 @@ export function SubscriptionProvider({ children }) {
   }
 
   return (
-    <SubscriptionContext.Provider value={{ plans: previewPlans, selectedPlan, billingCycle, choosePlan, chooseBillingCycle }}>
+    <SubscriptionContext.Provider value={{ ...catalogue, selectedPlan, billingCycle, choosePlan, chooseBillingCycle }}>
       {children}
     </SubscriptionContext.Provider>
   )

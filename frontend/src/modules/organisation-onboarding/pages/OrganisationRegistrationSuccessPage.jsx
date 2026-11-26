@@ -3,10 +3,25 @@ import Badge from '../../../components/ui/Badge.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
+import { useOnboardingProgress } from '../hooks/useOnboardingProgress.js'
 import { useRegistration } from '../hooks/useOrganisationRegistration.js'
+
+const stepLabels = new Map([
+  ['CHOOSE_PLAN', 'Choose a subscription plan'],
+  ['COMPLETE_PAYMENT', 'Complete payment'],
+  ['ORGANISATION_PROFILE', 'Set up your organisation profile'],
+  ['BUSINESS_LOCATIONS', 'Add business locations'],
+  ['MODULE_CONFIGURATION', 'Configure modules'],
+  ['TEAM_INVITATIONS', 'Invite team members'],
+  ['REVIEW_SETUP', 'Review setup'],
+  ['COMPLETE', 'Onboarding complete'],
+])
 
 export default function OrganisationRegistrationSuccessPage({ preferredPlan }) {
   const { state: { organisation } } = useRegistration()
+  const status = useOnboardingProgress(organisation.organisationId)
+  const nextStep = status?.progress?.nextStep ?? 'CHOOSE_PLAN'
+  const activationPending = nextStep === 'CHOOSE_PLAN' || nextStep === 'COMPLETE_PAYMENT'
 
   return (
     <>
@@ -15,17 +30,24 @@ export default function OrganisationRegistrationSuccessPage({ preferredPlan }) {
       <Card surface="inset" className="mt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 className="min-w-0 wrap-anywhere text-xl font-bold text-heading">{organisation.name}</h2>
-          <Badge tone="accent">Pending Activation</Badge>
+          {activationPending && <Badge tone="accent">Pending Activation</Badge>}
         </div>
         <dl className="mt-4">
           <dt className="text-sm font-semibold text-body">Organisation ID</dt>
           <dd className="mt-1 wrap-anywhere font-mono text-sm text-heading">{organisation.organisationId}</dd>
         </dl>
-        <p className="mt-4 text-sm leading-relaxed text-body">Choose a subscription plan to continue towards activation.</p>
+        <p className="mt-4 text-sm leading-relaxed text-body" role="status">
+          {stepLabels.get(nextStep) ?? 'Onboarding in progress'}
+        </p>
+        {status?.unavailable && (
+          <p className="mt-2 text-sm text-body">Showing the progress confirmed during registration.</p>
+        )}
       </Card>
-      <FormActions className="justify-end">
-        <Button to={withPreferredPlan(registrationPaths.plan, preferredPlan?.code)}>Continue to plans</Button>
-      </FormActions>
+      {nextStep === 'CHOOSE_PLAN' && (
+        <FormActions className="justify-end">
+          <Button to={withPreferredPlan(registrationPaths.plan, preferredPlan?.code)}>Continue to plans</Button>
+        </FormActions>
+      )}
     </>
   )
 }

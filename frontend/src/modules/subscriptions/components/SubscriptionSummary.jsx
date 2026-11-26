@@ -1,11 +1,12 @@
 import { useId } from 'react'
-import { annualDiscountPercent, formatKes } from '../../../../../shared/onboarding/plans.mjs'
+import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import Card from '../../../components/ui/Card.jsx'
 import { getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
 export default function SubscriptionSummary({ plan, cycle }) {
   const headingId = useId()
-  const { cycleLabel, period, subtotalMinor, discountMinor, totalMinor } = getSubscriptionPrice(plan.monthlyPriceMinor, cycle)
+  const { cycleLabel, period, subtotalMinor, discountPercent, discountMinor, totalMinor } =
+    getSubscriptionPrice(plan.monthlyPriceMinor, cycle, plan.annualDiscountBps)
 
   return (
     <Card as="section" surface="raised" aria-labelledby={headingId}>
@@ -26,7 +27,7 @@ export default function SubscriptionSummary({ plan, cycle }) {
               <dd className="font-semibold text-heading tabular-nums">{formatKes(subtotalMinor)}</dd>
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <dt>Annual savings ({annualDiscountPercent}%)</dt>
+              <dt>Annual savings ({discountPercent}%)</dt>
               <dd className="font-semibold text-heading tabular-nums">−{formatKes(discountMinor)}</dd>
             </div>
           </>

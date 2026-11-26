@@ -26,7 +26,7 @@ export default function BillingCycleSelection({ preferredPlan }) {
       <p className="page-intro">Choose how often to pay for your <strong>{selectedPlan.name}</strong> plan.</p>
       <form className="registration-form" onSubmit={submit}>
         <div className="grid gap-4">
-          <BillingCycleToggle value={cycle} onChange={setCycle} />
+          <BillingCycleToggle value={cycle} onChange={setCycle} annualDiscountBps={selectedPlan.annualDiscountBps} />
           <SubscriptionSummary plan={selectedPlan} cycle={cycle} />
         </div>
         <StepNavigation backTo={withPreferredPlan(registrationPaths.plan, preferredPlan?.code)}>

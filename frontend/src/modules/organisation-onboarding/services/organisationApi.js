@@ -1,4 +1,4 @@
-import { postJson } from '../../../services/apiClient.js'
+import { getJson, postJson } from '../../../services/apiClient.js'
 
 const unavailableMessage = 'We couldn’t confirm your organisation registration. Your details are saved on this screen. Please try again.'
 
@@ -10,11 +10,7 @@ export async function registerOrganisation(details, csrfToken) {
 
   let response
   try {
-    response = await postJson('/api/organisations', payload, {
-      credentials: 'include',
-      headers: { 'X-CSRF-Token': csrfToken },
-      signal: AbortSignal.timeout(15000),
-    })
+    response = await postJson('/api/organisations', payload, { csrfToken })
   } catch {
     throw new Error(unavailableMessage)
   }
@@ -36,4 +32,16 @@ export async function registerOrganisation(details, csrfToken) {
     throw new Error(unavailableMessage)
   }
   return result.organisationId
+}
+
+export async function getOrganisationOnboarding(organisationId, { signal } = {}) {
+  const response = await getJson(`/api/organisations/${encodeURIComponent(organisationId)}/onboarding`, {
+    signal,
+    cache: 'no-store',
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || typeof result?.nextStep !== 'string' || !result.nextStep) {
+    throw new Error('We couldn’t refresh your onboarding status.')
+  }
+  return result
 }

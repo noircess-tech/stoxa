@@ -14,10 +14,7 @@ function responseTiming(response) {
 async function request(path, data, expectedStatus, unavailableMessage) {
   let response
   try {
-    response = await postJson(ownerAuth + path, data, {
-      credentials: 'include',
-      signal: AbortSignal.timeout(15000),
-    })
+    response = await postJson(ownerAuth + path, data)
   } catch {
     throw new Error(unavailableMessage)
   }
