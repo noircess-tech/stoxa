@@ -1,26 +1,34 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { formatKes, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
+import { useNavigate } from 'react-router-dom'
+import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
+import StepNavigation from '../../../components/navigation/StepNavigation.jsx'
+import Button from '../../../components/ui/Button.jsx'
 import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
+import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 
 export default function PlanSelection({ preferredPlan }) {
-  const { state, choosePlan } = useRegistration()
+  const { state } = useRegistration()
+  const { plans, selectedPlan, choosePlan } = useSubscription()
   const [selection, setChoice] = useState(null)
-  const choice = selection ?? state.selectedPlan ?? preferredPlan?.code ?? ''
-  const savedPlan = previewPlans.find(plan => plan.code === state.selectedPlan && plan.code === choice)
+  const choice = selection ?? selectedPlan?.code ?? preferredPlan?.code ?? ''
+  const navigate = useNavigate()
+
+  function submit(event) {
+    event.preventDefault()
+    if (choosePlan(choice)) {
+      navigate(withPreferredPlan(registrationPaths.billing, preferredPlan?.code))
+    }
+  }
 
   return (
     <>
-      <h1>Choose a plan</h1>
+      <h1 tabIndex={-1}>Choose a plan</h1>
       <p className="page-intro">Compare the plans for <strong>{state.organisation.name}</strong>.</p>
-      <form className="registration-form" onSubmit={event => {
-        event.preventDefault()
-        choosePlan(choice)
-      }}>
+      <form className="registration-form" onSubmit={submit}>
         <fieldset className="plan-grid">
           <legend className="sr-only">Subscription plans</legend>
-          {previewPlans.map(plan => (
+          {plans.map(plan => (
             <label key={plan.code} className="plan-card" data-selected={plan.code === choice}>
               <div className="plan-name">
                 <span>{plan.name}</span>
@@ -34,11 +42,9 @@ export default function PlanSelection({ preferredPlan }) {
             </label>
           ))}
         </fieldset>
-        {savedPlan && <p className="success-note" role="status">{savedPlan.name} selected for this preview.</p>}
-        <div className="registration-actions">
-          <Link className="secondary-action" to={withPreferredPlan(registrationPaths.organisation, preferredPlan?.code)}>Back</Link>
-          <button className="primary-action" type="submit" disabled={!choice || Boolean(savedPlan)}>Save plan choice</button>
-        </div>
+        <StepNavigation backTo={withPreferredPlan(registrationPaths.organisationSuccess, preferredPlan?.code)}>
+          <Button type="submit" disabled={!choice}>Continue to billing</Button>
+        </StepNavigation>
       </form>
     </>
   )

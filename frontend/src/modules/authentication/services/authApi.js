@@ -56,7 +56,9 @@ export function resendOwnerCode(challengeId) {
 export async function verifyOwnerEmail(challengeId, code) {
   const unavailableMessage = 'We couldn’t verify your email. Please try again.'
   const { body: result } = await request('/email-verification/verify', { challengeId, code }, 200, unavailableMessage)
-  if (result.nextStep !== 'REGISTER_ORGANISATION' || result.emailVerified !== true || result.accountStatus !== 'ACTIVE') {
+  if (result.nextStep !== 'REGISTER_ORGANISATION' || result.emailVerified !== true || result.accountStatus !== 'ACTIVE' ||
+      typeof result.csrfToken !== 'string' || !result.csrfToken.trim()) {
     throw new Error(unavailableMessage)
   }
+  return result.csrfToken
 }

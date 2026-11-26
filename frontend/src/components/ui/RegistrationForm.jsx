@@ -1,5 +1,10 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useId, useRef, useState } from 'react'
+import FormError from '../forms/FormError.jsx'
+import FormField from '../forms/FormField.jsx'
+import StepNavigation from '../navigation/StepNavigation.jsx'
+import Button from './Button.jsx'
+import Checkbox from './Checkbox.jsx'
+import Input from './Input.jsx'
 
 export default function RegistrationForm({ fields, initialValues = {}, terms, backTo, submitLabel, validate, onSubmit }) {
   const [values, setValues] = useState(initialValues)
@@ -8,6 +13,7 @@ export default function RegistrationForm({ fields, initialValues = {}, terms, ba
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const pending = useRef(false)
+  const termsId = useId()
   const fieldErrors = validate?.(values) ?? {}
 
   function errorFor(name) {
@@ -51,55 +57,47 @@ export default function RegistrationForm({ fields, initialValues = {}, terms, ba
     <form className="registration-form" onSubmit={submit} noValidate aria-busy={submitting}>
       <div className="registration-fields">
         {fields.map(field => {
-          const id = 'field-' + field.name
-          const Input = field.inputComponent ?? 'input'
-          const error = errorFor(field.name)
+          const Control = field.inputComponent ?? Input
           return (
-            <div className="registration-field" key={field.name}>
-              <label htmlFor={id}>
-                {field.label}
-                {field.optional && <span className="field-option">Optional</span>}
-              </label>
-              <Input
-                {...field.inputProps}
-                id={id}
-                name={field.name}
-                type={field.type ?? 'text'}
-                value={values[field.name] ?? ''}
-                placeholder={field.placeholder}
-                autoComplete={field.autoComplete}
-                maxLength={field.maxLength}
-                readOnly={submitting}
-                required={!field.optional}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? id + '-error' : undefined}
-                onChange={event => change(field.name, event.target.value)}
-              />
-              {error && <p className="field-error" id={id + '-error'} role="alert">{error}</p>}
-            </div>
+            <FormField key={field.name} label={field.label} optional={field.optional} error={errorFor(field.name)}>
+              {controlProps => (
+                <Control
+                  {...field.inputProps}
+                  {...controlProps}
+                  name={field.name}
+                  type={field.type ?? 'text'}
+                  value={values[field.name] ?? ''}
+                  placeholder={field.placeholder}
+                  autoComplete={field.autoComplete}
+                  maxLength={field.maxLength}
+                  readOnly={submitting}
+                  required={!field.optional}
+                  onChange={event => change(field.name, event.target.value)}
+                />
+              )}
+            </FormField>
           )
         })}
       </div>
       {terms && (
         <div className="terms-field">
           <div className="terms-control">
-            <input type="checkbox" name="termsAccepted" checked={Boolean(values.termsAccepted)}
+            <Checkbox name="termsAccepted" checked={Boolean(values.termsAccepted)}
               required disabled={submitting} aria-invalid={Boolean(errorFor('termsAccepted'))}
-              aria-labelledby="terms-label"
-              aria-describedby={errorFor('termsAccepted') ? 'terms-error' : undefined}
+              aria-labelledby={termsId}
+              aria-describedby={errorFor('termsAccepted') ? termsId + '-error' : undefined}
               onChange={event => change('termsAccepted', event.target.checked)} />
-            <span id="terms-label">{terms}</span>
+            <span id={termsId}>{terms}</span>
           </div>
-          {errorFor('termsAccepted') && <p className="field-error" id="terms-error" role="alert">{errorFor('termsAccepted')}</p>}
+          <FormError id={termsId + '-error'}>{errorFor('termsAccepted')}</FormError>
         </div>
       )}
-      {submitErrors.form && <p className="field-error" role="alert">{submitErrors.form}</p>}
-      <div className="registration-actions">
-        <Link className="secondary-action" to={backTo}>Back</Link>
-        <button className="primary-action" type="submit" disabled={submitting}>
+      <FormError>{submitErrors.form}</FormError>
+      <StepNavigation backTo={backTo}>
+        <Button type="submit" disabled={submitting}>
           {submitting ? 'Submitting…' : submitLabel}
-        </button>
-      </div>
+        </Button>
+      </StepNavigation>
     </form>
   )
 }

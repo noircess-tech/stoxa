@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { accountFields } from '../../../../../shared/onboarding/registration.mjs'
 import RegistrationForm from '../../../components/ui/RegistrationForm.jsx'
 import { legalPaths, publicPaths, registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
-import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { useAuth } from '../../../context/AuthContext.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
 import { maximumPasswordLength, validateOwnerRegistration } from '../validation/registerSchema.js'
 
@@ -15,7 +15,7 @@ const ownerFields = [
 ]
 
 export default function CreateAccount({ preferredPlan }) {
-  const { state, createAccount } = useRegistration()
+  const { state, createAccount } = useAuth()
   const navigate = useNavigate()
 
   async function submit(values) {
@@ -26,7 +26,7 @@ export default function CreateAccount({ preferredPlan }) {
 
   return (
     <>
-      <h1>Create your account</h1>
+      <h1 tabIndex={-1}>Create your account</h1>
       <p className="page-intro">Enter your details to start registering your organisation.</p>
       {preferredPlan && (
         <p className="page-intro">You selected <strong>{preferredPlan.name}</strong>. You can confirm or change your plan after registering your organisation.</p>

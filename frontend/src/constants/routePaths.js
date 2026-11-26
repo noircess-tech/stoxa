@@ -1,3 +1,5 @@
+import { registrationSteps } from '../../../shared/onboarding/registration.mjs'
+
 export const publicPaths = {
   home: '/',
   features: '/features',
@@ -5,13 +7,28 @@ export const publicPaths = {
   about: '/about',
   contact: '/contact',
   signIn: '/auth/login',
+  unauthorized: '/unauthorized',
 }
 
 export const registrationPaths = {
   account: '/create-account',
   verify: '/verify-email',
   organisation: '/register-organisation',
+  organisationReview: '/onboarding/organisation/review',
+  organisationSuccess: '/onboarding/organisation/success',
   plan: '/choose-plan',
+  billing: '/onboarding/subscription/billing',
+  checkout: '/onboarding/checkout',
+}
+
+export const webRegistrationSteps = [
+  ...registrationSteps,
+  { id: 'billing', label: 'Billing cycle' },
+  { id: 'checkout', label: 'Payment' },
+]
+
+export function registrationStepFor(page) {
+  return page === 'organisationReview' || page === 'organisationSuccess' ? 'organisation' : page
 }
 
 export const legalPaths = {

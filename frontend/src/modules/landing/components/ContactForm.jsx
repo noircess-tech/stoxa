@@ -1,5 +1,8 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
+import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
+import SuccessMessage from '../../../components/feedback/SuccessMessage.jsx'
+import Button from '../../../components/ui/Button.jsx'
 import { legalPaths } from '../../../constants/routePaths.js'
 import { usePublicSubmission } from '../hooks/usePublicSubmission.js'
 
@@ -64,12 +67,12 @@ export default function ContactForm() {
             We use these details to respond to your enquiry.{' '}
             <Link className="underline underline-offset-2" to={legalPaths.privacy} target="_blank" rel="noreferrer">Privacy Policy</Link>
           </p>
-          <button className="public-action public-action-primary justify-self-start cursor-pointer disabled:cursor-wait disabled:opacity-70" type="submit">
+          <Button className="justify-self-start disabled:cursor-wait" type="submit" disabled={submitting}>
             {submitting ? 'Submitting…' : 'Submit'}
-          </button>
+          </Button>
         </fieldset>
-        {status?.received && <p role="status" className="mt-3 text-sm text-heading">Thank you. STOXA received your message.</p>}
-        {status?.error && <p role="alert" className="mt-3 text-sm text-heading">{status.error}</p>}
+        {status?.received && <SuccessMessage className="mt-3">Thank you. STOXA received your message.</SuccessMessage>}
+        <ErrorMessage className="mt-3">{status?.error}</ErrorMessage>
       </form>
     </section>
   )

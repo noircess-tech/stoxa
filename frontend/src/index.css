@@ -146,7 +146,7 @@
 .registration-field { display: flex; flex-direction: column; min-width: 0; gap: .375rem; }
 .registration-field label, .terms-control { font-size: .92rem; font-weight: 600; }
 .field-option { color: var(--muted); font-size: .75rem; font-weight: 400; margin-inline-start: .375rem; }
-.registration-field input {
+.stoxa-input, .registration-field input {
   width: 100%;
   min-height: 2.85rem;
   padding: .65rem .75rem;
@@ -155,8 +155,8 @@
   border-radius: 9px;
   color: var(--color-body);
 }
-.registration-field input[aria-invalid="true"] { border-color: var(--color-body); box-shadow: inset 0 0 0 1px var(--color-body); }
-.registration-field input::placeholder { color: var(--color-accent); }
+.stoxa-input[aria-invalid="true"], .registration-field input[aria-invalid="true"] { border-color: var(--color-body); box-shadow: inset 0 0 0 1px var(--color-body); }
+.stoxa-input::placeholder, .registration-field input::placeholder { color: var(--color-accent); }
 .registration-field .registration-password { padding-inline-end: 4rem; }
 .terms-field { margin-top: 1.1rem; }
 .terms-control { display: flex; align-items: flex-start; gap: .55rem; }
@@ -170,7 +170,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
 .primary-action:disabled { background: var(--color-raised); color: var(--muted); cursor: default; }
 .secondary-action { color: var(--color-body); background: var(--color-raised); padding-inline: 1rem; }
 .text-action { color: var(--color-body); text-decoration: underline; text-underline-offset: .19rem; }
-:where(a, button, input):focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+:where(a, button, input, select, textarea, [role="tabpanel"]):focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 .preview-note, .plan-period { font-size: .85rem; color: var(--muted); }
 .code-preview { border-radius: 10px; background: var(--color-raised); color: var(--color-body); padding: .9rem 1rem; margin-bottom: 1.1rem; }
 .code-preview strong { display: block; font-size: 1.55rem; letter-spacing: .17em; font-variant-numeric: tabular-nums; }
@@ -188,7 +188,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
 
 @media (max-width: 760px) {
   .registration-layout { grid-template-columns: minmax(0, 1fr); }
-  .registration-progress ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .registration-progress ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .registration-progress li { align-items: flex-start; flex-direction: column; gap: .35rem; padding: .35rem; }
   .registration-progress { padding: .45rem; }
 }
