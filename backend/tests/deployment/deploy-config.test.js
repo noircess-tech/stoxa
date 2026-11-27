@@ -61,6 +61,22 @@ describe('vercel.json', () => {
     }
   })
 
+  it('installs backend dependencies, not only the frontend', () => {
+    const { installCommand } = json('vercel.json')
+    // The build runs the pinned backend Prisma CLI. If backend dependencies are
+    // not installed first, npx resolves prisma from the registry instead and a
+    // future major publishes a CLI where `generate` no longer exists, which
+    // fails the build with a message about a command that was never called.
+    assert.match(installCommand, /--prefix backend/, 'backend dependencies must be installed in the build')
+  })
+
+  it('runs Prisma through the pinned local binary, never through npx', () => {
+    const { buildCommand } = json('vercel.json')
+    assert.match(buildCommand, /prisma generate/)
+    assert.ok(!/npx\s+prisma/.test(buildCommand), 'npx can resolve a different Prisma major from the registry')
+    assert.match(buildCommand, /node_modules\/\.bin\/prisma/, 'use the version locked in package.json')
+  })
+
   it('has a root package.json providing the function dependencies', () => {
     const pkg = json('package.json')
     for (const dependency of ['express', '@prisma/client', 'pg', '@prisma/adapter-pg']) {
