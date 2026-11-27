@@ -81,6 +81,7 @@ export const env = {
    * but signup fails loudly at send time when they are missing rather than
    * silently creating accounts nobody can verify.
    */
-  resendApiKey: optional('RESEND_API_KEY'),
+  // The production Vercel project originally saved the Resend key as STOXA.
+  resendApiKey: optional('RESEND_API_KEY') ?? optional('STOXA'),
   resendFrom: optional('RESEND_FROM'),
 }

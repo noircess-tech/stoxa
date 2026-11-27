@@ -47,11 +47,15 @@ describe('vercel.json', () => {
     assert.ok(!pattern.test('/api/auth/organisation/signup'), 'SPA rewrite must not match nested API paths')
   })
 
-  it('points the build at the frontend and generates the Prisma client', () => {
+  it('points the build at the frontend', () => {
     const config = json('vercel.json')
     assert.equal(config.outputDirectory, 'frontend/dist')
-    assert.match(config.buildCommand, /prisma generate/, 'the client is gitignored, so the build must generate it')
     assert.match(config.buildCommand, /frontend/)
+  })
+
+  it('defaults the production frontend build to the same-origin API', () => {
+    const { buildCommand } = json('vercel.json')
+    assert.ok(buildCommand.includes('VITE_API_URL=${VITE_API_URL:-/}'))
   })
 
   it('declares the function entry point that exists', () => {
@@ -71,10 +75,14 @@ describe('vercel.json', () => {
   })
 
   it('runs Prisma through the pinned local binary, never through npx', () => {
-    const { buildCommand } = json('vercel.json')
-    assert.match(buildCommand, /prisma generate/)
-    assert.ok(!/npx\s+prisma/.test(buildCommand), 'npx can resolve a different Prisma major from the registry')
-    assert.match(buildCommand, /node_modules\/\.bin\/prisma/, 'use the version locked in package.json')
+    const { installCommand } = json('vercel.json')
+    assert.match(installCommand, /node_modules\/\.bin\/prisma generate/)
+    assert.ok(!/npx\s+prisma/.test(installCommand), 'npx can resolve a different Prisma major from the registry')
+  })
+
+  it('includes the generated Prisma client in the deployed API function', () => {
+    const { functions } = json('vercel.json')
+    assert.equal(functions['api/index.js'].includeFiles, 'backend/generated/prisma/**')
   })
 
   it('has a root package.json providing the function dependencies', () => {
