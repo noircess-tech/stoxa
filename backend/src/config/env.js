@@ -5,7 +5,12 @@ config({ quiet: true })
 function required(name) {
   const value = process.env[name]
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`Set ${name} in backend/.env before starting the API.`)
+    // This message is read on a deployment as often as locally, and there is
+    // no backend/.env there. Naming both places stops the search for a file
+    // that does not exist on the server.
+    throw new Error(
+      `Missing ${name}. Set it in backend/.env for local runs, or in the Vercel project's Environment Variables for a deployment.`,
+    )
   }
   return value
 }
@@ -20,6 +25,11 @@ function requiredSecret(name) {
     throw new Error(`${name} must be at least 32 characters. Generate one with: openssl rand -base64 32`)
   }
   return value
+}
+
+function optional(name) {
+  const value = process.env[name]
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 }
 
 function parseOrigin(name, fallback) {
@@ -65,4 +75,12 @@ export const env = {
    * this branch must not run in production.
    */
   logVerificationCodes: !isProduction && process.env.LOG_VERIFICATION_CODES !== 'false',
+
+  /**
+   * Email delivery. Optional at boot so the API still starts without them,
+   * but signup fails loudly at send time when they are missing rather than
+   * silently creating accounts nobody can verify.
+   */
+  resendApiKey: optional('RESEND_API_KEY'),
+  resendFrom: optional('RESEND_FROM'),
 }

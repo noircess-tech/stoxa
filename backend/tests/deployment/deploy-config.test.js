@@ -1,0 +1,78 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { fileURLToPath, URL } from 'node:url'
+
+/**
+ * Guards the deploy configuration.
+ *
+ * Both defects these assertions catch shipped through a green build in other
+ * projects, and neither is visible from unit tests:
+ *
+ *  1. `/api/*` never reaching the function, because the rewrite is missing.
+ *     The site looks fine; every API call returns Vercel's own 404.
+ *  2. The SPA rewrite swallowing `/api`, which turns a JSON 404 into an HTML
+ *     page and makes the client fail with a parse error instead.
+ *
+ * There is also no way to exercise Vercel's routing locally, so these checks
+ * are the cheapest available substitute.
+ */
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const read = (relative) => readFileSync(`${root}${relative}`, 'utf8')
+const json = (relative) => JSON.parse(read(relative))
+
+describe('vercel.json', () => {
+  it('exists at the deployment root', () => {
+    assert.ok(existsSync(`${root}vercel.json`), 'vercel.json must sit at the repo root')
+  })
+
+  it('routes every /api path to the serverless function', () => {
+    const { rewrites } = json('vercel.json')
+    const api = rewrites.find((rule) => rule.source.startsWith('/api'))
+    assert.ok(api, 'a rewrite for /api/:path* is required')
+    assert.equal(api.source, '/api/:path*')
+    assert.equal(api.destination, '/api')
+  })
+
+  it('keeps the SPA fallback away from /api', () => {
+    const { rewrites } = json('vercel.json')
+    const spa = rewrites.find((rule) => rule.destination === '/index.html')
+    assert.ok(spa, 'the SPA needs a fallback rewrite for client-side routes')
+
+    // The pattern must not match anything under /api, or a missing endpoint
+    // answers with index.html instead of JSON.
+    const pattern = new RegExp(`^${spa.source}$`)
+    assert.ok(pattern.test('/login'), 'SPA rewrite should match a client route')
+    assert.ok(!pattern.test('/api/health'), 'SPA rewrite must not match /api/health')
+    assert.ok(!pattern.test('/api/auth/organisation/signup'), 'SPA rewrite must not match nested API paths')
+  })
+
+  it('points the build at the frontend and generates the Prisma client', () => {
+    const config = json('vercel.json')
+    assert.equal(config.outputDirectory, 'frontend/dist')
+    assert.match(config.buildCommand, /prisma generate/, 'the client is gitignored, so the build must generate it')
+    assert.match(config.buildCommand, /frontend/)
+  })
+
+  it('declares the function entry point that exists', () => {
+    const config = json('vercel.json')
+    for (const path of Object.keys(config.functions)) {
+      assert.ok(existsSync(`${root}${path}`), `${path} is listed as a function but does not exist`)
+    }
+  })
+
+  it('has a root package.json providing the function dependencies', () => {
+    const pkg = json('package.json')
+    for (const dependency of ['express', '@prisma/client', 'pg', '@prisma/adapter-pg']) {
+      assert.ok(pkg.dependencies[dependency], `${dependency} must be a root dependency for the function to bundle`)
+    }
+  })
+})
+
+describe('serverless entry point', () => {
+  it('exists and exports the Express app rather than listening', () => {
+    const entry = read('api/index.js')
+    assert.match(entry, /export default app/, 'the entry point must default-export the app')
+    assert.ok(!/\.listen\(/.test(entry), 'the function must not open a listening socket')
+  })
+})

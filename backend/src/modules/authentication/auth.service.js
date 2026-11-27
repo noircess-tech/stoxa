@@ -27,7 +27,21 @@ export async function signup(input) {
   )
 
   await repository.setChallengeVerifier(challenge.id, codeVerifier(code, challenge.id))
-  deliverCode(account.email, code, challenge.id)
+
+  try {
+    await deliverCode(account.email, code, challenge.id)
+  } catch (error) {
+    // The account and challenge exist but no code reached the user, so the
+    // registration is unusable. Roll it back so a retry starts clean and the
+    // email address is not left occupied by a half-finished signup.
+    await repository.discardRegistration(challenge.id, account.id).catch(() => {})
+    throw new AppError(
+      'EMAIL_DELIVERY_FAILED',
+      'We could not send your verification email. Try again in a moment.',
+      503,
+      { details: { reason: error.code ?? 'EMAIL_DELIVERY_FAILED' } },
+    )
+  }
 
   return {
     challengeId: challenge.id,
@@ -67,7 +81,22 @@ export async function resend(challengeId) {
   await repository.setChallengeVerifier(replacement.id, codeVerifier(code, replacement.id))
 
   const account = await repository.findAccountEmailById(challenge.accountId)
-  if (account) deliverCode(account.email, code, challenge.id)
+  if (account) {
+    try {
+      await deliverCode(account.email, code, replacement.id)
+    } catch (error) {
+      // The new challenge replaced the old one, so the user now has no usable
+      // code. Invalidate it (and the account it belongs to keeps its old,
+      // already-invalidated challenge) and ask them to start again.
+      await repository.invalidateChallenge(replacement.id).catch(() => {})
+      throw new AppError(
+        'EMAIL_DELIVERY_FAILED',
+        'We could not send a new code. Try again in a moment.',
+        503,
+        { details: { reason: error.code ?? 'EMAIL_DELIVERY_FAILED' } },
+      )
+    }
+  }
 
   return {
     challengeId: replacement.id,
