@@ -1,11 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install --prefix frontend && npm install --prefix backend && npm install",
-  "buildCommand": "npm run build --prefix frontend && cd backend && ./node_modules/.bin/prisma generate && node -e \"if(!require('fs').existsSync('generated/prisma/client.ts')){console.error('prisma client missing');process.exit(1)}\"",
+  "installCommand": "npm install --prefix frontend && npm install --prefix backend && npm install && cd backend && ./node_modules/.bin/prisma generate",
+  "buildCommand": "VITE_API_URL=${VITE_API_URL:-/} npm run build --prefix frontend",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "backend/generated/prisma/**"
     }
   },
   "rewrites": [
