@@ -411,3 +411,30 @@ model AuditEvent {
   @@index([organisationId, createdAt])
   @@index([actorAccountId, createdAt])
 }
+
+/// A message sent through the public contact form.
+///
+/// submissionId is the browser-generated idempotency key from
+/// crypto.randomUUID(). The client keeps it stable across retries of the same
+/// text but regenerates it when the text changes, so a retried submit must
+/// return success rather than creating a duplicate row. Unique enforces that at
+/// the database, which is the only place it holds under concurrent requests.
+model ContactMessage {
+  id           String   @id @default(cuid())
+  submissionId String   @unique
+  name         String
+  email        String
+  subject      String
+  message      String
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// A waitlist signup. Email is unique: joining twice is a no-op, not an error,
+/// because the visitor has no way to know they are already on it.
+model WaitlistSignup {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
