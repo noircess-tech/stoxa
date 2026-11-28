@@ -43,7 +43,7 @@ export default function OrganisationRegistrationSuccessPage({ preferredPlan }) {
           <p className="mt-2 text-sm text-body">Showing the progress confirmed during registration.</p>
         )}
       </Card>
-      {nextStep === 'CHOOSE_PLAN' && (
+      {activationPending && (
         <FormActions className="justify-end">
           <Button to={withPreferredPlan(registrationPaths.plan, preferredPlan?.code)}>Continue to plans</Button>
         </FormActions>

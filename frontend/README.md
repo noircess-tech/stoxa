@@ -91,7 +91,7 @@ Keep sample data and simulated requests behind Vite's `import.meta.env.DEV` guar
 
 The dashboard at `/organisations/{organisationId}/dashboard` checks `GET /api/organisations/{organisationId}/onboarding` before loading workspace details. It proceeds when the backend reports `nextStep: "COMPLETE"`.
 
-`GET /api/organisations/{organisationId}/workspace` must require an authenticated, authorised organisation session. The frontend expects an `organisation` object with `id` and `name`, plus optional `type`, `industry`, `countryCode`, `businessEmail`, and `businessPhone`. It expects a `subscription` object with `planName`, `status`, `billingCycle`, `includedUsers`, and `moduleCodes` reflecting the organisation’s assigned entitlements.
+`GET /api/organisations/{organisationId}/workspace` must require an authenticated, authorised organisation session. The frontend expects an `organisation` object with `id` and `name`, plus optional `type`, `industry`, `countryCode`, `businessEmail`, and `businessPhone`. It expects a `subscription` object with `planName`, `status`, `billingCycle`, `includedUsers`, and `moduleCodes` reflecting the organisation’s assigned entitlements. When the backend returns an ISO 8601 `renewsAt`, the subscription and activation screens show that date.
 
 ## Checkout integration contract
 

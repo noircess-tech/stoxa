@@ -44,18 +44,18 @@ export default function OrganisationLayout() {
   const { pathname } = useLocation()
   const { state: { csrfToken } } = useAuth()
   const { state: { organisation } } = useRegistration()
-  const sessionsPage = pathname === accountPaths.sessions
+  const accountPage = pathname === accountPaths.sessions || pathname === accountPaths.subscription
   const organisationId = organisation?.organisationId
-  const actions = !isOnboardingPreview && csrfToken ? (
+  const actions = csrfToken && (!isOnboardingPreview || accountPage) ? (
     <div className="flex flex-wrap items-start gap-2">
-      {sessionsPage ? organisationId && (
+      {accountPage ? organisationId && (
         <Button variant="secondary" to={organisationDashboardPath(organisationId)}>Workspace</Button>
       ) : (
         <Button variant="secondary" to={accountPaths.sessions}>Sessions</Button>
       )}
-      <SignOutButton />
+      {!isOnboardingPreview && <SignOutButton />}
     </div>
   ) : null
 
-  return <WorkspaceLayout title={sessionsPage ? 'Account' : 'Organisation workspace'} actions={actions} light />
+  return <WorkspaceLayout title={accountPage ? 'Account' : 'Organisation workspace'} actions={actions} light />
 }

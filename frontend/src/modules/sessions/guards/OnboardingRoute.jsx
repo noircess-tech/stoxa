@@ -16,11 +16,13 @@ import { sessionExpiredEvent } from '../services/sessionEvents.js'
 
 const protectedPaths = [
   registrationPaths.organisation, registrationPaths.organisationReview, registrationPaths.organisationSuccess,
-  registrationPaths.plan, registrationPaths.billing, registrationPaths.checkout,
-  paymentStatusRoute, activationStatusRoute, organisationDashboardRoute, accountPaths.sessions,
+  registrationPaths.plan, registrationPaths.billing, registrationPaths.planReview, registrationPaths.checkout,
+  paymentStatusRoute, activationStatusRoute, organisationDashboardRoute, accountPaths.sessions, accountPaths.subscription,
 ]
 
 function resumeDestination(path, returnTo) {
+  if (returnTo?.pathname === accountPaths.subscription && matchPath(organisationDashboardRoute, path)) return accountPaths.subscription
+  if (returnTo?.pathname === registrationPaths.planReview && path === registrationPaths.checkout) return registrationPaths.planReview
   if (returnTo?.pathname !== path) return path
   return {
     pathname: path,
