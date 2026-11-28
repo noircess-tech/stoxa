@@ -208,3 +208,29 @@ export function findWorkspace(organisationId) {
     },
   })
 }
+
+/**
+ * The organisation's most recent payment attempt, for resume.
+ *
+ * Only what the client needs to decide where to send the user — the payment id
+ * and its status. The full attempt, including provider material, stays behind
+ * the payments endpoints so a resume read cannot leak an access code.
+ *
+ * Returns null when the organisation has never started a payment, which the
+ * client treats as "go to checkout" rather than as an error.
+ */
+export function findLatestPaymentSummary(organisationId) {
+  return prisma.paymentAttempt
+    .findFirst({
+      where: { subscription: { organisationId } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        method: true,
+        status: true,
+        amountMinor: true,
+        currency: true,
+      },
+    })
+    .then((row) => row ?? null)
+}
