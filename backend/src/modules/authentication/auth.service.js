@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword } from '../../utils/password.js'
 import { generateCode, codeVerifier, verifierMatches, generateOpaqueToken, hashToken } from '../../utils/tokens.js'
 import * as repository from './auth.repository.js'
 import { sessionKindFor } from './session.kind.js'
+import { presentAccount, presentMembership } from './session.view.js'
 import { deliverCode } from './code-delivery.js'
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000
@@ -262,22 +263,43 @@ export async function signIn(input) {
     sessionToken,
     sessionExpiresAt,
     body: {
-      account: {
-        email: account.email,
-        firstName: account.firstName ?? '',
-        lastName: account.lastName ?? '',
-        phoneNumber: account.phoneNumber ?? '',
-      },
+      account: presentAccount(account),
       // Read by the client to decide between the dashboard and registration.
-      organisationId: membership?.organisation.id ?? null,
-      organisationName: membership?.organisation.name ?? null,
-      role: membership?.role ?? null,
-      onboarding: membership?.organisation.onboarding
-        ? { nextStep: membership.organisation.onboarding.nextStep }
-        : null,
+      ...presentMembership(membership),
       accountStatus: account.status,
       emailVerified: true,
       sessionKind: kind,
     },
+  }
+}
+
+/**
+ * Rehydrates a client's auth state from its session.
+ *
+ * Called on a page refresh. Without it every reload loses the account and the
+ * user is bounced back to the sign-in form while still holding a valid cookie.
+ *
+ * The token is not reissued: the caller already has it, and rotating it on a
+ * read would break other tabs holding the same token. The CSRF value is
+ * recomputed because it is derived from the session and kept only in memory
+ * client-side, so it is gone after a refresh.
+ */
+export async function currentSession(session) {
+  const account = await repository.findAccountProfile(session.account.id)
+
+  if (!account) {
+    // The session outlived its account. Treat as signed out rather than 500.
+    throw new AppError('UNAUTHENTICATED', 'Sign in to continue.', 401)
+  }
+
+  const membership = await repository.findPrimaryMembership(account.id)
+
+  return {
+    account: presentAccount(account),
+    ...presentMembership(membership),
+    accountStatus: account.status,
+    emailVerified: account.emailVerifiedAt !== null,
+    sessionKind: session.kind,
+    sessionExpiresAt: session.expiresAt.toISOString(),
   }
 }

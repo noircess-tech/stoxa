@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { Router } from 'express'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './auth.controller.js'
+import { authenticate } from '../../middleware/authenticate.js'
 
 const router = Router()
 
@@ -57,5 +58,9 @@ router.post(
   signInAccountLimiter,
   controller.signIn,
 )
+
+// Authenticated, but not CSRF-protected: it is a read, and it is the call the
+// client makes when it has no CSRF token yet.
+router.get('/organisation/session', authenticate, controller.session)
 
 export default router

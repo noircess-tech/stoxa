@@ -84,4 +84,17 @@ export const env = {
   // The production Vercel project originally saved the Resend key as STOXA.
   resendApiKey: optional('RESEND_API_KEY') ?? optional('STOXA'),
   resendFrom: optional('RESEND_FROM'),
+
+  /**
+   * Paystack. Optional at boot for the same reason as the mail keys: the API
+   * must still start, but a payment request with no key configured refuses
+   * loudly instead of pretending a charge was started.
+   */
+  paystackSecretKey: optional('PAYSTACK_SECRET_KEY'),
+  paystackBaseUrl: optional('PAYSTACK_BASE_URL') ?? 'https://api.paystack.co',
+  /**
+   * Absolute base for the URLs Paystack sends the customer back to. Must be
+   * the public site, not the API host.
+   */
+  frontendBaseUrl: optional('FRONTEND_BASE_URL') ?? parseOrigin('FRONTEND_ORIGIN', 'http://localhost:5173'),
 }

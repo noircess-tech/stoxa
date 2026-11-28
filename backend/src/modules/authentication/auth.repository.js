@@ -255,3 +255,25 @@ export function recordSignIn(accountId) {
     .update({ where: { id: accountId }, data: { updatedAt: new Date() }, select: { id: true } })
     .catch(() => null)
 }
+
+/**
+ * The account fields the session lookup returns.
+ *
+ * Separate from findAccountForSignIn because this path must never load a
+ * password hash: nothing here compares a password, and a hash in memory on a
+ * refresh request is a liability with no upside.
+ */
+export function findAccountProfile(accountId) {
+  return prisma.account.findUnique({
+    where: { id: accountId },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      phoneNumber: true,
+      status: true,
+      emailVerifiedAt: true,
+    },
+  })
+}

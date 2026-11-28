@@ -107,6 +107,8 @@ enum SubscriptionStatus {
 
 enum PaymentMethod {
   MPESA
+  MPESA_TILL
+  PESALINK
   CARD
 }
 
@@ -114,6 +116,7 @@ enum PaymentStatus {
   PENDING
   CONFIRMED
   FAILED
+  EXPIRED
 }
 
 enum OnboardingStep {
@@ -371,10 +374,36 @@ model PaymentAttempt {
   confirmedAt       DateTime?
   createdAt         DateTime      @default(now())
 
+  /// Set when the attempt can no longer be paid. The checkout status page uses
+  /// it to decide whether a retry is safe, and an expired attempt must not be
+  /// treated as merely pending.
+  expiresAt DateTime?
+
+  /// What the customer entered, kept so a resumed attempt shows the same
+  /// details instead of asking again.
+  phoneNumber String?
+  tillNumber  String?
+
+  /// Provider material needed to finish the payment in the browser. Card
+  /// attempts carry Paystack's access code and hosted fallback URL; PesaLink
+  /// carries the bank transfer instructions. Stored rather than re-fetched
+  /// because a resumed page must render exactly what the customer was quoted,
+  /// and re-initialising a transaction is how duplicate charges happen.
+  accessCode  String?
+  checkoutUrl String?
+  bankName        String?
+  bankAccountName String?
+  bankAccountNumber String?
+  bankNarration   String?
+
+  /// Last provider error, for support. Never shown verbatim to a customer.
+  failureReason String?
+
   subscription Subscription @relation(fields: [subscriptionId], references: [id])
 
   @@unique([subscriptionId, idempotencyKey])
   @@unique([method, providerReference])
+  @@index([subscriptionId, status])
 }
 
 model OnboardingProgress {

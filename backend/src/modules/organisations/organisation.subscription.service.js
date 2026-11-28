@@ -75,3 +75,43 @@ export async function setSubscription(organisationId, selection) {
     },
   }
 }
+
+/**
+ * The dashboard payload.
+ *
+ * The client refuses the whole workspace unless the plan name, status, billing
+ * cycle, included users and module list are all present, so a subscription that
+ * exists but is not fully described is reported as missing rather than returned
+ * half-filled — a partial object would surface as "couldn't load the workspace"
+ * with no clue why.
+ */
+export async function getWorkspace(organisationId) {
+  const workspace = await repository.findWorkspace(organisationId)
+  if (!workspace) {
+    throw notFound('ORGANISATION_NOT_FOUND', 'We could not find that organisation.')
+  }
+
+  const subscription = workspace.subscription
+
+  return {
+    organisation: {
+      id: workspace.id,
+      name: workspace.name,
+      type: workspace.type,
+      industry: workspace.industry,
+      countryCode: workspace.countryCode,
+      businessEmail: workspace.businessEmail,
+      businessPhone: workspace.businessPhone,
+    },
+    subscription: subscription
+      ? {
+        planName: subscription.plan.name,
+        status: subscription.status,
+        billingCycle: subscription.billingCycle,
+        includedUsers: subscription.plan.includedUsers,
+        moduleCodes: subscription.plan.moduleCodes,
+      }
+      : null,
+    onboarding: { nextStep: workspace.onboarding?.nextStep ?? null },
+  }
+}

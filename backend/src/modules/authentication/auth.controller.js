@@ -50,3 +50,21 @@ export const signIn = asyncHandler(async (request, response) => {
     sessionExpiresAt: sessionExpiresAt.toISOString(),
   })
 })
+
+/**
+ * GET /session — what the client calls on a fresh page load.
+ *
+ * Returns the same field set as sign-in so the client has one parser, plus the
+ * recomputed CSRF token, which is not persisted anywhere and is therefore lost
+ * on refresh. The session token itself is deliberately not echoed: the caller
+ * already holds it in the cookie, and repeating it in a body widens the places
+ * it can leak.
+ */
+export const session = asyncHandler(async (request, response) => {
+  const body = await service.currentSession(request.session)
+
+  response.status(200).json({
+    ...body,
+    csrfToken: csrfTokenFor(request.session.token),
+  })
+})
