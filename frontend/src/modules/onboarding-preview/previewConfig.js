@@ -2,8 +2,9 @@ const base = import.meta.env.BASE_URL
 
 export const previewBase = base + 'preview/onboarding'
 export const liveAccountUrl = base + 'create-account'
-export const isOnboardingPreview = window.location.pathname === previewBase ||
-  window.location.pathname.startsWith(previewBase + '/')
+export const isOnboardingPreview = import.meta.env.DEV && (
+  window.location.pathname === previewBase || window.location.pathname.startsWith(previewBase + '/')
+)
 
 export const previewCode = '482931'
 

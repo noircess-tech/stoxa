@@ -41,7 +41,7 @@ export async function getOrganisationOnboarding(organisationId, { signal } = {})
   })
   const result = await response.json().catch(() => null)
   if (!response.ok || typeof result?.nextStep !== 'string' || !result.nextStep) {
-    throw new Error('We couldn’t refresh your onboarding status.')
+    throw Object.assign(new Error('We couldn’t refresh your onboarding status.'), { status: response.status })
   }
   return result
 }

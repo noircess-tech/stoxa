@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  activationStatusRoute, legalPaths, paymentStatusRoute, publicPaths, registrationPaths,
+  activationStatusRoute, legalPaths, organisationDashboardRoute, paymentStatusRoute, publicPaths, registrationPaths,
   registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import { AuthProvider } from './context/AuthContext.jsx'
@@ -10,6 +10,7 @@ import { RegistrationProvider } from './context/RegistrationContext.jsx'
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext.jsx'
 import AuthLayout from './layouts/AuthLayout.jsx'
 import OnboardingLayout from './layouts/OnboardingLayout.jsx'
+import OrganisationLayout from './layouts/OrganisationLayout.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import RegistrationLayout from './layouts/RegistrationLayout.jsx'
 import OnboardingStatusPage from './modules/activation/pages/OnboardingStatusPage.jsx'
@@ -25,6 +26,7 @@ import PricingPage from './modules/landing/pages/PricingPage.jsx'
 import { legalDocuments } from './modules/legal/data/legalDocuments.js'
 import LegalDocumentPage from './modules/legal/pages/LegalDocumentPage.jsx'
 import { isOnboardingPreview, previewBase } from './modules/onboarding-preview/previewConfig.js'
+import OrganisationDashboard from './modules/organisation-dashboard/pages/OrganisationDashboard.jsx'
 import RegistrationStepper from './modules/organisation-onboarding/components/OnboardingStepper.jsx'
 import { useRegistration } from './modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
 import OrganisationRegistrationPage from './modules/organisation-onboarding/pages/OrganisationRegistrationPage.jsx'
@@ -89,19 +91,7 @@ function AppRoutes() {
   return (
     <Routes>
       {isOnboardingPreview ? (
-        <>
-          <Route path="*" element={<Navigate to={registrationPaths.account} replace />} />
-          <Route element={<OnboardingLayout />}>
-            <Route path={paymentStatusRoute} element={
-              <PreviewOrganisationRoute><PaymentProcessingPage /></PreviewOrganisationRoute>
-            } />
-          </Route>
-          <Route element={<OnboardingLayout progress={<RegistrationStepper activeStep="activation" />} />}>
-            <Route path={activationStatusRoute} element={
-              <PreviewOrganisationRoute><OnboardingStatusPage /></PreviewOrganisationRoute>
-            } />
-          </Route>
-        </>
+        <Route path="*" element={<Navigate to={registrationPaths.account} replace />} />
       ) : <>
         <Route element={<PublicLayout />}>
           <Route index element={<LandingPage />} />
@@ -119,6 +109,21 @@ function AppRoutes() {
           <Route path={publicPaths.signIn} element={<LoginPage />} />
         </Route>
       </>}
+      <Route element={<OnboardingLayout />}>
+        <Route path={paymentStatusRoute} element={
+          <OrganisationPreviewGuard><PaymentProcessingPage /></OrganisationPreviewGuard>
+        } />
+      </Route>
+      <Route element={<OnboardingLayout progress={<RegistrationStepper activeStep="activation" />} />}>
+        <Route path={activationStatusRoute} element={
+          <OrganisationPreviewGuard><OnboardingStatusPage /></OrganisationPreviewGuard>
+        } />
+      </Route>
+      <Route element={<OrganisationLayout />}>
+        <Route path={organisationDashboardRoute} element={
+          <OrganisationPreviewGuard><OrganisationDashboard /></OrganisationPreviewGuard>
+        } />
+      </Route>
       <Route path="/auth/register" element={<RegistrationEntry />} />
       <Route element={<RegistrationLayout />}>
         {Object.keys(registrationScreens).map(page => (
@@ -129,12 +134,13 @@ function AppRoutes() {
   )
 }
 
-function PreviewOrganisationRoute({ children }) {
+function OrganisationPreviewGuard({ children }) {
   const { organisationId } = useParams()
   const { state: { organisation } } = useRegistration()
-  return organisation?.organisationId === organisationId
-    ? children
-    : <Navigate to={registrationPaths.account} replace />
+  if (isOnboardingPreview && organisation?.organisationId !== organisationId) {
+    return <Navigate to={registrationPaths.account} replace />
+  }
+  return children
 }
 
 export default function App() {

@@ -30,6 +30,18 @@
     text-balance text-heading;
 }
 
+.organisation-workspace {
+  --color-canvas: #fff;
+  --color-surface: #f8f7fc;
+  --color-panel: #eeebf7;
+  --color-raised: #fff;
+  --color-heading: var(--color-stoxa-night);
+  --color-body: var(--color-stoxa-slate);
+  --color-accent: var(--color-stoxa-violet);
+  --color-accent-strong: var(--color-stoxa-indigo);
+  --color-on-accent: #fff;
+}
+
 @utility section-spacing {
   @apply mt-[clamp(2.5rem,7vw,5rem)];
 }

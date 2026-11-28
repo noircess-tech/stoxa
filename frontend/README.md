@@ -45,9 +45,17 @@ The effective Terms and Conditions, Privacy Policy and Data Processing Agreement
 
 Set `VITE_API_URL` to connect to the backend team's API, or serve its `/api` routes alongside the frontend. Registration sends owner details, the password and `termsAccepted` to `POST /api/auth/organisation/signup`. Verify Email uses the challenge returned by the API and calls `POST /api/auth/organisation/email-verification/verify` or `/resend`. The backend records acceptance and controls account creation, verification email delivery and session cookies.
 
-## Onboarding preview
+## Local onboarding preview
 
-Open `/preview/onboarding` to walk through the web registration screens with sample details. Enter the code shown on Verify Email, then choose an organisation, plan, billing cycle, and a simulated payment outcome. Preview requests run in the browser and reset when you restart the preview. Use `/create-account` for live registration.
+Run `npm run dev` in the frontend directory from the VS Code terminal, then open `http://localhost:5173/preview/onboarding`. The sample walkthrough covers account registration, checkout, activation, and the organisation dashboard. Preview requests run in the browser and reset when you restart the walkthrough.
+
+Keep sample data and simulated requests behind Vite's `import.meta.env.DEV` guard. Production builds exclude the preview.
+
+## Organisation dashboard integration
+
+The dashboard at `/organisations/{organisationId}/dashboard` checks `GET /api/organisations/{organisationId}/onboarding` before loading workspace details. It proceeds when the backend reports `nextStep: "COMPLETE"`.
+
+`GET /api/organisations/{organisationId}/workspace` must require an authenticated, authorised organisation session. The frontend expects an `organisation` object with `id` and `name`, plus optional `type`, `industry`, `countryCode`, `businessEmail`, and `businessPhone`. It expects a `subscription` object with `planName`, `status`, `billingCycle`, `includedUsers`, and `moduleCodes` reflecting the organisation’s assigned entitlements.
 
 ## Checkout integration contract
 

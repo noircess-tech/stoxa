@@ -7,9 +7,8 @@ import Badge from '../../../components/ui/Badge.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { paymentStatusPath } from '../../../constants/routePaths.js'
+import { organisationDashboardPath, paymentStatusPath } from '../../../constants/routePaths.js'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
-import { previewBase } from '../../onboarding-preview/previewConfig.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import { useOnboardingProgress } from '../../organisation-onboarding/hooks/useOnboardingProgress.js'
 import { usePaymentStatus } from '../../payments/hooks/usePaymentStatus.js'
@@ -32,6 +31,7 @@ export default function OnboardingStatusPage() {
   const step = progress?.nextStep
   const ready = step === 'COMPLETE'
   const preparingWorkspace = postPaymentSteps.has(step)
+  const currentOrganisation = organisation?.organisationId === organisationId ? organisation : null
   const paymentPath = paymentStatusPath(organisationId, paymentId)
 
   if (!confirmed) {
@@ -57,7 +57,9 @@ export default function OnboardingStatusPage() {
   return (
     <>
       <h1 tabIndex={-1}>Organisation activation</h1>
-      <p className="page-intro">Track activation for <strong className="text-heading">{organisation.name}</strong>.</p>
+      <p className="page-intro">{currentOrganisation ?
+        <>Track activation for <strong className="text-heading">{currentOrganisation.name}</strong>.</> :
+        'Track your subscription activation and workspace setup.'}</p>
       <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card as="section" surface="inset" aria-labelledby="activation-title">
           <div aria-live="polite" aria-atomic="true" className="flex flex-wrap items-center justify-between gap-2.5">
@@ -78,7 +80,7 @@ export default function OnboardingStatusPage() {
         <Card as="section" surface="raised" aria-labelledby="activation-summary">
           <h2 id="activation-summary" className="font-bold text-heading">Subscription summary</h2>
           <dl className="mt-3 grid gap-2.5 text-sm">
-            {selectedPlan && <>
+            {currentOrganisation && selectedPlan && <>
               <div className="flex flex-wrap justify-between gap-x-3">
                 <dt>Plan</dt><dd className="font-semibold text-heading">{selectedPlan.name}</dd>
               </div>
@@ -96,7 +98,7 @@ export default function OnboardingStatusPage() {
       </div>
       <FormActions className="flex-wrap">
         <Button variant="secondary" to={paymentPath}>View payment</Button>
-        {ready ? <a className="text-action" href={previewBase}>Restart preview</a> : (
+        {ready ? <Button to={organisationDashboardPath(organisationId)}>Go to dashboard</Button> : (
           <Button onClick={checkAgain} disabled={checking}>{checking ? 'Checking status…' : 'Check status'}</Button>
         )}
       </FormActions>
