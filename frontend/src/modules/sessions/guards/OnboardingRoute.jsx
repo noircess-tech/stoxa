@@ -1,21 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { matchPath, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { activationStatusRoute, organisationDashboardRoute, paymentStatusRoute, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
+import { accountPaths, activationStatusRoute, organisationDashboardRoute, paymentStatusRoute, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
 import { getOnboardingResume } from '../../organisation-onboarding/services/onboardingResume.js'
+import SessionExpiryDialog from '../components/SessionExpiryDialog.jsx'
 import { useSession } from '../hooks/useSession.js'
+import { useSessionRefresh } from '../hooks/useSessionRefresh.js'
+import { sessionExpiredEvent } from '../services/sessionEvents.js'
 
 const protectedPaths = [
   registrationPaths.organisation, registrationPaths.organisationReview, registrationPaths.organisationSuccess,
   registrationPaths.plan, registrationPaths.billing, registrationPaths.checkout,
-  paymentStatusRoute, activationStatusRoute, organisationDashboardRoute,
+  paymentStatusRoute, activationStatusRoute, organisationDashboardRoute, accountPaths.sessions,
 ]
+
+function resumeDestination(path, returnTo) {
+  if (returnTo?.pathname !== path) return path
+  return {
+    pathname: path,
+    search: typeof returnTo.search === 'string' && returnTo.search.startsWith('?') ? returnTo.search : '',
+    hash: typeof returnTo.hash === 'string' && returnTo.hash.startsWith('#') ? returnTo.hash : '',
+  }
+}
 
 function ResumeStatus({ error, onRetry, onSignIn }) {
   return (
@@ -36,7 +48,7 @@ function ResumeStatus({ error, onRetry, onSignIn }) {
   )
 }
 
-function ResumeOnboarding({ onSignIn }) {
+function ResumeOnboarding({ onSignIn, returnTo }) {
   const { state: { signInSession }, finishResume } = useAuth()
   const { restoreSelection } = useSubscription()
   const navigate = useNavigate()
@@ -45,19 +57,23 @@ function ResumeOnboarding({ onSignIn }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    getOnboardingResume(signInSession.organisationId, controller.signal).then(
+    const returningToSessions = returnTo?.pathname === accountPaths.sessions
+    const resume = returningToSessions
+      ? Promise.resolve({ path: accountPaths.sessions })
+      : getOnboardingResume(signInSession.organisationId, controller.signal)
+    resume.then(
       ({ path, selection }) => {
         if (controller.signal.aborted) return
-        restoreSelection(selection)
+        if (!returningToSessions) restoreSelection(selection)
         finishResume(signInSession)
-        navigate(path, { replace: true })
+        navigate(resumeDestination(path, returnTo), { replace: true })
       },
       error => {
         if (!controller.signal.aborted) setFailure({ attempt, error })
       },
     )
     return () => controller.abort()
-  }, [attempt, finishResume, navigate, restoreSelection, signInSession])
+  }, [attempt, finishResume, navigate, restoreSelection, returnTo, signInSession])
 
   const error = failure?.attempt === attempt ? failure.error : null
   if (error?.status === 403) return <Navigate to={publicPaths.unauthorized} replace />
@@ -66,27 +82,54 @@ function ResumeOnboarding({ onSignIn }) {
 }
 
 export default function OnboardingRoute({ children }) {
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   const navigate = useNavigate()
   const { state, clearSignIn } = useAuth()
   const signInPage = pathname === publicPaths.signIn
   const protectedPage = protectedPaths.some(path => matchPath(path, pathname))
   const enabled = !isOnboardingPreview && (signInPage || protectedPage)
   const session = useSession(enabled)
+  const [dismissedExpiry, setDismissedExpiry] = useState(null)
+  const returnTo = useMemo(() => protectedPage ? {
+    pathname, search: location.search, hash: location.hash,
+  } : location.state?.returnTo, [location.hash, location.search, location.state, pathname, protectedPage])
 
-  function returnToSignIn() {
-    session.markSignedOut()
-    clearSignIn()
-    navigate(publicPaths.signIn, { replace: true })
-  }
+  const goToSignIn = useCallback((sessionExpired, epoch) => {
+    if (!clearSignIn(epoch, sessionExpired ? 'expired' : null)) return
+    if (enabled) navigate(publicPaths.signIn, { replace: true, state: { sessionExpired, returnTo } })
+  }, [clearSignIn, enabled, navigate, returnTo])
+  const expireSession = useCallback(epoch => goToSignIn(true, epoch), [goToSignIn])
+  const renewal = useSessionRefresh(!isOnboardingPreview, expireSession)
+
+  useEffect(() => {
+    if (isOnboardingPreview || !state.csrfToken) return
+    const onExpired = event => expireSession(event.detail)
+    window.addEventListener(sessionExpiredEvent, onExpired)
+    return () => window.removeEventListener(sessionExpiredEvent, onExpired)
+  }, [expireSession, state.csrfToken])
+
+  const returnToSignIn = () => goToSignIn(false)
 
   if (session.checking) return <ResumeStatus />
   if (enabled && state.signInSession && (state.resumePending || signInPage)) {
-    return <ResumeOnboarding onSignIn={returnToSignIn} />
+    return <ResumeOnboarding onSignIn={returnToSignIn} returnTo={returnTo} />
   }
-  if (enabled && protectedPage && session.signedOut) return <Navigate to={publicPaths.signIn} replace />
+  if (enabled && protectedPage && session.signedOut) {
+    const navigationState = state.signedOutReason === 'logout' ? { signedOut: true } : {
+      returnTo, sessionExpired: state.signedOutReason === 'expired',
+    }
+    return <Navigate to={publicPaths.signIn} state={navigationState} replace />
+  }
   if (enabled && protectedPage && session.error) {
     return <ResumeStatus error={session.error} onRetry={session.retry} onSignIn={returnToSignIn} />
   }
-  return children
+  return (
+    <>
+      {children}
+      <SessionExpiryDialog session={renewal}
+        open={enabled && protectedPage && renewal.secondsLeft != null && dismissedExpiry !== renewal.expiry}
+        onClose={() => { if (!renewal.pending) setDismissedExpiry(renewal.expiry) }} />
+    </>
+  )
 }

@@ -80,7 +80,7 @@ function validPayment(payment) {
 
 export async function getPaymentQuote(organisationId, planCode, billingCycle, signal) {
   const query = new URLSearchParams({ planCode, billingCycle })
-  const response = await getJson(`${paymentsPath(organisationId)}/quote?${query}`, { signal, cache: 'no-store' })
+  const response = await getJson(`${paymentsPath(organisationId)}/quote?${query}`, { signal, cache: 'no-store', sessionRequired: true })
   if (response.status === 401 || response.status === 403) {
     throw new PaymentRequestError('Sign in again to continue to payment.', { status: response.status })
   }
@@ -101,7 +101,7 @@ export async function getPaymentQuote(organisationId, planCode, billingCycle, si
 export async function startPayment(organisationId, request, csrfToken) {
   let response
   try {
-    response = await postJson(paymentsPath(organisationId), request, { csrfToken })
+    response = await postJson(paymentsPath(organisationId), request, { csrfToken, sessionRequired: true })
   } catch {
     throw new PaymentRequestError(unknownPayment, { unconfirmed: true })
   }
@@ -133,6 +133,7 @@ export async function getPaymentStatus(organisationId, paymentId, signal) {
   const response = await getJson(`${paymentsPath(organisationId)}/${encodeURIComponent(paymentId)}`, {
     signal,
     cache: 'no-store',
+    sessionRequired: true,
   })
   if (response.status === 401 || response.status === 403) {
     throw new PaymentRequestError('Sign in to view your payment status.', { status: response.status })

@@ -3,10 +3,10 @@ import { useAuth } from '../../../context/AuthContext.jsx'
 import { getOwnerSession } from '../../authentication/services/authApi.js'
 
 export function useSession(enabled) {
-  const { state: { account }, restoreSignIn } = useAuth()
+  const { state: { account, signedOut }, restoreSignIn } = useAuth()
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
-  const checking = enabled && !account && result?.attempt !== attempt
+  const checking = enabled && !account && !signedOut && result?.attempt !== attempt
 
   useEffect(() => {
     if (!checking) return
@@ -28,8 +28,7 @@ export function useSession(enabled) {
   return {
     checking,
     error: current?.error,
-    signedOut: current?.signedOut,
+    signedOut: signedOut || current?.signedOut,
     retry: () => setAttempt(previous => previous + 1),
-    markSignedOut: () => setResult({ attempt, signedOut: true }),
   }
 }

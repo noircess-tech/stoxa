@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  activationStatusRoute, legalPaths, organisationDashboardRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
+  accountPaths, activationStatusRoute, legalPaths, organisationDashboardRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
   registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import { AuthProvider } from './context/AuthContext.jsx'
@@ -40,6 +40,7 @@ import OrganisationReviewPage from './modules/organisation-onboarding/pages/Orga
 import CheckoutPage from './modules/payments/pages/CheckoutPage.jsx'
 import PaymentProcessingPage from './modules/payments/pages/PaymentProcessingPage.jsx'
 import OnboardingRoute from './modules/sessions/guards/OnboardingRoute.jsx'
+import SessionsPage from './modules/sessions/pages/SessionsPage.jsx'
 import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSelection.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
 import Unauthorized from './pages/Unauthorized.jsx'
@@ -135,6 +136,7 @@ function AppRoutes() {
         <Route path={organisationDashboardRoute} element={
           <OrganisationPreviewGuard><OrganisationDashboard /></OrganisationPreviewGuard>
         } />
+        {!isOnboardingPreview && <Route path={accountPaths.sessions} element={<SessionsPage />} />}
       </Route>
       <Route path="/auth/register" element={<RegistrationEntry />} />
       <Route element={<RegistrationLayout />}>

@@ -1,5 +1,10 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { publicPaths } from '../constants/routePaths.js'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import Button from '../components/ui/Button.jsx'
+import { accountPaths, organisationDashboardPath, publicPaths } from '../constants/routePaths.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { isOnboardingPreview } from '../modules/onboarding-preview/previewConfig.js'
+import { useRegistration } from '../modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
+import SignOutButton from '../modules/sessions/components/SignOutButton.jsx'
 
 export function WorkspaceLayout({ title, navigation = [], actions, light = false }) {
   const surface = light ? 'organisation-workspace bg-canvas text-body' : 'public-background'
@@ -35,6 +40,22 @@ export function WorkspaceLayout({ title, navigation = [], actions, light = false
   )
 }
 
-export default function OrganisationLayout({ title = 'Organisation workspace', ...props }) {
-  return <WorkspaceLayout {...props} title={title} light />
+export default function OrganisationLayout() {
+  const { pathname } = useLocation()
+  const { state: { csrfToken } } = useAuth()
+  const { state: { organisation } } = useRegistration()
+  const sessionsPage = pathname === accountPaths.sessions
+  const organisationId = organisation?.organisationId
+  const actions = !isOnboardingPreview && csrfToken ? (
+    <div className="flex flex-wrap items-start gap-2">
+      {sessionsPage ? organisationId && (
+        <Button variant="secondary" to={organisationDashboardPath(organisationId)}>Workspace</Button>
+      ) : (
+        <Button variant="secondary" to={accountPaths.sessions}>Sessions</Button>
+      )}
+      <SignOutButton />
+    </div>
+  ) : null
+
+  return <WorkspaceLayout title={sessionsPage ? 'Account' : 'Organisation workspace'} actions={actions} light />
 }

@@ -47,7 +47,7 @@ function parseSavedSelection(selection) {
 }
 
 export async function getSavedSubscription(organisationId, signal) {
-  const response = await getJson(subscriptionPath(organisationId), { signal, cache: 'no-store' })
+  const response = await getJson(subscriptionPath(organisationId), { signal, cache: 'no-store', sessionRequired: true })
   const result = await response.json().catch(() => null)
   if (response.ok && result?.subscription === null) return null
   const selection = parseSavedSelection(result?.subscription)
@@ -61,7 +61,7 @@ export async function saveSubscriptionSelection(organisationId, planCode, billin
   const unavailable = 'We couldn’t save your plan and billing cycle. Try again.'
   let response
   try {
-    response = await postJson(subscriptionPath(organisationId), { planCode, billingCycle }, { csrfToken })
+    response = await postJson(subscriptionPath(organisationId), { planCode, billingCycle }, { csrfToken, sessionRequired: true })
   } catch (cause) {
     throw new Error(unavailable, { cause })
   }
