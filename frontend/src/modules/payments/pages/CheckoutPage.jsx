@@ -15,12 +15,13 @@ import PaymentErrorMessage from '../components/PaymentErrorMessage.jsx'
 import PaymentMethodSelector from '../components/PaymentMethodSelector.jsx'
 import PaymentSummary from '../components/PaymentSummary.jsx'
 import { savedPaymentId, useCheckout } from '../hooks/useCheckout.js'
-import { paymentMethods, paymentStatuses } from '../services/paymentApi.js'
+import { paymentMethods } from '../services/paymentApi.js'
 
 const submitLabels = {
   [paymentMethods.mpesa]: 'Pay with M-PESA',
   [paymentMethods.till]: 'Pay from Till',
-  [paymentMethods.card]: 'Continue to Paystack',
+  [paymentMethods.pesalink]: 'Get transfer details',
+  [paymentMethods.card]: 'Continue to card payment',
 }
 
 export default function CheckoutPage({ preferredPlan }) {
@@ -76,11 +77,6 @@ export default function CheckoutPage({ preferredPlan }) {
 
     const payment = await checkout.pay(details)
     if (!payment) return
-    if (!isOnboardingPreview && method === paymentMethods.card && payment.checkoutUrl &&
-        payment.method === method && payment.status === paymentStatuses.pending && payment.amountMinor === quote.amountMinor) {
-      window.location.assign(payment.checkoutUrl)
-      return
-    }
     navigate(paymentStatusPath(organisationId, payment.paymentId), { replace: true })
   }
 
@@ -106,9 +102,15 @@ export default function CheckoutPage({ preferredPlan }) {
                       <MpesaTillPaymentForm value={till} disabled={locked} error={fieldError}
                         onChange={value => { setTill(value); setFieldError('') }} />
                     )}
+                    {method === paymentMethods.pesalink && (
+                      <p className="text-sm leading-relaxed text-body">
+                        Get a temporary bank account number and narration. You’ll use both to make a PesaLink transfer in your banking app.
+                      </p>
+                    )}
                     {method === paymentMethods.card && (
                       <p className="text-sm leading-relaxed text-body">
-                        {isOnboardingPreview ? 'The local checkout simulates card approval.' : 'Enter your card details on Paystack. You’ll return to STOXA to check your payment.'}
+                        {isOnboardingPreview ? 'The local checkout simulates card approval.' :
+                          'Paystack will collect your card details in a secure popup. STOXA will check your payment here.'}
                       </p>
                     )}
                   </m.div>

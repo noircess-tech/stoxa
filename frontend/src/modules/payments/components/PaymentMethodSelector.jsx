@@ -4,7 +4,8 @@ import PaymentMethodIcon from './PaymentMethodIcon.jsx'
 const options = [
   { method: paymentMethods.mpesa, description: 'Approve payment on your Safaricom phone.' },
   { method: paymentMethods.till, description: 'Pay from a business Till account.' },
-  { method: paymentMethods.card, description: 'Enter card details on Paystack.' },
+  { method: paymentMethods.pesalink, description: 'Transfer from your mobile or internet banking app.' },
+  { method: paymentMethods.card, description: 'Pay in the secure Paystack popup.' },
 ]
 
 export default function PaymentMethodSelector({ value, onChange, disabled, methods }) {

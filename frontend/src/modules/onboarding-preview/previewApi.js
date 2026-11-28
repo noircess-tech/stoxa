@@ -36,6 +36,7 @@ function paymentQuote(planCode, billingCycle) {
       { method: paymentMethods.mpesa, available: true },
       { method: paymentMethods.till, available: tillAvailable,
         reason: tillAvailable ? undefined : 'M-PESA Till accepts up to KES 250,000 per payment.' },
+      { method: paymentMethods.pesalink, available: true },
       { method: paymentMethods.card, available: true },
     ],
   }
@@ -148,6 +149,15 @@ export async function previewRequest(method, path, data) {
       amountMinor: data.expectedAmountMinor,
       currency: 'KES',
       status: paymentStatuses.pending,
+    }
+    if (payment.method === paymentMethods.pesalink) {
+      payment.bankTransfer = {
+        bankName: 'Example Bank',
+        accountName: 'STOXA Local Preview',
+        accountNumber: '0000000000',
+        narration: 'PREVIEW-PESALINK',
+        expiresAt: new Date(Date.now() + 25 * 60_000).toISOString(),
+      }
     }
     payments.set(paymentId, payment)
     return Response.json(payment, { status: 201 })
