@@ -120,13 +120,17 @@ export default function CheckoutPage({ preferredPlan }) {
             {loadingQuote && <p className="flex items-center gap-2 text-sm" role="status"><Spinner label={null} /> Checking amount and payment methods…</p>}
             {unavailable && <p className="text-sm text-body">No payment methods are available for this amount.</p>}
           </div>
-          <PaymentSummary plan={selectedPlan} billingCycle={billingCycle} quote={quote} />
+          <div className="grid gap-2">
+            <PaymentSummary plan={selectedPlan} billingCycle={billingCycle} quote={quote} />
+            {!locked && <Button variant="text" className="justify-self-start"
+              to={withPreferredPlan(registrationPaths.planReview, preferredPlan?.code)}>Review plan and billing</Button>}
+          </div>
         </div>
         <PaymentErrorMessage className="mt-4">{quoteError || checkout.error}</PaymentErrorMessage>
         <StepNavigation backTo={locked ? undefined : withPreferredPlan(registrationPaths.billing, preferredPlan?.code)}>
           {signInRequired ? (
             <Button to={publicPaths.signIn}>Sign in</Button>
-          ) : quoteError || shouldRefresh ? (
+          ) : quoteError || shouldRefresh || unavailable ? (
             <Button variant="secondary" onClick={checkout.refreshQuote}>Check payment options</Button>
           ) : (
             <Button type="submit" disabled={checkout.submitting || !method || !quote || !csrfToken}>

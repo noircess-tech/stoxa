@@ -5,7 +5,7 @@ import PaymentErrorMessage from './PaymentErrorMessage.jsx'
 
 let popup
 
-export default function CardCheckoutLauncher({ accessCode, checkoutUrl, onPaymentUpdate }) {
+export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate }) {
   const [opening, setOpening] = useState(false)
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
   const [error, setError] = useState('')
@@ -30,8 +30,7 @@ export default function CardCheckoutLauncher({ accessCode, checkoutUrl, onPaymen
       setOpening(false)
       if (failed) {
         if (attempt.transaction) popup.cancelTransaction(attempt.transaction.id)
-        setError(checkoutUrl ? 'The Paystack popup could not open. Try again or use the secure checkout link below.' :
-          'The Paystack popup could not open. Try again.')
+        setError('The card popup could not open. Try again here.')
       } else {
         onPaymentUpdate()
       }
@@ -62,7 +61,7 @@ export default function CardCheckoutLauncher({ accessCode, checkoutUrl, onPaymen
       </span>
       <div>
         <h2 className="text-lg font-bold text-heading">Secure card payment</h2>
-        <p className="mt-1 text-sm leading-relaxed">Enter your card details on Paystack. Your payment status will update here once it’s verified.</p>
+        <p className="mt-1 text-sm leading-relaxed">Enter your card details in the secure popup. Your payment status will update here once it’s verified.</p>
       </div>
       {awaitingConfirmation ? <p className="text-sm" role="status">Waiting for payment confirmation…</p> : accessCode && (
         <Button disabled={opening} onClick={openCheckout}>
@@ -70,9 +69,6 @@ export default function CardCheckoutLauncher({ accessCode, checkoutUrl, onPaymen
         </Button>
       )}
       <PaymentErrorMessage>{error}</PaymentErrorMessage>
-      {checkoutUrl && (!accessCode || error) && (
-        <a className="public-action public-action-secondary" href={checkoutUrl}>Open Paystack checkout</a>
-      )}
     </Card>
   )
 }

@@ -1,16 +1,14 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
-import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import Badge from '../../../components/ui/Badge.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { publicPaths } from '../../../constants/routePaths.js'
-import ModuleIcon from '../../landing/components/ModuleIcon.jsx'
-import { modules } from '../../landing/data/modules.js'
+import { accountPaths, publicPaths } from '../../../constants/routePaths.js'
 import { isOnboardingPreview, previewBase } from '../../onboarding-preview/previewConfig.js'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
-import { getOrganisationWorkspace, subscriptionStatusLabels } from '../services/workspaceApi.js'
+import ModuleEntitlements from '../../subscriptions/components/ModuleEntitlements.jsx'
+import SubscriptionStatus from '../../subscriptions/components/SubscriptionStatus.jsx'
+import { useSubscriptionDetails } from '../../subscriptions/hooks/useSubscriptionDetails.js'
 
 const navigation = [
   { id: 'overview', label: 'Overview' },
@@ -40,11 +38,6 @@ function WorkspaceState({ status, retry }) {
 
 function DashboardOverview({ organisation, subscription }) {
   const reducedMotion = useReducedMotion()
-  const subscriptionActive = subscription.status === 'ACTIVE'
-  const moduleEntitlements = new Set(subscription.moduleCodes)
-  const availableModules = subscriptionActive
-    ? modules.filter(module => moduleEntitlements.has(module.name.toUpperCase().replaceAll(' ', '_')))
-    : []
   const details = [
     ['Organisation ID', organisation.id],
     ['Organisation type', organisation.type],
@@ -91,7 +84,7 @@ function DashboardOverview({ organisation, subscription }) {
           <Card id="subscription" as="section" surface="raised" aria-labelledby="workspace-plan-heading" className="scroll-mt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="workspace-plan-heading" className="font-bold text-heading">Subscription</h2>
-              <Badge tone={subscriptionActive ? 'accent' : 'neutral'}>{subscriptionStatusLabels[subscription.status]}</Badge>
+              <SubscriptionStatus status={subscription.status} />
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
               <div className="col-span-2">
@@ -107,27 +100,12 @@ function DashboardOverview({ organisation, subscription }) {
                 <dd className="mt-1 font-semibold text-heading">{subscription.includedUsers}</dd>
               </div>
             </dl>
+            <Button variant="text" className="mt-4" to={accountPaths.subscription}>View subscription</Button>
           </Card>
         </div>
         <section id="available-modules" aria-labelledby="workspace-modules-heading" className="mt-8 scroll-mt-5">
           <h2 id="workspace-modules-heading" className="text-xl font-bold tracking-tight text-heading">Available modules</h2>
-          {availableModules.length ? (
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {availableModules.map(({ name, icon, description }) => (
-                <Card as="li" key={name} surface="inset" className="flex items-start gap-3 sm:p-4">
-                  <ModuleIcon icon={icon} />
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-heading">{name}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-body">{description}</p>
-                  </div>
-                </Card>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-body">
-              {subscriptionActive ? 'No module access has been assigned to this workspace.' : 'Module access is available with an active subscription.'}
-            </p>
-          )}
+          <ModuleEntitlements moduleCodes={subscription.moduleCodes} active={subscription.status === 'ACTIVE'} />
         </section>
         {import.meta.env.DEV && isOnboardingPreview && (
           <a href={previewBase} className="text-action mt-7 inline-block text-sm">Restart local preview</a>
@@ -139,29 +117,6 @@ function DashboardOverview({ organisation, subscription }) {
 
 export default function OrganisationDashboard() {
   const { organisationId } = useParams()
-  const [result, setResult] = useState(null)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    getOrganisationWorkspace(organisationId, controller.signal).then(
-      workspace => {
-        if (controller.signal.aborted) return
-        setResult({ organisationId, attempt, workspace, status: workspace ? 'ready' : 'activation-required' })
-      },
-      error => {
-        if (controller.signal.aborted) return
-        const status = error.status === 401 ? 'sign-in' : error.status === 403 ? 'forbidden' : 'unavailable'
-        setResult({ organisationId, attempt, status })
-      },
-    )
-
-    return () => controller.abort()
-  }, [organisationId, attempt])
-
-  const current = result?.organisationId === organisationId && result?.attempt === attempt ? result : null
-  return current?.workspace
-    ? <DashboardOverview {...current.workspace} />
-    : <WorkspaceState status={current?.status} retry={() => setAttempt(value => value + 1)} />
+  const { workspace, status, retry } = useSubscriptionDetails(organisationId)
+  return workspace ? <DashboardOverview {...workspace} /> : <WorkspaceState status={status} retry={retry} />
 }

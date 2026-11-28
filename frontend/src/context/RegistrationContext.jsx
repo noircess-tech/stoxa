@@ -1,6 +1,6 @@
 import { createContext, useRef, useState } from 'react'
-import { registerPreviewOrganisation } from '../../../shared/onboarding/registration.mjs'
 import { registerOrganisation } from '../modules/organisation-onboarding/services/organisationApi.js'
+import { parseOrganisationDraft } from '../modules/organisation-onboarding/validation/organisationSchema.js'
 import { useAuth } from './AuthContext.jsx'
 
 export const RegistrationContext = createContext(null)
@@ -25,9 +25,10 @@ export function RegistrationProvider({ children }) {
     if (state.organisation || (auth.account && pendingAccount.current === auth.account)) {
       return { form: 'This organisation registration is already being processed.' }
     }
-    const result = registerPreviewOrganisation(state, values)
-    if (result.state) setRegistration({ account: auth.account, draft: result.state.organisation })
-    return result.errors ?? {}
+    if (!state.emailVerified) return { form: 'Verify your email to continue.' }
+    const { errors, details } = parseOrganisationDraft(values)
+    if (!Object.keys(errors).length) setRegistration({ account: auth.account, draft: details })
+    return errors
   }
 
   async function submitOrganisation() {

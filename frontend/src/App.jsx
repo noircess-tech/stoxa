@@ -42,6 +42,8 @@ import PaymentProcessingPage from './modules/payments/pages/PaymentProcessingPag
 import OnboardingRoute from './modules/sessions/guards/OnboardingRoute.jsx'
 import SessionsPage from './modules/sessions/pages/SessionsPage.jsx'
 import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSelection.jsx'
+import SubscriptionDetailsPage from './modules/subscriptions/pages/SubscriptionDetailsPage.jsx'
+import SubscriptionReviewPage from './modules/subscriptions/pages/SubscriptionReviewPage.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
 import Unauthorized from './pages/Unauthorized.jsx'
 
@@ -53,6 +55,7 @@ const registrationScreens = {
   organisationSuccess: OrganisationRegistrationSuccessPage,
   plan: SubscriptionSelectionPage,
   billing: BillingCycleSelection,
+  planReview: SubscriptionReviewPage,
   checkout: CheckoutPage,
 }
 
@@ -137,6 +140,7 @@ function AppRoutes() {
           <OrganisationPreviewGuard><OrganisationDashboard /></OrganisationPreviewGuard>
         } />
         {!isOnboardingPreview && <Route path={accountPaths.sessions} element={<SessionsPage />} />}
+        <Route path={accountPaths.subscription} element={<SubscriptionDetailsPage />} />
       </Route>
       <Route path="/auth/register" element={<RegistrationEntry />} />
       <Route element={<RegistrationLayout />}>
