@@ -24,7 +24,7 @@ export default function LoginPage() {
         </div>
       ) : (
         <>
-          <p className="page-intro">Use the email address and password for your STOXA account.</p>
+          <p className="page-intro">Use the email you registered with as your username.</p>
           <LoginForm email={account?.email ?? ''} onSubmit={signIn} />
           <div className="mt-6 flex flex-wrap justify-between gap-x-5 gap-y-2 border-t border-accent/25 pt-4 text-sm text-body">
             <Link to={publicPaths.contact} className="text-action">Need help signing in?</Link>
