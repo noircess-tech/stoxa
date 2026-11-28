@@ -12,7 +12,7 @@ const ownerFields = [
   { name: 'password', label: 'Create password', autoComplete: 'new-password',
     maxLength: maximumPasswordLength * 2, inputComponent: PasswordInput, inputProps: { showStrength: true } },
   { name: 'confirmPassword', label: 'Confirm password', autoComplete: 'new-password',
-    maxLength: maximumPasswordLength * 2, inputComponent: PasswordInput },
+    maxLength: maximumPasswordLength * 2, inputComponent: PasswordInput, inputProps: { visibilityLabel: 'password confirmation' } },
 ]
 
 export default function CreateAccount({ preferredPlan }) {

@@ -47,6 +47,43 @@ export function createOwnerAccount(data) {
   return requestChallenge('/signup', data, 'We couldn’t start account registration. Please try again.')
 }
 
+export async function signInOwner({ email, password }) {
+  const unavailable = 'Sign-in is temporarily unavailable. Please try again later.'
+  let result
+  try {
+    const { body } = await request('/login', { email: email.trim(), password }, 200, unavailable)
+    result = body
+  } catch (error) {
+    if (error.status === 429) throw new Error('Too many sign-in attempts. Wait a moment before trying again.', { cause: error })
+    if (error.status === 403 && error.code === 'EMAIL_NOT_VERIFIED') {
+      throw new Error('Verify your email address before signing in.', { cause: error })
+    }
+    if ([400, 401, 403, 422].includes(error.status)) {
+      throw new Error('Check your email address and password, then try again.', { cause: error })
+    }
+    throw new Error(unavailable, { cause: error })
+  }
+
+  const { account, csrfToken, emailVerified, accountStatus, organisationId, onboarding } = result
+  if (typeof account?.email !== 'string' || !account.email.trim() || emailVerified !== true ||
+      accountStatus !== 'ACTIVE' || typeof csrfToken !== 'string' || !csrfToken.trim()) {
+    throw new Error(unavailable)
+  }
+
+  return {
+    account: {
+      email: account.email,
+      firstName: typeof account.firstName === 'string' ? account.firstName : '',
+      lastName: typeof account.lastName === 'string' ? account.lastName : '',
+      phoneNumber: typeof account.phoneNumber === 'string' ? account.phoneNumber : '',
+    },
+    csrfToken,
+    organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : undefined,
+    canRegisterOrganisation: organisationId === null,
+    workspaceReady: onboarding?.nextStep === 'COMPLETE',
+  }
+}
+
 export function resendOwnerCode(challengeId) {
   return requestChallenge('/email-verification/resend', { challengeId }, 'We couldn’t resend the code. Please try again.')
 }

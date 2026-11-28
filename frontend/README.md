@@ -45,6 +45,12 @@ The effective Terms and Conditions, Privacy Policy and Data Processing Agreement
 
 Set `VITE_API_URL` to connect to the backend team's API, or serve its `/api` routes alongside the frontend. Registration sends owner details, the password and `termsAccepted` to `POST /api/auth/organisation/signup`. Verify Email uses the challenge returned by the API and calls `POST /api/auth/organisation/email-verification/verify` or `/resend`. The backend records acceptance and controls account creation, verification email delivery and session cookies.
 
+## Organisation sign-in integration
+
+The form at `/auth/login` posts `{ email, password }` to `POST /api/auth/organisation/login` using the existing cookie-based API client. On success, return HTTP `200`, set the existing HttpOnly organisation session cookie, and return `account` (including `email` and optional `firstName`, `lastName`, and `phoneNumber`), `accountStatus: "ACTIVE"`, `emailVerified: true`, and `csrfToken`. The browser retains the CSRF token in memory for authorised writes.
+
+Return `organisationId: null` for a verified account that can register its first organisation. For a completed workspace, return an authorised `organisationId` and `onboarding: { nextStep: "COMPLETE" }`. Use `401` for invalid credentials, `403 EMAIL_NOT_VERIFIED` only after verifying the password, and `429` for rate limits. The form reports sign-in unavailable if the endpoint is missing or the response does not match this contract.
+
 ## Local onboarding preview
 
 Run `npm run dev` in the frontend directory from the VS Code terminal, then open `http://localhost:5173/preview/onboarding`. The sample walkthrough covers account registration, checkout, activation, and the organisation dashboard. Preview requests run in the browser and reset when you restart the walkthrough.
