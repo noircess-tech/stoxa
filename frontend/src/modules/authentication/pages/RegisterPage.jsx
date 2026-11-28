@@ -47,7 +47,7 @@ export default function CreateAccount({ preferredPlan }) {
             Already have an account?{' '}
             <Link to={publicPaths.signIn} className="underline underline-offset-2">Sign in</Link>
           </p>
-          <a href={previewBase} className="text-action">Preview onboarding</a>
+          {import.meta.env.DEV && <a href={previewBase} className="text-action">Preview onboarding locally</a>}
         </div>
       )}
     </>

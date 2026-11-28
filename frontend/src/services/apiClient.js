@@ -1,10 +1,10 @@
-import { previewRequest } from '../modules/onboarding-preview/previewApi.js'
 import { isOnboardingPreview } from '../modules/onboarding-preview/previewConfig.js'
 
 const apiOrigin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
 
 async function requestJson(method, path, data, { credentials = 'include', csrfToken, headers, signal, ...options } = {}) {
-  if (isOnboardingPreview) {
+  if (import.meta.env.DEV && isOnboardingPreview) {
+    const { previewRequest } = await import('../modules/onboarding-preview/previewApi.js')
     signal?.throwIfAborted()
     return previewRequest(method, path, data)
   }

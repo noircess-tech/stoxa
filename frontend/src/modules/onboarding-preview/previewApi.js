@@ -15,6 +15,8 @@ const plans = previewPlans.map(({ code, name, monthlyPriceMinor, includedUsers, 
 
 let challenge
 let organisationId
+let organisationDetails
+let confirmedPayment
 let paymentConfirmedAt
 const payments = new Map()
 
@@ -30,6 +32,8 @@ function issueChallenge() {
 export async function previewRequest(method, path, data) {
   if (method === 'POST' && path === authPath + '/signup') {
     organisationId = undefined
+    organisationDetails = undefined
+    confirmedPayment = undefined
     paymentConfirmedAt = undefined
     payments.clear()
     return issueChallenge()
@@ -53,6 +57,8 @@ export async function previewRequest(method, path, data) {
   }
   if (method === 'POST' && path === '/api/organisations') {
     organisationId = 'preview-' + crypto.randomUUID()
+    organisationDetails = { ...data, id: organisationId }
+    confirmedPayment = undefined
     paymentConfirmedAt = undefined
     return Response.json({
       organisationId,
@@ -72,11 +78,29 @@ export async function previewRequest(method, path, data) {
       completedAt: new Date(paymentConfirmedAt + workspaceReadyAfterMs).toISOString(),
     })
   }
+  if (organisationId && method === 'GET' && path === '/api/organisations/' + organisationId + '/workspace') {
+    const plan = plans.find(plan => plan.code === confirmedPayment?.planCode)
+    if (!plan || !paymentConfirmedAt || Date.now() - paymentConfirmedAt < workspaceReadyAfterMs) {
+      return Response.json({ message: 'Workspace activation is pending.' }, { status: 409 })
+    }
+    return Response.json({
+      organisation: organisationDetails,
+      subscription: {
+        planName: plan.name,
+        status: 'ACTIVE',
+        billingCycle: confirmedPayment.billingCycle,
+        includedUsers: plan.includedUsers,
+        moduleCodes: plan.moduleCodes,
+      },
+    })
+  }
 
   const paymentPath = '/api/organisations/' + organisationId + '/payments'
   if (organisationId && method === 'POST' && path === paymentPath) {
     const payment = {
       paymentId: 'preview-' + data.idempotencyKey,
+      planCode: data.planCode,
+      billingCycle: data.billingCycle,
       method: data.method,
       amountMinor: data.expectedAmountMinor,
       currency: 'KES',
@@ -96,5 +120,8 @@ export function finishPreviewPayment(paymentId, status) {
   const payment = payments.get(paymentId)
   if (payment?.status !== 'PENDING') return
   payment.status = status
-  if (status === 'CONFIRMED') paymentConfirmedAt = Date.now()
+  if (status === 'CONFIRMED') {
+    confirmedPayment = payment
+    paymentConfirmedAt = Date.now()
+  }
 }

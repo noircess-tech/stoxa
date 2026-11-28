@@ -92,12 +92,16 @@
         "page": "modules/payments/pages/CheckoutPage.jsx"
       },
       {
-        "path": "/preview/onboarding/onboarding/payment/:organisationId/:paymentId",
+        "path": "/onboarding/payment/:organisationId/:paymentId",
         "page": "modules/payments/pages/PaymentProcessingPage.jsx"
       },
       {
-        "path": "/preview/onboarding/onboarding/status/:organisationId/:paymentId",
+        "path": "/onboarding/status/:organisationId/:paymentId",
         "page": "modules/activation/pages/OnboardingStatusPage.jsx"
+      },
+      {
+        "path": "/organisations/:organisationId/dashboard",
+        "page": "modules/organisation-dashboard/pages/OrganisationDashboard.jsx"
       }
     ],
     "account": [

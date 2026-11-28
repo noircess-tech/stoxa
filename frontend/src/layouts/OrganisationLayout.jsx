@@ -1,9 +1,10 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { publicPaths } from '../constants/routePaths.js'
 
-export function WorkspaceLayout({ title, navigation = [], actions }) {
+export function WorkspaceLayout({ title, navigation = [], actions, light = false }) {
+  const surface = light ? 'organisation-workspace bg-canvas text-body' : 'public-background'
   return (
-    <div className="public-background min-h-dvh px-[clamp(0.875rem,4vw,3rem)]">
+    <div className={`${surface} min-h-dvh px-[clamp(0.875rem,4vw,3rem)]`}>
       <header className="mx-auto flex min-h-20 w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-b border-accent/30 py-4">
         <div className="flex flex-wrap items-center gap-4">
           <Link to={publicPaths.home} className="public-logo-plate" aria-label="STOXA home">
@@ -35,5 +36,5 @@ export function WorkspaceLayout({ title, navigation = [], actions }) {
 }
 
 export default function OrganisationLayout({ title = 'Organisation workspace', ...props }) {
-  return <WorkspaceLayout {...props} title={title} />
+  return <WorkspaceLayout {...props} title={title} light />
 }

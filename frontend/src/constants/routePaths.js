@@ -44,6 +44,12 @@ export function activationStatusPath(organisationId, paymentId) {
   return '/onboarding/status/' + encodeURIComponent(organisationId) + '/' + encodeURIComponent(paymentId)
 }
 
+export const organisationDashboardRoute = '/organisations/:organisationId/dashboard'
+
+export function organisationDashboardPath(organisationId) {
+  return '/organisations/' + encodeURIComponent(organisationId) + '/dashboard'
+}
+
 export const legalPaths = {
   terms: '/legal/terms',
   privacy: '/legal/privacy',
