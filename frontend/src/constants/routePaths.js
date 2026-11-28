@@ -31,6 +31,12 @@ export function registrationStepFor(page) {
   return page === 'organisationReview' || page === 'organisationSuccess' ? 'organisation' : page
 }
 
+export const paymentStatusRoute = '/onboarding/payment/:organisationId/:paymentId'
+
+export function paymentStatusPath(organisationId, paymentId) {
+  return '/onboarding/payment/' + encodeURIComponent(organisationId) + '/' + encodeURIComponent(paymentId)
+}
+
 export const legalPaths = {
   terms: '/legal/terms',
   privacy: '/legal/privacy',

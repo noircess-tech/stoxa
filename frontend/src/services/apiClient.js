@@ -1,7 +1,15 @@
+import { previewRequest } from '../modules/onboarding-preview/previewApi.js'
+import { isOnboardingPreview } from '../modules/onboarding-preview/previewConfig.js'
+
 const configuredApiUrl = (import.meta.env.VITE_API_URL ?? '').trim()
 const apiOrigin = configuredApiUrl.replace(/\/+$/, '')
 
 async function requestJson(method, path, data, { credentials = 'include', csrfToken, headers, signal, ...options } = {}) {
+  if (isOnboardingPreview) {
+    signal?.throwIfAborted()
+    return previewRequest(method, path, data)
+  }
+
   if (import.meta.env.PROD && !configuredApiUrl) {
     throw new Error('Set VITE_API_URL to the API origin, or to / for a same-origin API.')
   }

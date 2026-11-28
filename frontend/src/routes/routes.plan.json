@@ -92,20 +92,8 @@
         "page": "modules/payments/pages/CheckoutPage.jsx"
       },
       {
-        "path": "/onboarding/payment/processing",
+        "path": "/preview/onboarding/onboarding/payment/:organisationId/:paymentId",
         "page": "modules/payments/pages/PaymentProcessingPage.jsx"
-      },
-      {
-        "path": "/onboarding/payment/success",
-        "page": "modules/payments/pages/PaymentSuccessPage.jsx"
-      },
-      {
-        "path": "/onboarding/payment/failed",
-        "page": "modules/payments/pages/PaymentFailedPage.jsx"
-      },
-      {
-        "path": "/onboarding/payment/pending",
-        "page": "modules/payments/pages/PaymentPendingPage.jsx"
       },
       {
         "path": "/onboarding/status",

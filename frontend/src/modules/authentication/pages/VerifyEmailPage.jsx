@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
+import { isOnboardingPreview, previewCode } from '../../onboarding-preview/previewConfig.js'
 import OTPInput from '../components/OTPInput.jsx'
 import OTPResendTimer, { formatCountdown, remainingSeconds } from '../components/OTPResendTimer.jsx'
 import { emptyOtpDigits, otpLength } from '../validation/otpSchema.js'
@@ -100,7 +101,7 @@ export default function VerifyEmail({ preferredPlan }) {
     } else {
       setDigits(emptyOtpDigits())
       setResendRetryAt(0)
-      setNotice('A new code was sent to your email address.')
+      setNotice(isOnboardingPreview ? 'The sample code is ready to use again.' : 'A new code was sent to your email address.')
       focusDigit(0)
     }
   }
@@ -117,7 +118,9 @@ export default function VerifyEmail({ preferredPlan }) {
         </div>
         <h1 tabIndex={-1}>Verify your email</h1>
         <p className="page-intro wrap-anywhere">
-          {emailVerified ? 'Your email address is confirmed.' : (
+          {emailVerified ? 'Your email address is confirmed.' : isOnboardingPreview ? (
+            <>Enter the sample verification code <strong className="text-heading">{previewCode}</strong>.</>
+          ) : (
             <>We sent a six-digit code to <strong className="text-heading">{state.account.email}</strong>.</>
           )}
         </p>
