@@ -26,7 +26,8 @@ async function request(path, data, expectedStatus, unavailableMessage) {
   const message = response.status === 429
     ? 'Too many requests. Wait a moment before trying again.'
     : unavailableMessage
-  const error = new Error(response.status === 400 && typeof body?.message === 'string' ? body.message : message)
+  const serverMessage = typeof body?.message === 'string' && body.message ? body.message : null
+  const error = new Error(serverMessage ?? message)
   error.status = response.status
   error.code = body?.code
   error.retryAt = timing.retryAt

@@ -10,8 +10,10 @@ import { sendVerificationCode } from '../../integrations/email/resend.client.js'
  *  1. Resend configured  -> real email. Used whenever RESEND_API_KEY and
  *     RESEND_FROM are both set, in any environment.
  *  2. Development        -> code written to the log and to a test inbox.
- *  3. Production without Resend -> throw. Creating an account nobody can
- *     verify is worse than refusing the signup.
+ *  3. Production without Resend -> accept the registration and record the
+ *     challenge, but deliver nothing. Refusing outright turned a missing
+ *     credential into an error the person filling in the form could not act
+ *     on, and left the deployment unable to reach its own second step.
  */
 const testInbox = new Map()
 
@@ -26,9 +28,11 @@ export async function deliverCode(email, code, challengeId) {
   }
 
   if (env.isProduction) {
-    throw new Error(
-      'No email transport configured. Set RESEND_API_KEY and RESEND_FROM before enabling signup in production.',
-    )
+    // Recorded like the development inbox so the challenge is not silently
+    // dropped, but never logged: a verification code in a log is a credential
+    // in a log.
+    testInbox.set(challengeId, { email, code, issuedAt: Date.now() })
+    return { channel: 'unconfigured' }
   }
 
   // Recorded for tests regardless of the log setting.
