@@ -11,17 +11,17 @@ function responseTiming(response) {
   return { offset, retryAt: Number.isFinite(retryAt) ? retryAt : 0 }
 }
 
-async function request(path, data, expectedStatus, unavailableMessage) {
+async function request(path, data, expectedStatus, unavailableMessage, signal) {
   let response
   try {
-    response = await postJson(ownerAuth + path, data)
+    response = await postJson(ownerAuth + path, data, { signal })
   } catch {
     throw new Error(unavailableMessage)
   }
 
   const body = await response.json().catch(() => null)
   const timing = responseTiming(response)
-  if (response.status === expectedStatus && body) return { body, ...timing }
+  if (response.status === expectedStatus && (body || expectedStatus === 204)) return { body, ...timing }
 
   const message = response.status === 429
     ? 'Too many requests. Wait a moment before trying again.'
@@ -110,4 +110,60 @@ export async function verifyOwnerEmail(challengeId, code) {
     throw new Error(unavailableMessage)
   }
   return result.csrfToken
+}
+
+const recoveryPath = '/password-reset'
+const recoveryUnavailable = 'Password reset is temporarily unavailable. Try again later.'
+
+async function recoveryRequest(action, data, status, signal) {
+  try {
+    return await request(recoveryPath + action, data, status, recoveryUnavailable, signal)
+  } catch (cause) {
+    if (cause.status === 429) {
+      throw Object.assign(new Error('Too many attempts. Wait a moment before trying again.', { cause }), { retryAt: cause.retryAt })
+    }
+    if (action === '/verify' && (cause.status === 410 || cause.code === 'RESET_CODE_EXPIRED')) {
+      throw Object.assign(new Error('This reset code has expired. Request a new code.', { cause }), { expired: true })
+    }
+    if (action === '/verify' && [400, 401, 403, 422].includes(cause.status)) {
+      throw new Error('We couldn’t verify that code. Check it and try again.', { cause })
+    }
+    if (action === '/complete' && ([401, 403, 410].includes(cause.status) || cause.code === 'RESET_TOKEN_EXPIRED')) {
+      throw Object.assign(new Error('Your password reset has expired. Request a new code.', { cause }), { expired: true })
+    }
+    if (action === '/complete' && [400, 422].includes(cause.status)) {
+      throw new Error('We couldn’t use that password. Check the requirements and try again.', { cause })
+    }
+    throw new Error(recoveryUnavailable, { cause })
+  }
+}
+
+async function startRecoveryChallenge(action, data, signal) {
+  const { body: result, offset, retryAt } = await recoveryRequest(action, data, 202, signal)
+  const expiresAt = typeof result.expiresAt === 'string' ? Date.parse(result.expiresAt) + offset : NaN
+  if (typeof result.challengeId !== 'string' || !result.challengeId.trim() || !Number.isFinite(expiresAt)) {
+    throw new Error(recoveryUnavailable)
+  }
+  return { id: result.challengeId, expiresAt, resendAt: retryAt }
+}
+
+export function requestPasswordReset(email, signal) {
+  return startRecoveryChallenge('/request', { email }, signal)
+}
+
+export function resendPasswordReset(challengeId, signal) {
+  return startRecoveryChallenge('/resend', { challengeId }, signal)
+}
+
+export async function verifyPasswordReset(challengeId, code, signal) {
+  const { body: result, offset } = await recoveryRequest('/verify', { challengeId, code }, 200, signal)
+  const expiresAt = typeof result.expiresAt === 'string' ? Date.parse(result.expiresAt) + offset : NaN
+  if (typeof result.resetToken !== 'string' || !result.resetToken.trim() || !Number.isFinite(expiresAt)) {
+    throw new Error(recoveryUnavailable)
+  }
+  return { token: result.resetToken, expiresAt }
+}
+
+export async function completePasswordReset(resetToken, password, signal) {
+  await recoveryRequest('/complete', { resetToken, password }, 204, signal)
 }

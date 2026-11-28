@@ -1,6 +1,6 @@
 import RegistrationForm from '../../../components/ui/RegistrationForm.jsx'
 import { validateLogin } from '../validation/loginSchema.js'
-import { maximumPasswordLength } from '../validation/registerSchema.js'
+import { maximumPasswordLength } from '../validation/passwordSchema.js'
 import PasswordInput from './PasswordInput.jsx'
 
 const fields = [

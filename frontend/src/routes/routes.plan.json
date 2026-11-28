@@ -60,6 +60,10 @@
       {
         "path": "/auth/reset-password",
         "page": "modules/authentication/pages/ResetPasswordPage.jsx"
+      },
+      {
+        "path": "/auth/password-reset-success",
+        "page": "modules/authentication/pages/PasswordResetSuccessPage.jsx"
       }
     ],
     "onboarding": [
