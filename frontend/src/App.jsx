@@ -2,12 +2,13 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  legalPaths, publicPaths, registrationPaths, registrationStepFor, webRegistrationSteps, withPreferredPlan,
+  legalPaths, paymentStatusRoute, publicPaths, registrationPaths, registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { RegistrationProvider } from './context/RegistrationContext.jsx'
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext.jsx'
 import AuthLayout from './layouts/AuthLayout.jsx'
+import OnboardingLayout from './layouts/OnboardingLayout.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import RegistrationLayout from './layouts/RegistrationLayout.jsx'
 import LoginPage from './modules/authentication/pages/LoginPage.jsx'
@@ -21,11 +22,13 @@ import NotFoundPage from './modules/landing/pages/NotFoundPage.jsx'
 import PricingPage from './modules/landing/pages/PricingPage.jsx'
 import { legalDocuments } from './modules/legal/data/legalDocuments.js'
 import LegalDocumentPage from './modules/legal/pages/LegalDocumentPage.jsx'
+import { isOnboardingPreview, previewBase } from './modules/onboarding-preview/previewConfig.js'
 import { useRegistration } from './modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
 import OrganisationRegistrationPage from './modules/organisation-onboarding/pages/OrganisationRegistrationPage.jsx'
 import OrganisationRegistrationSuccessPage from './modules/organisation-onboarding/pages/OrganisationRegistrationSuccessPage.jsx'
 import OrganisationReviewPage from './modules/organisation-onboarding/pages/OrganisationReviewPage.jsx'
-import CheckoutPage from './modules/payments/pages/CheckoutPage.jsx'
+import CheckoutPage, { CheckoutSummaryPage } from './modules/payments/pages/CheckoutPage.jsx'
+import PaymentProcessingPage from './modules/payments/pages/PaymentProcessingPage.jsx'
 import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSelection.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
 import Unauthorized from './pages/Unauthorized.jsx'
@@ -38,7 +41,7 @@ const registrationScreens = {
   organisationSuccess: OrganisationRegistrationSuccessPage,
   plan: SubscriptionSelectionPage,
   billing: BillingCycleSelection,
-  checkout: CheckoutPage,
+  checkout: isOnboardingPreview ? CheckoutPage : CheckoutSummaryPage,
 }
 
 function RegistrationEntry() {
@@ -82,21 +85,30 @@ function RegistrationStep({ page }) {
 function AppRoutes() {
   return (
     <Routes>
-      <Route element={<PublicLayout />}>
-        <Route index element={<LandingPage />} />
-        <Route path={publicPaths.features} element={<FeaturesPage />} />
-        <Route path={publicPaths.pricing} element={<PricingPage />} />
-        <Route path={publicPaths.about} element={<AboutPage />} />
-        <Route path={publicPaths.contact} element={<ContactPage />} />
-        <Route path={publicPaths.unauthorized} element={<Unauthorized />} />
-        {Object.entries(legalPaths).map(([id, path]) => (
-          <Route key={id} path={path} element={<LegalDocumentPage document={legalDocuments[id]} />} />
-        ))}
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-      <Route element={<AuthLayout />}>
-        <Route path={publicPaths.signIn} element={<LoginPage />} />
-      </Route>
+      {isOnboardingPreview ? (
+        <>
+          <Route path="*" element={<Navigate to={registrationPaths.account} replace />} />
+          <Route element={<OnboardingLayout />}>
+            <Route path={paymentStatusRoute} element={<PreviewPaymentStatus />} />
+          </Route>
+        </>
+      ) : <>
+        <Route element={<PublicLayout />}>
+          <Route index element={<LandingPage />} />
+          <Route path={publicPaths.features} element={<FeaturesPage />} />
+          <Route path={publicPaths.pricing} element={<PricingPage />} />
+          <Route path={publicPaths.about} element={<AboutPage />} />
+          <Route path={publicPaths.contact} element={<ContactPage />} />
+          <Route path={publicPaths.unauthorized} element={<Unauthorized />} />
+          {Object.entries(legalPaths).map(([id, path]) => (
+            <Route key={id} path={path} element={<LegalDocumentPage document={legalDocuments[id]} />} />
+          ))}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route element={<AuthLayout />}>
+          <Route path={publicPaths.signIn} element={<LoginPage />} />
+        </Route>
+      </>}
       <Route path="/auth/register" element={<RegistrationEntry />} />
       <Route element={<RegistrationLayout />}>
         {Object.keys(registrationScreens).map(page => (
@@ -107,9 +119,14 @@ function AppRoutes() {
   )
 }
 
+function PreviewPaymentStatus() {
+  const { state: { organisation } } = useRegistration()
+  return organisation ? <PaymentProcessingPage /> : <Navigate to={registrationPaths.account} replace />
+}
+
 export default function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <BrowserRouter basename={isOnboardingPreview ? previewBase : import.meta.env.BASE_URL}>
       <AuthProvider>
         <RegistrationProvider>
           <SubscriptionProvider>

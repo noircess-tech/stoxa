@@ -44,3 +44,16 @@ Web registration requires at least eight characters, including uppercase and low
 The effective Terms and Conditions, Privacy Policy and Data Processing Agreement are available under `/legal/`. The service order identifies the operator and the applicable schedules. Registration asks users to accept the terms separately from the privacy notice and any optional marketing consent.
 
 Set `VITE_API_URL` to connect to the backend team's API, or serve its `/api` routes alongside the frontend. Registration sends owner details, the password and `termsAccepted` to `POST /api/auth/organisation/signup`. Verify Email uses the challenge returned by the API and calls `POST /api/auth/organisation/email-verification/verify` or `/resend`. The backend records acceptance and controls account creation, verification email delivery and session cookies.
+
+## Onboarding preview
+
+Open `/preview/onboarding` to walk through the web registration screens with sample details. Enter the code shown on Verify Email, then choose an organisation, plan, billing cycle, and a simulated payment outcome. Preview requests run in the browser and reset when you restart the preview. Use `/create-account` for live registration.
+
+## Checkout integration contract
+
+The web checkout expects these routes on the same API:
+
+- `POST /api/organisations/{organisationId}/payments` accepts `planCode`, `billingCycle`, `method` (`MPESA` or `CARD`), `expectedAmountMinor`, `idempotencyKey`, and `phoneNumber` for M-Pesa. It requires the organisation session and `X-CSRF-Token`. The server validates the plan and price, returns `409 PRICE_CHANGED` before initiating a payment if the expected amount differs, and reuses the existing attempt for the same key. The server must also prevent concurrent active attempts for an organisation and return the existing attempt if payment is already pending or confirmed.
+- `GET /api/organisations/{organisationId}/payments/{paymentId}` returns the attempt for an authorised caller. Both endpoints return `paymentId`, `method`, `amountMinor`, `currency` (`KES`), and `status` (`PENDING`, `CONFIRMED`, or `FAILED`). A pending card payment includes a provider-generated HTTPS `checkoutUrl`. The API sets `CONFIRMED` after provider verification.
+
+The web status page uses the GET result to display confirmation even after a refresh. Retry creates a fresh attempt only after the server reports a failure. A lost start response causes the client to resend the same idempotency key while the checkout is open.
