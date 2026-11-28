@@ -59,7 +59,7 @@ export async function signInOwner({ email, password }) {
       throw new Error('Verify your email address before signing in.', { cause: error })
     }
     if ([400, 401, 403, 422].includes(error.status)) {
-      throw new Error('Check your email address and password, then try again.', { cause: error })
+      throw new Error('Check your username and password, then try again.', { cause: error })
     }
     throw new Error(unavailable, { cause: error })
   }

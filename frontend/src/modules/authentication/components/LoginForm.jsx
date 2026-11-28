@@ -4,7 +4,7 @@ import { maximumPasswordLength } from '../validation/registerSchema.js'
 import PasswordInput from './PasswordInput.jsx'
 
 const fields = [
-  { name: 'email', label: 'Email address', type: 'email', autoComplete: 'username', maxLength: 254 },
+  { name: 'email', label: 'Username', type: 'email', autoComplete: 'username', maxLength: 254 },
   { name: 'password', label: 'Password', autoComplete: 'current-password',
     maxLength: maximumPasswordLength * 2, inputComponent: PasswordInput },
 ]

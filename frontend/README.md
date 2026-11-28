@@ -47,7 +47,7 @@ Set `VITE_API_URL` to connect to the backend team's API, or serve its `/api` rou
 
 ## Organisation sign-in integration
 
-The form at `/auth/login` posts `{ email, password }` to `POST /api/auth/organisation/login` using the existing cookie-based API client. On success, return HTTP `200`, set the existing HttpOnly organisation session cookie, and return `account` (including `email` and optional `firstName`, `lastName`, and `phoneNumber`), `accountStatus: "ACTIVE"`, `emailVerified: true`, and `csrfToken`. The browser retains the CSRF token in memory for authorised writes.
+The **Username** field at `/auth/login` takes the registered email. The form posts `{ email, password }` to `POST /api/auth/organisation/login` using the existing cookie-based API client. On success, return HTTP `200`, set the existing HttpOnly organisation session cookie, and return `account` (including `email` and optional `firstName`, `lastName`, and `phoneNumber`), `accountStatus: "ACTIVE"`, `emailVerified: true`, and `csrfToken`. The browser retains the CSRF token in memory for authorised writes.
 
 Return `organisationId: null` for a verified account that can register its first organisation. For a completed workspace, return an authorised `organisationId` and `onboarding: { nextStep: "COMPLETE" }`. Use `401` for invalid credentials, `403 EMAIL_NOT_VERIFIED` only after verifying the password, and `429` for rate limits. The form reports sign-in unavailable if the endpoint is missing or the response does not match this contract.
 
