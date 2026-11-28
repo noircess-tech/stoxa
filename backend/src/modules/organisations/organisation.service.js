@@ -57,8 +57,28 @@ export async function getOnboarding(accountId, organisationId) {
     throw notFound('ONBOARDING_NOT_FOUND', 'We could not load your onboarding progress.')
   }
 
+  /**
+   * `payment` must be present as a key even when there is no attempt.
+   *
+   * The client's resume logic distinguishes three states: no payment yet
+   * (null), a valid attempt, and a malformed one it refuses to act on. Omitting
+   * the key entirely reads as the third case, and the user is shown "We
+   * couldn't confirm your saved payment status" on a perfectly healthy
+   * organisation that had simply not paid yet.
+   */
+  const payment = await repository.findLatestPaymentSummary(organisationId)
+
   return {
     nextStep: onboarding.nextStep,
     completedAt: onboarding.completedAt?.toISOString() ?? null,
+    payment: payment
+      ? {
+        paymentId: payment.id,
+        method: payment.method,
+        status: payment.status,
+        amountMinor: payment.amountMinor,
+        currency: payment.currency,
+      }
+      : null,
   }
 }

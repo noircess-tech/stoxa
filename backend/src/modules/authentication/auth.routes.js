@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { Router } from 'express'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './auth.controller.js'
+import sessionRoutes from '../sessions/session.routes.js'
+import recoveryRoutes from '../password-recovery/recovery.routes.js'
 import { authenticate } from '../../middleware/authenticate.js'
 
 const router = Router()
@@ -62,5 +64,22 @@ router.post(
 // Authenticated, but not CSRF-protected: it is a read, and it is the call the
 // client makes when it has no CSRF token yet.
 router.get('/organisation/session', authenticate, controller.session)
+
+/**
+ * Sign-out, session listing and renewal.
+ *
+ * Mounted under /organisation so the paths match what the client already calls
+ * (/api/auth/organisation/logout and so on). The routes live in their own module
+ * because they act on sessions as objects, not as part of the sign-in flow.
+ */
+router.use('/organisation', sessionRoutes)
+
+/**
+ * Password reset: /api/auth/organisation/password-reset/{request,resend,verify,complete}
+ *
+ * No session is involved at any step, which is why these sit on the auth router
+ * rather than behind authenticate.
+ */
+router.use('/organisation/password-reset', recoveryRoutes)
 
 export default router
