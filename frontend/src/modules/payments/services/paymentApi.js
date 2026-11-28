@@ -36,12 +36,6 @@ function paymentsPath(organisationId) {
   return `/api/organisations/${encodeURIComponent(organisationId)}/payments`
 }
 
-function hostedCheckoutUrl(value) {
-  if (typeof value !== 'string' || !URL.canParse(value)) return null
-  const url = new URL(value)
-  return url.origin === 'https://checkout.paystack.com' && !url.username && !url.password ? url.href : null
-}
-
 function validAmount(amount) {
   return Number.isSafeInteger(amount) && amount > 0
 }
@@ -63,7 +57,6 @@ function normalizePayment(payment) {
   const card = pending && payment.method === paymentMethods.card
   return {
     ...payment,
-    checkoutUrl: card ? hostedCheckoutUrl(payment.checkoutUrl) : null,
     accessCode: card && typeof payment.accessCode === 'string' && /^[\w-]{1,256}$/.test(payment.accessCode)
       ? payment.accessCode : null,
     bankTransfer: pending && payment.method === paymentMethods.pesalink ? bankTransferDetails(payment.bankTransfer) : null,
