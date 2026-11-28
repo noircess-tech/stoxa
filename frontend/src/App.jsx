@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  activationStatusRoute, legalPaths, organisationDashboardRoute, paymentStatusRoute, publicPaths, registrationPaths,
+  activationStatusRoute, legalPaths, organisationDashboardRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
   registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import { AuthProvider } from './context/AuthContext.jsx'
@@ -11,12 +11,17 @@ import { SubscriptionProvider, useSubscription } from './context/SubscriptionCon
 import AuthLayout from './layouts/AuthLayout.jsx'
 import OnboardingLayout from './layouts/OnboardingLayout.jsx'
 import OrganisationLayout from './layouts/OrganisationLayout.jsx'
+import PasswordResetLayout from './layouts/PasswordResetLayout.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import RegistrationLayout from './layouts/RegistrationLayout.jsx'
 import OnboardingStatusPage from './modules/activation/pages/OnboardingStatusPage.jsx'
+import ForgotPasswordPage from './modules/authentication/pages/ForgotPasswordPage.jsx'
 import LoginPage from './modules/authentication/pages/LoginPage.jsx'
+import PasswordResetSuccessPage from './modules/authentication/pages/PasswordResetSuccessPage.jsx'
 import RegisterPage from './modules/authentication/pages/RegisterPage.jsx'
+import ResetPasswordPage from './modules/authentication/pages/ResetPasswordPage.jsx'
 import VerifyEmailPage from './modules/authentication/pages/VerifyEmailPage.jsx'
+import VerifyResetOTPPage from './modules/authentication/pages/VerifyResetOTPPage.jsx'
 import AboutPage from './modules/landing/pages/AboutPage.jsx'
 import ContactPage from './modules/landing/pages/ContactPage.jsx'
 import FeaturesPage from './modules/landing/pages/FeaturesPage.jsx'
@@ -108,6 +113,12 @@ function AppRoutes() {
         </Route>
         <Route element={<AuthLayout />}>
           <Route path={publicPaths.signIn} element={<LoginPage />} />
+        </Route>
+        <Route element={<PasswordResetLayout />}>
+          <Route path={passwordResetPaths.request} element={<ForgotPasswordPage />} />
+          <Route path={passwordResetPaths.verify} element={<VerifyResetOTPPage />} />
+          <Route path={passwordResetPaths.reset} element={<ResetPasswordPage />} />
+          <Route path={passwordResetPaths.success} element={<PasswordResetSuccessPage />} />
         </Route>
       </>}
       <Route element={<OnboardingLayout />}>

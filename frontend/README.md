@@ -59,6 +59,17 @@ For an existing organisation, the frontend reads `GET /api/organisations/{organi
 
 The billing page saves `planCode` and `billingCycle` using `POST /api/organisations/{organisationId}/subscription` with the session CSRF token before opening checkout. To resume, `GET` on the same route returns `{ subscription: { plan, billingCycle } }` so the frontend can restore the saved choice. The payment and subscription endpoints must resolve the caller’s organisation membership on the server.
 
+## Password reset integration
+
+The web flow starts at `/auth/forgot-password`. It uses four JSON POST requests under `/api/auth/organisation/password-reset`.
+
+- `/request` accepts `{ email }` and returns `202` with `challengeId` and an ISO 8601 `expiresAt`. Return the same status and response shape for a known or unknown email. Only send a code for an eligible account. If applicable, include `Retry-After` for the resend cooldown.
+- `/resend` accepts `{ challengeId }` and returns the same `202` response with the replacement challenge and expiry.
+- `/verify` accepts `{ challengeId, code }` for the six-digit reset code and returns `200` with an opaque, short-lived `resetToken` and its `expiresAt`. Return `410` or `RESET_CODE_EXPIRED` for an expired challenge.
+- `/complete` accepts `{ resetToken, password }` and returns `204` after changing the password. Enforce the same password policy as account creation, consume the reset token once, revoke the account’s prior sessions, and clear the session cookie. Use `410` or `RESET_TOKEN_EXPIRED` for an expired token.
+
+Apply rate limits server-side and send `429` with `Retry-After` when applicable. The frontend holds recovery state in memory and returns the user to normal sign-in after a successful reset.
+
 ## Local onboarding preview
 
 Run `npm run dev` in the frontend directory from the VS Code terminal, then open `http://localhost:5173/preview/onboarding`. The sample walkthrough covers account registration, checkout, activation, and the organisation dashboard. Preview requests run in the browser and reset when you restart the walkthrough.

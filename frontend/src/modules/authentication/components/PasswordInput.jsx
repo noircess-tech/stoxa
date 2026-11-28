@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { passwordRequirements } from '../validation/registerSchema.js'
+import { passwordRequirements } from '../validation/passwordSchema.js'
 import PasswordStrengthIndicator from './PasswordStrengthIndicator.jsx'
 
 export default function PasswordInput({ id, value, showStrength = false, visibilityLabel = 'password',

@@ -1,4 +1,4 @@
-import { meetsPasswordRequirements } from '../validation/registerSchema.js'
+import { meetsPasswordRequirements } from '../validation/passwordSchema.js'
 
 const ratings = [
   { label: 'Weak', width: 'w-1/3', tone: 'bg-accent' },

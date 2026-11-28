@@ -10,6 +10,13 @@ export const publicPaths = {
   unauthorized: '/unauthorized',
 }
 
+export const passwordResetPaths = {
+  request: '/auth/forgot-password',
+  verify: '/auth/verify-reset',
+  reset: '/auth/reset-password',
+  success: '/auth/password-reset-success',
+}
+
 export const registrationPaths = {
   account: '/create-account',
   verify: '/verify-email',

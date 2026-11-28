@@ -5,7 +5,8 @@ import { legalPaths, publicPaths, registrationPaths, withPreferredPlan } from '.
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { isOnboardingPreview, previewBase, sampleAccount } from '../../onboarding-preview/previewConfig.js'
 import PasswordInput from '../components/PasswordInput.jsx'
-import { maximumPasswordLength, validateOwnerRegistration } from '../validation/registerSchema.js'
+import { maximumPasswordLength } from '../validation/passwordSchema.js'
+import { validateOwnerRegistration } from '../validation/registerSchema.js'
 
 const ownerFields = [
   ...accountFields.filter(field => field.name !== 'password'),
