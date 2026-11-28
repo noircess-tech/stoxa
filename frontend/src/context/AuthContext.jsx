@@ -1,9 +1,13 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useCallback, useContext, useState } from 'react'
 import { createOwnerAccount, resendOwnerCode, signInOwner, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
 
 export const AuthContext = createContext(null)
 
-const initialAuth = { account: null, challenge: null, emailVerified: false, csrfToken: null, signInSession: null }
+const initialAuth = { account: null, challenge: null, emailVerified: false, csrfToken: null, signInSession: null, resumePending: false }
+
+function authenticatedState({ account, csrfToken, ...signInSession }) {
+  return { ...initialAuth, account, csrfToken, emailVerified: true, signInSession, resumePending: true }
+}
 
 export function useAuth() {
   const auth = useContext(AuthContext)
@@ -13,6 +17,13 @@ export function useAuth() {
 
 export function AuthProvider({ children }) {
   const [state, setState] = useState(initialAuth)
+  const restoreSignIn = useCallback(session => {
+    setState(current => current.account ? current : authenticatedState(session))
+  }, [])
+  const finishResume = useCallback(session => {
+    setState(current => current.signInSession === session ? { ...current, resumePending: false } : current)
+  }, [])
+  const clearSignIn = useCallback(() => setState(initialAuth), [])
 
   async function createAccount(values) {
     const account = {
@@ -36,8 +47,7 @@ export function AuthProvider({ children }) {
 
   async function signIn(values) {
     try {
-      const { account, csrfToken, ...signInSession } = await signInOwner(values)
-      setState({ ...initialAuth, account, csrfToken, emailVerified: true, signInSession })
+      setState(authenticatedState(await signInOwner(values)))
       return {}
     } catch (error) {
       return { form: error.message }
@@ -71,7 +81,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend }}>
+    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend, restoreSignIn, finishResume, clearSignIn }}>
       {children}
     </AuthContext.Provider>
   )

@@ -57,7 +57,7 @@ export default function OnboardingStatusPage() {
   return (
     <>
       <h1 tabIndex={-1}>Organisation activation</h1>
-      <p className="page-intro">{currentOrganisation ?
+      <p className="page-intro">{currentOrganisation?.name ?
         <>Track activation for <strong className="text-heading">{currentOrganisation.name}</strong>.</> :
         'Track your subscription activation and workspace setup.'}</p>
       <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

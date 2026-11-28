@@ -1,4 +1,4 @@
-import { postJson } from '../../../services/apiClient.js'
+import { getJson, postJson } from '../../../services/apiClient.js'
 
 const ownerAuth = '/api/auth/organisation'
 
@@ -64,7 +64,11 @@ export async function signInOwner({ email, password }) {
     throw new Error(unavailable, { cause: error })
   }
 
-  const { account, csrfToken, emailVerified, accountStatus, organisationId, onboarding } = result
+  return readSignedInAccount(result, unavailable)
+}
+
+function readSignedInAccount(result, unavailable) {
+  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName } = result ?? {}
   if (typeof account?.email !== 'string' || !account.email.trim() || emailVerified !== true ||
       accountStatus !== 'ACTIVE' || typeof csrfToken !== 'string' || !csrfToken.trim()) {
     throw new Error(unavailable)
@@ -78,10 +82,20 @@ export async function signInOwner({ email, password }) {
       phoneNumber: typeof account.phoneNumber === 'string' ? account.phoneNumber : '',
     },
     csrfToken,
-    organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : undefined,
-    canRegisterOrganisation: organisationId === null,
-    workspaceReady: onboarding?.nextStep === 'COMPLETE',
+    organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : organisationId === null ? null : undefined,
+    organisationName: typeof organisationName === 'string' ? organisationName : '',
   }
+}
+
+export async function getOwnerSession(signal) {
+  const response = await getJson(ownerAuth + '/session', { signal, cache: 'no-store' })
+  if (response.status === 401) return { signedOut: true }
+  if ([404, 501].includes(response.status)) return {}
+
+  const unavailable = 'We couldn’t restore your session. Try again.'
+  if (!response.ok) throw new Error(unavailable)
+  const result = await response.json().catch(() => null)
+  return { session: readSignedInAccount(result, unavailable) }
 }
 
 export function resendOwnerCode(challengeId) {

@@ -34,6 +34,7 @@ import OrganisationRegistrationSuccessPage from './modules/organisation-onboardi
 import OrganisationReviewPage from './modules/organisation-onboarding/pages/OrganisationReviewPage.jsx'
 import CheckoutPage from './modules/payments/pages/CheckoutPage.jsx'
 import PaymentProcessingPage from './modules/payments/pages/PaymentProcessingPage.jsx'
+import OnboardingRoute from './modules/sessions/guards/OnboardingRoute.jsx'
 import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSelection.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
 import Unauthorized from './pages/Unauthorized.jsx'
@@ -149,7 +150,7 @@ export default function App() {
       <AuthProvider>
         <RegistrationProvider>
           <SubscriptionProvider>
-            <AppRoutes />
+            <OnboardingRoute><AppRoutes /></OnboardingRoute>
           </SubscriptionProvider>
         </RegistrationProvider>
       </AuthProvider>

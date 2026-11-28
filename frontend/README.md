@@ -49,7 +49,15 @@ Set `VITE_API_URL` to connect to the backend team's API, or serve its `/api` rou
 
 The **Username** field at `/auth/login` takes the registered email. The form posts `{ email, password }` to `POST /api/auth/organisation/login` using the existing cookie-based API client. On success, return HTTP `200`, set the existing HttpOnly organisation session cookie, and return `account` (including `email` and optional `firstName`, `lastName`, and `phoneNumber`), `accountStatus: "ACTIVE"`, `emailVerified: true`, and `csrfToken`. The browser retains the CSRF token in memory for authorised writes.
 
-Return `organisationId: null` for a verified account that can register its first organisation. For a completed workspace, return an authorised `organisationId` and `onboarding: { nextStep: "COMPLETE" }`. Use `401` for invalid credentials, `403 EMAIL_NOT_VERIFIED` only after verifying the password, and `429` for rate limits. The form reports sign-in unavailable if the endpoint is missing or the response does not match this contract.
+Return `organisationId: null` for a verified account that can register its first organisation, or an authorised `organisationId` for an existing organisation. Use `401` for invalid credentials, `403 EMAIL_NOT_VERIFIED` only after verifying the password, and `429` for rate limits. The form reports sign-in unavailable if the endpoint is missing or the response does not match this contract.
+
+## Resume onboarding integration
+
+`GET /api/auth/organisation/session` restores the browser session on returning to sign-in or an onboarding or workspace URL. Return `401` for a missing or expired session. A `200` response uses the same account, CSRF token and organisation fields as sign-in. Include `organisationId: null` for an account eligible to register its first organisation. An optional `organisationName` displays the name during onboarding.
+
+For an existing organisation, the frontend reads `GET /api/organisations/{organisationId}/onboarding` and uses `nextStep`. `CHOOSE_PLAN` opens plan selection and `COMPLETE` opens the organisation dashboard. For `COMPLETE_PAYMENT` and provisioning states, include `payment: { paymentId, status }` for the latest relevant attempt. Use `payment: null` when checkout can start with no existing attempt. A pending, failed or expired attempt opens its payment status page. A confirmed attempt opens activation until onboarding reaches `COMPLETE`.
+
+The billing page saves `planCode` and `billingCycle` using `POST /api/organisations/{organisationId}/subscription` with the session CSRF token before opening checkout. To resume, `GET` on the same route returns `{ subscription: { plan, billingCycle } }` so the frontend can restore the saved choice. The payment and subscription endpoints must resolve the caller’s organisation membership on the server.
 
 ## Local onboarding preview
 

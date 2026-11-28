@@ -29,7 +29,7 @@ export default function OrganisationRegistrationSuccessPage({ preferredPlan }) {
       <p className="page-intro">Your organisation is registered and you’ve been assigned as its owner.</p>
       <Card surface="inset" className="mt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="min-w-0 wrap-anywhere text-xl font-bold text-heading">{organisation.name}</h2>
+          <h2 className="min-w-0 wrap-anywhere text-xl font-bold text-heading">{organisation.name || 'Your organisation'}</h2>
           {activationPending && <Badge tone="accent">Pending Activation</Badge>}
         </div>
         <dl className="mt-4">

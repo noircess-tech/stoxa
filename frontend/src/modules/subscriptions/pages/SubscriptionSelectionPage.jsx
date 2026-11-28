@@ -28,7 +28,7 @@ export default function PlanSelection({ preferredPlan }) {
   return (
     <>
       <h1 tabIndex={-1}>Choose a plan</h1>
-      <p className="page-intro">Compare the plans for <strong>{state.organisation.name}</strong>.</p>
+      <p className="page-intro">Compare the plans for <strong>{state.organisation.name || 'your organisation'}</strong>.</p>
       {loadingPlans && (
         <p className="mt-6 flex items-center gap-2 text-sm" role="status">
           <Spinner label={null} /> Loading subscription plans…

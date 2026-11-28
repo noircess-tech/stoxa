@@ -18,6 +18,7 @@ const plans = previewPlans.map(({ code, name, monthlyPriceMinor, includedUsers, 
 let challenge
 let organisationId
 let organisationDetails
+let subscription
 let confirmedPayment
 let paymentConfirmedAt
 const payments = new Map()
@@ -55,6 +56,7 @@ export async function previewRequest(method, path, data) {
   if (method === 'POST' && path === authPath + '/signup') {
     organisationId = undefined
     organisationDetails = undefined
+    subscription = undefined
     confirmedPayment = undefined
     paymentConfirmedAt = undefined
     payments.clear()
@@ -80,6 +82,7 @@ export async function previewRequest(method, path, data) {
   if (method === 'POST' && path === '/api/organisations') {
     organisationId = 'preview-' + crypto.randomUUID()
     organisationDetails = { ...data, id: organisationId }
+    subscription = undefined
     confirmedPayment = undefined
     paymentConfirmedAt = undefined
     return Response.json({
@@ -89,12 +92,25 @@ export async function previewRequest(method, path, data) {
     }, { status: 201 })
   }
   if (method === 'GET' && path === '/api/subscription/plans') return Response.json(plans)
+  if (organisationId && path === '/api/organisations/' + organisationId + '/subscription') {
+    if (method === 'GET') return Response.json({ subscription: subscription ?? null })
+    if (method === 'POST') {
+      const quote = paymentQuote(data.planCode, data.billingCycle)
+      if (!quote) return Response.json({ message: 'Select a valid plan and billing cycle.' }, { status: 400 })
+      const { code, name, currency, monthlyPriceMinor, annualDiscountBps, includedUsers } = plans.find(plan => plan.code === data.planCode)
+      const plan = { code, name, currency, monthlyPriceMinor, annualDiscountBps, includedUsers }
+      subscription = { plan, billingCycle: data.billingCycle, status: 'PENDING_PAYMENT', totalMinor: quote.amountMinor }
+      return Response.json({ organisationId, ...subscription, onboarding: { nextStep: 'COMPLETE_PAYMENT' } })
+    }
+  }
   if (organisationId && method === 'GET' && path === '/api/organisations/' + organisationId + '/onboarding') {
-    if (!paymentConfirmedAt) return Response.json({ nextStep: 'CHOOSE_PLAN', completedAt: null })
+    const currentAttempt = Array.from(payments.values()).at(-1)
+    const payment = currentAttempt ? { paymentId: currentAttempt.paymentId, status: currentAttempt.status } : null
+    if (!paymentConfirmedAt) return Response.json({ nextStep: subscription ? 'COMPLETE_PAYMENT' : 'CHOOSE_PLAN', completedAt: null, payment })
 
     const elapsed = Date.now() - paymentConfirmedAt
-    if (elapsed < 3000) return Response.json({ nextStep: 'COMPLETE_PAYMENT', completedAt: null })
-    if (elapsed < workspaceReadyAfterMs) return Response.json({ nextStep: 'ORGANISATION_PROFILE', completedAt: null })
+    if (elapsed < 3000) return Response.json({ nextStep: 'COMPLETE_PAYMENT', completedAt: null, payment })
+    if (elapsed < workspaceReadyAfterMs) return Response.json({ nextStep: 'ORGANISATION_PROFILE', completedAt: null, payment })
     return Response.json({
       nextStep: 'COMPLETE',
       completedAt: new Date(paymentConfirmedAt + workspaceReadyAfterMs).toISOString(),
