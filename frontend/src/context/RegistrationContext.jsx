@@ -10,10 +10,13 @@ export function RegistrationProvider({ children }) {
   const [registration, setRegistration] = useState(null)
   const pendingAccount = useRef(null)
   const activeRegistration = registration?.account === auth.account ? registration : null
+  const resumedOrganisation = auth.signInSession?.organisationId ? {
+    organisationId: auth.signInSession.organisationId, name: auth.signInSession.organisationName,
+  } : null
   const state = {
     ...auth,
     organisationDraft: activeRegistration?.draft ?? null,
-    organisation: activeRegistration?.organisation ?? null,
+    organisation: activeRegistration?.organisation ?? resumedOrganisation,
     submittingOrganisation: activeRegistration?.submitting ?? false,
     organisationError: activeRegistration?.error ?? '',
   }
