@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { csrfProtection } from '../../middleware/csrf.js'
-import { requireOrganisation } from '../../middleware/requireOrganisation.js'
+import { requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './organisation.controller.js'
 
@@ -30,6 +30,40 @@ router.get(
   authenticate,
   requireOrganisation(),
   controller.getOnboarding,
+)
+
+/**
+ * The plan and billing cycle the client selected.
+ *
+ * POST, not PUT. The web client's request helper only attaches a JSON body and
+ * the CSRF header on POST (see frontend/src/services/apiClient.js), so a PUT
+ * here would arrive with no body and fail with a validation error that looks
+ * like the client's fault. Nothing in the API uses PUT or PATCH yet, so rather
+ * than change a shared helper that every existing request already depends on,
+ * this route uses the verb the client can actually send.
+ *
+ * The operation is still idempotent — it is an upsert under the hood — so a
+ * retry after a dropped response is safe.
+ *
+ * OWNER only. Choosing a plan commits the organisation to a purchase, so a
+ * STAFF or VIEWER member must not be able to change it. Reading the selection
+ * below stays open to any active member: knowing what the plan is costs the
+ * organisation nothing.
+ */
+router.post(
+  '/:organisationId/subscription',
+  authenticate,
+  csrfProtection,
+  requireOrganisation(),
+  requireRole('OWNER'),
+  controller.setSubscription,
+)
+
+router.get(
+  '/:organisationId/subscription',
+  authenticate,
+  requireOrganisation(),
+  controller.getSubscription,
 )
 
 export default router

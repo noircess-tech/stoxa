@@ -75,3 +75,88 @@ export function findOrganisationByNameAndOwner(name, accountId) {
     select: { id: true },
   })
 }
+
+/**
+ * Reads the subscription a client has already chosen, including the plan the
+ * catalogue is keyed by. Null when the plan step has not been completed yet,
+ * which the client treats as "start from the plan picker".
+ */
+export function findSubscription(organisationId) {
+  return prisma.subscription.findUnique({
+    where: { organisationId },
+    select: {
+      billingCycle: true,
+      status: true,
+      plan: { select: { code: true } },
+    },
+  })
+}
+
+/**
+ * Makes the catalogue plan exist as a row before anything references it.
+ *
+ * `Subscription.planId` is a foreign key into `SubscriptionPlan`, but the price
+ * list is defined in code (subscription/plan.catalog.js) and the table is never
+ * populated by a migration. Without this, every selection would fail on the
+ * foreign key against a database nobody had seeded.
+ *
+ * `update: {}` on purpose: an existing row is left exactly as it is, so if the
+ * table has ever been edited by hand that edit survives. Only a missing row is
+ * written, and what gets written is the catalogue the client was shown.
+ */
+function ensurePlan(tx, plan) {
+  return tx.subscriptionPlan.upsert({
+    where: { code: plan.code },
+    create: {
+      code: plan.code,
+      name: plan.name,
+      currency: plan.currency,
+      monthlyPriceMinor: plan.monthlyPriceMinor,
+      annualDiscountBps: plan.annualDiscountBps,
+      includedUsers: plan.includedUsers,
+      moduleCodes: plan.moduleCodes,
+      publishedAt: new Date(),
+    },
+    update: {},
+    select: { id: true },
+  })
+}
+
+/**
+ * Records the plan and billing cycle, and moves onboarding to the payment step.
+ *
+ * One transaction, because a saved subscription whose onboarding record still
+ * points at the plan picker would send a returning user round the loop again —
+ * exactly the bug this endpoint exists to fix.
+ *
+ * `upsert`, not `create`: `organisationId` is unique, so a retried request after
+ * a dropped response would otherwise fail on the constraint with an error the
+ * user cannot act on. `status` is never written on update, so saving a selection
+ * cannot reset a subscription that is already active — the service refuses that
+ * case before it gets here.
+ */
+export function saveSubscriptionSelection(organisationId, plan, billingCycle) {
+  return prisma.$transaction(async (tx) => {
+    const planRow = await ensurePlan(tx, plan)
+
+    const subscription = await tx.subscription.upsert({
+      where: { organisationId },
+      create: {
+        organisationId,
+        planId: planRow.id,
+        billingCycle,
+        status: 'PENDING_PAYMENT',
+      },
+      update: { planId: planRow.id, billingCycle },
+      select: { billingCycle: true, status: true },
+    })
+
+    const onboarding = await tx.onboardingProgress.update({
+      where: { organisationId },
+      data: { nextStep: 'COMPLETE_PAYMENT' },
+      select: { nextStep: true, completedAt: true },
+    })
+
+    return { subscription, onboarding }
+  })
+}
