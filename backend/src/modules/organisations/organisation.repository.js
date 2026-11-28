@@ -160,3 +160,51 @@ export function saveSubscriptionSelection(organisationId, plan, billingCycle) {
     return { subscription, onboarding }
   })
 }
+
+/**
+ * Makes sure the catalogue plan has a row, outside any surrounding transaction.
+ *
+ * The payments module needs the plan id before it can create a subscription, and
+ * it is not already inside a transaction of its own. Exporting a wrapper here
+ * rather than duplicating the upsert keeps one definition of "what a seeded plan
+ * looks like" — two copies would drift the moment pricing changes.
+ */
+export function ensurePlanRow(plan) {
+  return prisma.$transaction((tx) => ensurePlan(tx, plan))
+}
+
+/**
+ * Everything the dashboard shows, in one read.
+ *
+ * The client validates that the returned organisation id matches the one it
+ * asked for, so this returns the organisation row itself rather than a summary
+ * built from the membership — the ids have to be the same value.
+ */
+export function findWorkspace(organisationId) {
+  return prisma.organisation.findUnique({
+    where: { id: organisationId },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      industry: true,
+      countryCode: true,
+      businessEmail: true,
+      businessPhone: true,
+      onboarding: { select: { nextStep: true } },
+      subscription: {
+        select: {
+          status: true,
+          billingCycle: true,
+          plan: {
+            select: {
+              name: true,
+              includedUsers: true,
+              moduleCodes: true,
+            },
+          },
+        },
+      },
+    },
+  })
+}

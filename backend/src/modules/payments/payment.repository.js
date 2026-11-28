@@ -1,0 +1,200 @@
+import { prisma } from '../../config/database.js'
+
+const paymentSelect = {
+  id: true,
+  method: true,
+  status: true,
+  amountMinor: true,
+  currency: true,
+  idempotencyKey: true,
+  providerReference: true,
+  confirmedAt: true,
+  createdAt: true,
+  expiresAt: true,
+  accessCode: true,
+  checkoutUrl: true,
+  bankName: true,
+  bankAccountName: true,
+  bankAccountNumber: true,
+  bankNarration: true,
+  failureReason: true,
+}
+
+/**
+ * The organisation's subscription, created on demand.
+ *
+ * A payment has to hang off a subscription, but a customer can reach checkout
+ * without having pressed the plan step's save — a refresh between steps is
+ * enough. Rather than reject them with an error they cannot act on, the row is
+ * created here from the same catalogue the quote used.
+ */
+export function ensureSubscription(organisationId, planRowId, billingCycle) {
+  return prisma.subscription.upsert({
+    where: { organisationId },
+    create: { organisationId, planId: planRowId, billingCycle, status: 'PENDING_PAYMENT' },
+    // A pending subscription follows the selection being paid for. An ACTIVE one
+    // is never rewritten here; the service refuses that case before this runs.
+    update: { planId: planRowId, billingCycle },
+    select: { id: true, status: true, organisationId: true },
+  })
+}
+
+/**
+ * Reads an attempt by its idempotency key before creating a new one.
+ *
+ * This is the duplicate-charge guard. The unique constraint on
+ * (subscriptionId, idempotencyKey) makes it airtight, but the lookup is what
+ * lets a retry return the original attempt instead of surfacing a constraint
+ * error to a customer who simply double-tapped.
+ */
+export function findAttemptByIdempotencyKey(subscriptionId, idempotencyKey) {
+  return prisma.paymentAttempt.findUnique({
+    where: { subscriptionId_idempotencyKey: { subscriptionId, idempotencyKey } },
+    select: paymentSelect,
+  })
+}
+
+export function createAttempt(data) {
+  return prisma.paymentAttempt.create({ data, select: paymentSelect })
+}
+
+export function findAttempt(paymentId) {
+  return prisma.paymentAttempt.findUnique({
+    where: { id: paymentId },
+    select: paymentSelect,
+  })
+}
+
+/**
+ * The attempt and the organisation that owns it, in one read.
+ *
+ * Authorisation needs both: the id in the URL is never trusted on its own, so
+ * the organisation id is compared against the caller's membership before
+ * anything is returned.
+ */
+export function findAttemptWithOrganisation(paymentId) {
+  return prisma.paymentAttempt.findUnique({
+    where: { id: paymentId },
+    select: {
+      ...paymentSelect,
+      subscription: { select: { organisationId: true, billingCycle: true } },
+    },
+  }).then((row) => row && { ...row, billingCycle: row.subscription.billingCycle })
+}
+
+export function markAttemptConfirmed(paymentId, confirmedAt) {
+  return prisma.paymentAttempt.update({
+    where: { id: paymentId },
+    data: { status: 'CONFIRMED', confirmedAt },
+    select: paymentSelect,
+  })
+}
+
+export function markAttemptFailed(paymentId, reason) {
+  return prisma.paymentAttempt.update({
+    where: { id: paymentId },
+    data: { status: 'FAILED', failureReason: reason },
+    select: paymentSelect,
+  })
+}
+
+export function markAttemptExpired(paymentId) {
+  return prisma.paymentAttempt.update({
+    where: { id: paymentId },
+    data: { status: 'EXPIRED' },
+    select: paymentSelect,
+  })
+}
+
+/**
+ * The most recent attempt for a subscription, so a returning customer resumes
+ * at the payment step rather than being asked to choose a plan again.
+ */
+export function findLatestAttempt(subscriptionId) {
+  return prisma.paymentAttempt.findFirst({
+    where: { subscriptionId },
+    orderBy: { createdAt: 'desc' },
+    select: paymentSelect,
+  })
+}
+
+export function findSubscriptionByOrganisation(organisationId) {
+  return prisma.subscription.findUnique({
+    where: { organisationId },
+    select: {
+      id: true,
+      status: true,
+      billingCycle: true,
+      plan: { select: { code: true } },
+    },
+  })
+}
+
+/**
+ * Activation after a verified payment.
+ *
+ * One transaction: a subscription marked ACTIVE whose onboarding still sits at
+ * the payment step would show an active workspace behind a "finish payment"
+ * banner. The period start is recorded from the confirmation, not from now, so
+ * a delayed webhook cannot move the billing anniversary.
+ */
+export function activateSubscription(subscriptionId, { periodStart, periodEnd }) {
+  return prisma.$transaction(async (tx) => {
+    const subscription = await tx.subscription.update({
+      where: { id: subscriptionId },
+      data: {
+        status: 'ACTIVE',
+        currentPeriodStart: periodStart,
+        currentPeriodEnd: periodEnd,
+      },
+      select: { id: true, organisationId: true, status: true },
+    })
+
+    await tx.onboardingProgress.update({
+      where: { organisationId: subscription.organisationId },
+      data: { nextStep: 'COMPLETE', completedAt: new Date() },
+      select: { nextStep: true },
+    })
+
+    return subscription
+  })
+}
+
+/**
+ * Stores the provider material a pending attempt needs to render in the browser.
+ *
+ * Written after the provider call rather than before: the access code and URL
+ * only exist once Paystack has answered, and inventing placeholders would leave
+ * a row that looks payable but is not.
+ */
+export function attachProviderMaterial(paymentId, { accessCode, checkoutUrl }) {
+  return prisma.paymentAttempt.update({
+    where: { id: paymentId },
+    data: { accessCode, checkoutUrl },
+    select: paymentSelect,
+  })
+}
+
+/**
+ * Finds an attempt by the reference the provider knows it by.
+ *
+ * Scoped by providerReference, which is unique per method, so a webhook carrying
+ * someone else's reference cannot touch an unrelated attempt.
+ */
+export function findAttemptByProviderReference(providerReference) {
+  if (typeof providerReference !== 'string' || providerReference === '') return Promise.resolve(null)
+
+  return prisma.paymentAttempt
+    .findFirst({
+      where: { providerReference },
+      select: {
+        ...paymentSelect,
+        subscriptionId: true,
+        // Same shape as findAttemptWithOrganisation, so webhook and status page
+        // hand `reconcile` identical input. A missing billingCycle here would
+        // quietly turn an annual payment into a one-month period.
+        subscription: { select: { organisationId: true, billingCycle: true } },
+      },
+    })
+    .then((row) => row && { ...row, billingCycle: row.subscription.billingCycle })
+}

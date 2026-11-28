@@ -30,3 +30,12 @@ export const setSubscription = asyncHandler(async (request, response) => {
   const result = await subscriptionService.setSubscription(request.organisation.id, selection)
   response.status(200).json(result)
 })
+
+/**
+ * The dashboard payload. Membership is already resolved by requireOrganisation,
+ * so a caller only ever reads a workspace they belong to.
+ */
+export const getWorkspace = asyncHandler(async (request, response) => {
+  const result = await subscriptionService.getWorkspace(request.organisation.id)
+  response.status(200).json(result)
+})

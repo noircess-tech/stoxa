@@ -4,6 +4,7 @@ import { csrfProtection } from '../../middleware/csrf.js'
 import { requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './organisation.controller.js'
+import paymentRoutes from '../payments/payment.routes.js'
 
 const router = Router()
 
@@ -65,5 +66,21 @@ router.get(
   requireOrganisation(),
   controller.getSubscription,
 )
+
+/**
+ * Payments are nested under the organisation because the client addresses them
+ * that way (/api/organisations/:id/payments/...). Mounted here rather than in
+ * app.js so the organisation in the path is resolved by the same
+ * requireOrganisation the payment routes rely on — one definition of "does this
+ * organisation belong to the caller", not two that can drift.
+ */
+router.get(
+  '/:organisationId/workspace',
+  authenticate,
+  requireOrganisation(),
+  controller.getWorkspace,
+)
+
+router.use('/:organisationId/payments', paymentRoutes)
 
 export default router

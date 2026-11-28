@@ -85,3 +85,41 @@ export function parseVerification(body) {
   }
   return { ok: true, value: { challengeId, code } }
 }
+
+/**
+ * Sign-in is intentionally validated far more loosely than signup.
+ *
+ * Signup tells the user their password is too short or missing a symbol, because
+ * they are choosing one. Signed-in users are being checked, not coached: the
+ * only question is whether the pair matches an account. Rejecting a malformed
+ * email here with a field error would also leak that nothing was compared, and
+ * the password rules have changed over time — an account created under older
+ * rules must still be able to sign in.
+ *
+ * So this only guards against shapes that cannot be a real credential, and caps
+ * the length so a huge body cannot force an expensive scrypt run.
+ */
+export function parseSignIn(body) {
+  if (typeof body !== 'object' || body === null) return typeCheckFailed()
+
+  const email = text(body.email).toLowerCase()
+  const password = typeof body.password === 'string' ? body.password : ''
+
+  if (email === '' || email.length > 254) {
+    return {
+      ok: false,
+      fields: {
+        email: 'Enter the email address you registered with, or your username.',
+        password: 'Enter your password.',
+      },
+    }
+  }
+
+  if (password === '') {
+    return { ok: false, fields: { password: 'Enter your password.' } }
+  }
+
+  if ([...password].length > maximumPasswordLength) return typeCheckFailed()
+
+  return { ok: true, value: { email, password } }
+}

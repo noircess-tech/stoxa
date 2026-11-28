@@ -1,6 +1,6 @@
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { parseOrThrow } from './validation.js'
-import { parseSignup, parseChallengeId, parseVerification } from './auth.validation.js'
+import { parseSignup, parseChallengeId, parseVerification, parseSignIn } from './auth.validation.js'
 import * as service from './auth.service.js'
 import { setSessionCookie } from './session.cookie.js'
 import { csrfTokenFor } from '../../middleware/csrf.js'
@@ -29,5 +29,42 @@ export const verify = asyncHandler(async (request, response) => {
     // Echoed for the mobile client, which cannot use the cookie.
     sessionToken,
     sessionExpiresAt: sessionExpiresAt.toISOString(),
+  })
+})
+
+/**
+ * Sign-in issues the same two pieces the verify step does: an HttpOnly cookie
+ * for the browser, and the token plus CSRF value in the body for the mobile
+ * client. Keeping the shapes identical means the client has one session model.
+ */
+export const signIn = asyncHandler(async (request, response) => {
+  const input = parseOrThrow(parseSignIn(request.body))
+  const { body, sessionToken, sessionExpiresAt } = await service.signIn(input)
+
+  setSessionCookie(response, sessionToken, sessionExpiresAt)
+
+  response.status(200).json({
+    ...body,
+    csrfToken: csrfTokenFor(sessionToken),
+    sessionToken,
+    sessionExpiresAt: sessionExpiresAt.toISOString(),
+  })
+})
+
+/**
+ * GET /session — what the client calls on a fresh page load.
+ *
+ * Returns the same field set as sign-in so the client has one parser, plus the
+ * recomputed CSRF token, which is not persisted anywhere and is therefore lost
+ * on refresh. The session token itself is deliberately not echoed: the caller
+ * already holds it in the cookie, and repeating it in a body widens the places
+ * it can leak.
+ */
+export const session = asyncHandler(async (request, response) => {
+  const body = await service.currentSession(request.session)
+
+  response.status(200).json({
+    ...body,
+    csrfToken: csrfTokenFor(request.session.token),
   })
 })

@@ -1,8 +1,10 @@
 import { AppError, conflict, tooManyRequests } from '../../utils/AppError.js'
 import { env } from '../../config/env.js'
-import { hashPassword } from '../../utils/password.js'
+import { hashPassword, verifyPassword } from '../../utils/password.js'
 import { generateCode, codeVerifier, verifierMatches, generateOpaqueToken, hashToken } from '../../utils/tokens.js'
 import * as repository from './auth.repository.js'
+import { sessionKindFor } from './session.kind.js'
+import { presentAccount, presentMembership } from './session.view.js'
 import { deliverCode } from './code-delivery.js'
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000
@@ -170,5 +172,134 @@ export async function verifyEmail(challengeId, code) {
       emailVerified: true,
       nextStep: 'REGISTER_ORGANISATION',
     },
+  }
+}
+
+/**
+ * A real, pre-computed hash used to burn the same work when the email is wrong.
+ *
+ * Without this, an unknown email returns before scrypt runs (~100ms) while a
+ * known email with a bad password pays for it. The difference is measurable from
+ * outside, which turns the login endpoint into an account-existence oracle for
+ * anyone willing to time it. Comparing against this constant costs the same as a
+ * real check and always fails.
+ *
+ * Written out rather than hashed at boot: hashing on startup would add a delay
+ * to the first request for no benefit.
+ */
+const DUMMY_PASSWORD_HASH =
+  'scrypt$131072$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+
+/**
+ * Turns an account into the session the client is handed.
+ *
+ * Separated from the credential check so the "may this account sign in at all"
+ * rules sit in one place: a suspended or unverified account is refused before
+ * any session is created, not after.
+ */
+export async function signIn(input) {
+  const account = await repository.findAccountForSignIn(input.email)
+
+  // Always perform a verification, even when no account matched, so the
+  // response time does not depend on whether the email exists.
+  const passwordMatches = await verifyPassword(input.password, account?.passwordHash ?? DUMMY_PASSWORD_HASH)
+
+  if (!account || !passwordMatches) {
+    // One message for both cases. Saying "no such account" would hand an
+    // attacker a list of valid emails, which is the input to credential
+    // stuffing.
+    throw new AppError('INVALID_CREDENTIALS', 'Check your username and password, then try again.', 401)
+  }
+
+  // An account whose email was never verified has no usable password flow yet.
+  // The client switches on this code to offer a resend.
+  if (account.emailVerifiedAt === null) {
+    throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email address before signing in.', 403)
+  }
+
+  if (account.status !== 'ACTIVE') {
+    throw new AppError('ACCOUNT_NOT_ACTIVE', 'This account is not active. Contact support.', 403)
+  }
+
+  if (!account.passwordHash) {
+    // No password on file: an invited account that never completed setup.
+    // Refuse rather than fall through, because verifyPassword('') on an absent
+    // hash would fail anyway and this states the reason.
+    throw new AppError('INVALID_CREDENTIALS', 'Check your username and password, then try again.', 401)
+  }
+
+  const membership = await repository.findPrimaryMembership(account.id)
+
+  /**
+   * The session kind follows what the user still has to do, because the rest of
+   * the API already keys authorisation off it.
+   *
+   * Organisation registration refuses anything that is not a SETUP session
+   * (see organisation.service.js -> assertCanRegister). So a verified user with
+   * no organisation must be issued SETUP here, otherwise the "Register your
+   * organisation" button the sign-in page shows them leads straight to a 403
+   * and they cannot progress.
+   *
+   * Once they belong to an organisation, the stronger AUTHENTICATED kind is the
+   * correct one — and it is also what stops a normal login being used to create
+   * additional tenants.
+   */
+  const kind = sessionKindFor(membership)
+
+  const sessionToken = generateOpaqueToken()
+  const sessionExpiresAt = new Date(Date.now() + env.sessionTtlMinutes * 60 * 1000)
+  const tokenHash = hashToken(sessionToken)
+
+  const session = kind === 'AUTHENTICATED'
+    ? await repository.createAuthenticatedSession(account.id, tokenHash, sessionExpiresAt)
+    : await repository.createSetupSession(account.id, tokenHash, sessionExpiresAt)
+
+  // A successful password check is the one moment it is worth evicting sessions
+  // the user may not remember creating.
+  await repository.revokeOtherSessions(account.id, session.id).catch(() => {})
+  await repository.recordSignIn(account.id)
+
+  return {
+    sessionToken,
+    sessionExpiresAt,
+    body: {
+      account: presentAccount(account),
+      // Read by the client to decide between the dashboard and registration.
+      ...presentMembership(membership),
+      accountStatus: account.status,
+      emailVerified: true,
+      sessionKind: kind,
+    },
+  }
+}
+
+/**
+ * Rehydrates a client's auth state from its session.
+ *
+ * Called on a page refresh. Without it every reload loses the account and the
+ * user is bounced back to the sign-in form while still holding a valid cookie.
+ *
+ * The token is not reissued: the caller already has it, and rotating it on a
+ * read would break other tabs holding the same token. The CSRF value is
+ * recomputed because it is derived from the session and kept only in memory
+ * client-side, so it is gone after a refresh.
+ */
+export async function currentSession(session) {
+  const account = await repository.findAccountProfile(session.account.id)
+
+  if (!account) {
+    // The session outlived its account. Treat as signed out rather than 500.
+    throw new AppError('UNAUTHENTICATED', 'Sign in to continue.', 401)
+  }
+
+  const membership = await repository.findPrimaryMembership(account.id)
+
+  return {
+    account: presentAccount(account),
+    ...presentMembership(membership),
+    accountStatus: account.status,
+    emailVerified: account.emailVerifiedAt !== null,
+    sessionKind: session.kind,
+    sessionExpiresAt: session.expiresAt.toISOString(),
   }
 }

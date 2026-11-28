@@ -1,0 +1,132 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  parseQuoteQuery,
+  parseStartPayment,
+  amountFor,
+  paymentMethods,
+} from '../../src/modules/payments/payment.validation.js'
+import { addBillingPeriod } from '../../src/modules/payments/billing-period.js'
+
+/**
+ * Pricing, request validation and period arithmetic. These are the parts where a
+ * mistake costs money, so they are checked without a database.
+ */
+
+describe('payment quote', () => {
+  it('prices the same selection as the plan endpoint', () => {
+    assert.equal(amountFor('ENTERPRISE', 'ANNUAL').amountMinor, 38399040)
+    assert.equal(amountFor('ENTERPRISE', 'MONTHLY').amountMinor, 3999900)
+    assert.equal(amountFor('STARTER', 'MONTHLY').amountMinor, 299900)
+  })
+
+  it('rejects an unknown plan or cycle with the field named', () => {
+    assert.throws(() => parseQuoteQuery({ planCode: 'PLATINUM', billingCycle: 'MONTHLY' }),
+      (error) => error.code === 'VALIDATION_FAILED' && 'planCode' in error.details)
+    assert.throws(() => parseQuoteQuery({ planCode: 'STARTER', billingCycle: 'WEEKLY' }),
+      (error) => 'billingCycle' in error.details)
+  })
+
+  it('normalises case so the client cannot fail on it', () => {
+    assert.deepEqual(parseQuoteQuery({ planCode: ' growth ', billingCycle: 'annual' }),
+      { planCode: 'GROWTH', billingCycle: 'ANNUAL' })
+  })
+})
+
+describe('start payment', () => {
+  const base = {
+    planCode: 'STARTER',
+    billingCycle: 'MONTHLY',
+    method: 'MPESA',
+    expectedAmountMinor: 299900,
+    idempotencyKey: 'key-1',
+    phoneNumber: '+254712345678',
+  }
+
+  it('accepts a valid M-PESA request', () => {
+    const result = parseStartPayment(base)
+    assert.equal(result.method, 'MPESA')
+    assert.equal(result.phoneNumber, '+254712345678')
+    assert.equal(result.tillNumber, null)
+  })
+
+  /**
+   * The customer's own confirmation of the price. Without it there is nothing to
+   * compare the server total against, so an overcharge could not be detected.
+   */
+  it('requires expectedAmountMinor', () => {
+    assert.throws(() => parseStartPayment({ ...base, expectedAmountMinor: undefined }),
+      (error) => 'expectedAmountMinor' in error.details)
+    assert.throws(() => parseStartPayment({ ...base, expectedAmountMinor: 1.5 }),
+      (error) => 'expectedAmountMinor' in error.details)
+  })
+
+  it('requires an idempotency key so a retry cannot double charge', () => {
+    assert.throws(() => parseStartPayment({ ...base, idempotencyKey: '' }),
+      (error) => 'idempotencyKey' in error.details)
+    assert.throws(() => parseStartPayment({ ...base, idempotencyKey: 'x'.repeat(129) }),
+      (error) => 'idempotencyKey' in error.details)
+  })
+
+  it('requires a usable phone number for M-PESA', () => {
+    assert.throws(() => parseStartPayment({ ...base, phoneNumber: 'abc' }),
+      (error) => 'phoneNumber' in error.details)
+    assert.throws(() => parseStartPayment({ ...base, phoneNumber: '12345' }),
+      (error) => 'phoneNumber' in error.details)
+  })
+
+  it('requires digits only for a till number', () => {
+    const till = { ...base, method: 'MPESA_TILL', tillNumber: '123456', phoneNumber: '' }
+    assert.equal(parseStartPayment(till).tillNumber, '123456')
+    assert.throws(() => parseStartPayment({ ...till, tillNumber: '12-34-56' }),
+      (error) => 'tillNumber' in error.details)
+  })
+
+  it('does not require a phone number for card', () => {
+    const card = { ...base, method: 'CARD', phoneNumber: '' }
+    assert.equal(parseStartPayment(card).method, 'CARD')
+  })
+
+  it('accepts every method the checkout offers', () => {
+    for (const method of paymentMethods) {
+      const request = { ...base, method, tillNumber: '123456' }
+      assert.equal(parseStartPayment(request).method, method)
+    }
+  })
+
+  it('rejects an unknown method', () => {
+    assert.throws(() => parseStartPayment({ ...base, method: 'BITCOIN' }),
+      (error) => 'method' in error.details)
+  })
+})
+
+describe('billing period', () => {
+  /**
+   * A month-end start must not skip into the following month. January 31 plus a
+   * month is the last day of February, not March 3.
+   */
+  it('ends a monthly period on the last day of the next month', () => {
+    const start = new Date('2026-01-31T10:00:00Z')
+    const end = addBillingPeriod(start, 'MONTHLY')
+    assert.equal(end.getUTCMonth(), 1, 'February')
+    assert.equal(end.getUTCDate(), 28)
+  })
+
+  it('adds exactly one year for annual billing', () => {
+    const start = new Date('2026-03-15T10:00:00Z')
+    const end = addBillingPeriod(start, 'ANNUAL')
+    assert.equal(end.getUTCFullYear(), 2027)
+    assert.equal(end.getUTCMonth(), 2)
+    assert.equal(end.getUTCDate(), 15)
+  })
+
+  it('keeps the day for an ordinary month', () => {
+    assert.equal(addBillingPeriod(new Date('2026-05-10T00:00:00Z'), 'MONTHLY').getUTCDate(), 10)
+  })
+
+  it('does not mutate the date it is given', () => {
+    const start = new Date('2026-01-15T00:00:00Z')
+    addBillingPeriod(start, 'ANNUAL')
+    assert.equal(start.getUTCFullYear(), 2026)
+  })
+})

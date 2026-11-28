@@ -1,0 +1,27 @@
+/**
+ * The shape returned both by sign-in and by the session lookup.
+ *
+ * Kept in one place because the client rehydrates its whole auth state from
+ * either endpoint, and a field that exists on one but not the other shows up as
+ * a random logout on refresh. Pure and import-free so it can be tested without
+ * a database.
+ */
+export function presentAccount(account) {
+  return {
+    email: account.email,
+    firstName: account.firstName ?? '',
+    lastName: account.lastName ?? '',
+    phoneNumber: account.phoneNumber ?? '',
+  }
+}
+
+export function presentMembership(membership) {
+  return {
+    organisationId: membership?.organisation.id ?? null,
+    organisationName: membership?.organisation.name ?? null,
+    role: membership?.role ?? null,
+    onboarding: membership?.organisation.onboarding
+      ? { nextStep: membership.organisation.onboarding.nextStep }
+      : null,
+  }
+}
