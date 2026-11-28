@@ -67,7 +67,7 @@ export default function PaymentProcessingPage() {
             </div>
             <PaymentReference paymentId={payment.paymentId} reference={payment.reference} />
           </dl>
-          {pending && <PaymentPendingPage payment={payment} preview={isOnboardingPreview} />}
+          {pending && <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} />}
           {retryable && <PaymentFailedPage expired={expired} />}
           {confirmed && <PaymentSuccessPage />}
         </Card>
@@ -77,7 +77,7 @@ export default function PaymentProcessingPage() {
           <Button to={publicPaths.signIn}>Sign in</Button>
         ) : (
           <>
-            {pending && isOnboardingPreview && (
+            {import.meta.env.DEV && pending && isOnboardingPreview && (
               <>
                 <Button onClick={() => simulate(paymentStatuses.confirmed)}>Confirm sample payment</Button>
                 <Button variant="secondary" onClick={() => simulate(paymentStatuses.failed)}>Simulate failure</Button>

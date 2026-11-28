@@ -3,12 +3,14 @@ import { getJson, postJson } from '../../../services/apiClient.js'
 export const paymentMethods = {
   mpesa: 'MPESA',
   till: 'MPESA_TILL',
+  pesalink: 'PESALINK',
   card: 'CARD',
 }
 
 export const paymentMethodLabels = {
   [paymentMethods.mpesa]: 'M-PESA',
   [paymentMethods.till]: 'M-PESA Till',
+  [paymentMethods.pesalink]: 'PesaLink',
   [paymentMethods.card]: 'Debit or credit card',
 }
 
@@ -42,6 +44,30 @@ function hostedCheckoutUrl(value) {
 
 function validAmount(amount) {
   return Number.isSafeInteger(amount) && amount > 0
+}
+
+function nonEmptyString(value) {
+  return typeof value === 'string' && Boolean(value.trim())
+}
+
+function bankTransferDetails(details) {
+  if (!details || !['bankName', 'accountName', 'accountNumber', 'narration'].every(field => nonEmptyString(details[field])) ||
+      !nonEmptyString(details.expiresAt) || !Number.isFinite(Date.parse(details.expiresAt))) return null
+
+  const { bankName, accountName, accountNumber, narration, expiresAt } = details
+  return { bankName, accountName, accountNumber, narration, expiresAt }
+}
+
+function normalizePayment(payment) {
+  const pending = payment.status === paymentStatuses.pending
+  const card = pending && payment.method === paymentMethods.card
+  return {
+    ...payment,
+    checkoutUrl: card ? hostedCheckoutUrl(payment.checkoutUrl) : null,
+    accessCode: card && typeof payment.accessCode === 'string' && /^[\w-]{1,256}$/.test(payment.accessCode)
+      ? payment.accessCode : null,
+    bankTransfer: pending && payment.method === paymentMethods.pesalink ? bankTransferDetails(payment.bankTransfer) : null,
+  }
 }
 
 function validPayment(payment) {
@@ -81,7 +107,7 @@ export async function startPayment(organisationId, request, csrfToken) {
   }
 
   const payment = await response.json().catch(() => null)
-  if (response.ok && validPayment(payment)) return { ...payment, checkoutUrl: hostedCheckoutUrl(payment.checkoutUrl) }
+  if (response.ok && validPayment(payment)) return normalizePayment(payment)
   const { status } = response
   if (status === 401 || status === 403) {
     throw new PaymentRequestError('Sign in again to start a payment.', { status, code: 'SIGN_IN_REQUIRED' })
@@ -116,5 +142,5 @@ export async function getPaymentStatus(organisationId, paymentId, signal) {
     throw new PaymentRequestError('We couldn’t check this payment. Try checking its status again.')
   }
 
-  return { ...payment, checkoutUrl: hostedCheckoutUrl(payment.checkoutUrl) }
+  return normalizePayment(payment)
 }
