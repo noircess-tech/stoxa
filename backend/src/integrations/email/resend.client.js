@@ -71,7 +71,43 @@ function verificationText(code, expiresInMinutes) {
   ].join('\n')
 }
 
+function recoveryText(code, expiresInMinutes) {
+  return [
+    'STOXA — reset your password',
+    '',
+    `Your password reset code is: ${code}`,
+    '',
+    `This code expires in ${expiresInMinutes} minutes and can only be used once.`,
+    'If you did not ask to reset your password, ignore this email — your password has not changed.',
+  ].join('\n')
+}
+
+/**
+ * The reset code.
+ *
+ * Separate copy from the verification mail on purpose: a person who did not
+ * request a reset needs to know that ignoring it is safe, and "verify your email"
+ * would read as though something had already changed.
+ */
+export async function sendPasswordResetCode({ to, code, expiresInMinutes }) {
+  return sendEmail({
+    to,
+    subject: 'Your STOXA password reset code',
+    text: recoveryText(code, expiresInMinutes),
+    html: verificationHtml(code, expiresInMinutes).replace('verify your email', 'reset your password'),
+  })
+}
+
 export async function sendVerificationCode({ to, code, expiresInMinutes }) {
+  return sendEmail({
+    to,
+    subject: 'Your STOXA verification code',
+    text: verificationText(code, expiresInMinutes),
+    html: verificationHtml(code, expiresInMinutes),
+  })
+}
+
+async function sendEmail({ to, subject, text, html }) {
   if (!env.resendApiKey) {
     throw new EmailDeliveryError('Email delivery is not configured (RESEND_API_KEY is unset).', {
       code: 'EMAIL_NOT_CONFIGURED',
@@ -92,9 +128,9 @@ export async function sendVerificationCode({ to, code, expiresInMinutes }) {
       body: JSON.stringify({
         from: env.resendFrom,
         to: [to],
-        subject: 'Your STOXA verification code',
-        text: verificationText(code, expiresInMinutes),
-        html: verificationHtml(code, expiresInMinutes),
+        subject,
+        text,
+        html,
       }),
       signal: controller.signal,
     })
