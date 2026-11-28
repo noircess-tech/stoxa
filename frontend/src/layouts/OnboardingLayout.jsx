@@ -19,7 +19,7 @@ export default function OnboardingLayout({ progress }) {
         <aside className="border-b border-accent/30 bg-canvas">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
             <p className="text-sm text-body">
-              <strong className="text-heading">Onboarding preview.</strong> Uses sample details. Email and payment are simulated.
+              <strong className="text-heading">Onboarding preview.</strong> Uses sample details. Email, payment, and activation are simulated.
             </p>
             <a className="text-action text-sm" href={liveAccountUrl}>Exit to live registration</a>
           </div>

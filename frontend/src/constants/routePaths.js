@@ -25,6 +25,7 @@ export const webRegistrationSteps = [
   ...registrationSteps,
   { id: 'billing', label: 'Billing cycle' },
   { id: 'checkout', label: 'Payment' },
+  { id: 'activation', label: 'Activation' },
 ]
 
 export function registrationStepFor(page) {
@@ -35,6 +36,12 @@ export const paymentStatusRoute = '/onboarding/payment/:organisationId/:paymentI
 
 export function paymentStatusPath(organisationId, paymentId) {
   return '/onboarding/payment/' + encodeURIComponent(organisationId) + '/' + encodeURIComponent(paymentId)
+}
+
+export const activationStatusRoute = '/onboarding/status/:organisationId/:paymentId'
+
+export function activationStatusPath(organisationId, paymentId) {
+  return '/onboarding/status/' + encodeURIComponent(organisationId) + '/' + encodeURIComponent(paymentId)
 }
 
 export const legalPaths = {
