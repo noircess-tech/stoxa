@@ -25,7 +25,7 @@ function issueChallenge() {
   }, { status: 202 })
 }
 
-export function previewRequest(method, path, data) {
+export async function previewRequest(method, path, data) {
   if (method === 'POST' && path === authPath + '/signup') {
     organisationId = undefined
     payments.clear()
@@ -35,6 +35,8 @@ export function previewRequest(method, path, data) {
     return issueChallenge()
   }
   if (method === 'POST' && path === authPath + '/email-verification/verify') {
+    // Give the preview time to show the verification animation.
+    await new Promise(resolve => setTimeout(resolve, 500))
     if (!challenge || data.challengeId !== challenge.id || challenge.expiresAt <= Date.now() || data.code !== previewCode) {
       return Response.json({ message: 'Use the sample code shown above, or request a new code if it expired.' }, { status: 400 })
     }
