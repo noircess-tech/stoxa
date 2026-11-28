@@ -161,3 +161,97 @@ export function createSetupSession(accountId, tokenHash, expiresAt) {
     select: { id: true, expiresAt: true },
   })
 }
+
+/**
+ * The account and its organisation, as login needs them.
+ *
+ * `passwordHash` is selected deliberately: the caller has to check it, and the
+ * service strips it before anything is returned. Selecting it here rather than
+ * in a second query keeps the "does this account exist" and "does this password
+ * match" steps on one row.
+ */
+export function findAccountForSignIn(email) {
+  return prisma.account.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      phoneNumber: true,
+      status: true,
+      passwordHash: true,
+      emailVerifiedAt: true,
+    },
+  })
+}
+
+/**
+ * The organisation a signed-in account belongs to, for the client to resume on.
+ *
+ * An account can hold several memberships, and the one that should open after
+ * sign-in is the organisation they own.
+ *
+ * Sorted in memory, not by the database: `role` is a Postgres enum declared
+ * OWNER first, but `orderBy` on it sorts by the enum's declared order in some
+ * drivers and alphabetically in others, and alphabetical puts ADMIN before
+ * OWNER. Ranking explicitly removes that doubt. The membership count is tiny,
+ * so doing it here costs nothing.
+ */
+const roleRank = { OWNER: 0, ADMIN: 1, MANAGER: 2, STAFF: 3, VIEWER: 4 }
+
+export async function findPrimaryMembership(accountId) {
+  const memberships = await prisma.organisationMembership.findMany({
+    where: { accountId, status: 'ACTIVE' },
+    orderBy: { createdAt: 'asc' },
+    select: {
+      role: true,
+      organisation: {
+        select: {
+          id: true,
+          name: true,
+          onboarding: { select: { nextStep: true } },
+        },
+      },
+    },
+  })
+
+  return memberships.sort(
+    (a, b) => (roleRank[a.role] ?? Number.MAX_SAFE_INTEGER) - (roleRank[b.role] ?? Number.MAX_SAFE_INTEGER),
+  )[0] ?? null
+}
+
+/**
+ * Issues a full sign-in session.
+ *
+ * `kind: 'AUTHENTICATED'` is the security boundary: organisation registration
+ * checks for a SETUP session, so a full login cannot be used to create extra
+ * tenants, and a SETUP session cannot be used as a full login. The kinds are
+ * not interchangeable and this is the only place that mints the stronger one.
+ */
+export function createAuthenticatedSession(accountId, tokenHash, expiresAt) {
+  return prisma.session.create({
+    data: { accountId, tokenHash, portal: 'ORGANISATION', kind: 'AUTHENTICATED', expiresAt },
+    select: { id: true, expiresAt: true },
+  })
+}
+
+/**
+ * Revokes every other sign-in session for an account.
+ *
+ * Run after a successful login when the password was the thing being proven:
+ * it evicts any session an attacker may already hold. The session just created
+ * is excluded by id, so the caller is not logged out of their own request.
+ */
+export function revokeOtherSessions(accountId, keepSessionId) {
+  return prisma.session.updateMany({
+    where: { accountId, id: { not: keepSessionId }, revokedAt: null },
+    data: { revokedAt: new Date() },
+  })
+}
+
+export function recordSignIn(accountId) {
+  return prisma.account
+    .update({ where: { id: accountId }, data: { updatedAt: new Date() }, select: { id: true } })
+    .catch(() => null)
+}

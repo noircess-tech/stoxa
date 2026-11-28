@@ -1,6 +1,6 @@
 import { AppError, conflict, tooManyRequests } from '../../utils/AppError.js'
 import { env } from '../../config/env.js'
-import { hashPassword } from '../../utils/password.js'
+import { hashPassword, verifyPassword } from '../../utils/password.js'
 import { generateCode, codeVerifier, verifierMatches, generateOpaqueToken, hashToken } from '../../utils/tokens.js'
 import * as repository from './auth.repository.js'
 import { deliverCode } from './code-delivery.js'
@@ -169,6 +169,97 @@ export async function verifyEmail(challengeId, code) {
       accountStatus: 'ACTIVE',
       emailVerified: true,
       nextStep: 'REGISTER_ORGANISATION',
+    },
+  }
+}
+
+/**
+ * A real, pre-computed hash used to burn the same work when the email is wrong.
+ *
+ * Without this, an unknown email returns before scrypt runs (~100ms) while a
+ * known email with a bad password pays for it. The difference is measurable from
+ * outside, which turns the login endpoint into an account-existence oracle for
+ * anyone willing to time it. Comparing against this constant costs the same as a
+ * real check and always fails.
+ *
+ * Written out rather than hashed at boot: hashing on startup would add a delay
+ * to the first request for no benefit.
+ */
+const DUMMY_PASSWORD_HASH =
+  'scrypt$131072$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+
+/**
+ * Turns an account into the session the client is handed.
+ *
+ * Separated from the credential check so the "may this account sign in at all"
+ * rules sit in one place: a suspended or unverified account is refused before
+ * any session is created, not after.
+ */
+export async function signIn(input) {
+  const account = await repository.findAccountForSignIn(input.email)
+
+  // Always perform a verification, even when no account matched, so the
+  // response time does not depend on whether the email exists.
+  const passwordMatches = await verifyPassword(input.password, account?.passwordHash ?? DUMMY_PASSWORD_HASH)
+
+  if (!account || !passwordMatches) {
+    // One message for both cases. Saying "no such account" would hand an
+    // attacker a list of valid emails, which is the input to credential
+    // stuffing.
+    throw new AppError('INVALID_CREDENTIALS', 'Check your username and password, then try again.', 401)
+  }
+
+  // An account whose email was never verified has no usable password flow yet.
+  // The client switches on this code to offer a resend.
+  if (account.emailVerifiedAt === null) {
+    throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email address before signing in.', 403)
+  }
+
+  if (account.status !== 'ACTIVE') {
+    throw new AppError('ACCOUNT_NOT_ACTIVE', 'This account is not active. Contact support.', 403)
+  }
+
+  if (!account.passwordHash) {
+    // No password on file: an invited account that never completed setup.
+    // Refuse rather than fall through, because verifyPassword('') on an absent
+    // hash would fail anyway and this states the reason.
+    throw new AppError('INVALID_CREDENTIALS', 'Check your username and password, then try again.', 401)
+  }
+
+  const sessionToken = generateOpaqueToken()
+  const sessionExpiresAt = new Date(Date.now() + env.sessionTtlMinutes * 60 * 1000)
+  const session = await repository.createAuthenticatedSession(
+    account.id,
+    hashToken(sessionToken),
+    sessionExpiresAt,
+  )
+
+  // A successful password check is the one moment it is worth evicting sessions
+  // the user may not remember creating.
+  await repository.revokeOtherSessions(account.id, session.id).catch(() => {})
+  await repository.recordSignIn(account.id)
+
+  const membership = await repository.findPrimaryMembership(account.id)
+
+  return {
+    sessionToken,
+    sessionExpiresAt,
+    body: {
+      account: {
+        email: account.email,
+        firstName: account.firstName ?? '',
+        lastName: account.lastName ?? '',
+        phoneNumber: account.phoneNumber ?? '',
+      },
+      // Read by the client to decide between the dashboard and registration.
+      organisationId: membership?.organisation.id ?? null,
+      organisationName: membership?.organisation.name ?? null,
+      role: membership?.role ?? null,
+      onboarding: membership?.organisation.onboarding
+        ? { nextStep: membership.organisation.onboarding.nextStep }
+        : null,
+      accountStatus: account.status,
+      emailVerified: true,
     },
   }
 }

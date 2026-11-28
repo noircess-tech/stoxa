@@ -1,13 +1,16 @@
+import { createHash } from 'node:crypto'
 import { Router } from 'express'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './auth.controller.js'
 
 const router = Router()
 
-// Three limiters, all keyed by IP because no account exists yet at signup:
+// The signup, resend and verify limiters are keyed by IP alone, because at that
+// point in the flow there is no account to key on:
 //  - signup:  slow down account-creation floods
 //  - resend:  stop a single client re-mailing an address in a loop
 //  - verify:  the brute-force wall in front of a 10^6 code space
+// Login is the exception; see its two limiters below.
 const signupLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 })
 const resendLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 })
 const verifyLimiter = createRateLimiter({
@@ -17,8 +20,42 @@ const verifyLimiter = createRateLimiter({
   message: 'Too many attempts. Wait a moment before trying again.',
 })
 
+// Login is the one endpoint where an attacker has a reason to guess repeatedly,
+// so it is limited on TWO keys instead of one:
+//  - by IP, to stop a single host spraying many accounts
+//  - by email, to stop a botnet spraying one account from many hosts
+// IP alone is not enough: a distributed attempt never trips it. Email alone is
+// not enough either, or one user could lock themselves out on purpose.
+// The email key is hashed so the limiter's memory never holds a plain address.
+const signInIpLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  code: 'SIGN_IN_RATE_LIMITED',
+  message: 'Too many sign-in attempts. Wait a moment before trying again.',
+})
+
+const signInAccountLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  code: 'SIGN_IN_RATE_LIMITED',
+  message: 'Too many sign-in attempts. Wait a moment before trying again.',
+  key: (request) => {
+    const email = typeof request.body?.email === 'string' ? request.body.email.trim().toLowerCase() : ''
+    // Empty email falls back to the IP key so a malformed body still counts.
+    if (email === '') return `ip:${request.ip}`
+    return `email:${createHash('sha256').update(email).digest('base64')}`
+  },
+})
+
 router.post('/organisation/signup', signupLimiter, controller.signup)
 router.post('/organisation/email-verification/resend', resendLimiter, controller.resend)
 router.post('/organisation/email-verification/verify', verifyLimiter, controller.verify)
+
+router.post(
+  '/organisation/login',
+  signInIpLimiter,
+  signInAccountLimiter,
+  controller.signIn,
+)
 
 export default router
