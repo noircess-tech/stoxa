@@ -3,6 +3,7 @@ import { env } from '../../config/env.js'
 import { hashPassword, verifyPassword } from '../../utils/password.js'
 import { generateCode, codeVerifier, verifierMatches, generateOpaqueToken, hashToken } from '../../utils/tokens.js'
 import * as repository from './auth.repository.js'
+import { sessionKindFor } from './session.kind.js'
 import { deliverCode } from './code-delivery.js'
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000
@@ -226,20 +227,36 @@ export async function signIn(input) {
     throw new AppError('INVALID_CREDENTIALS', 'Check your username and password, then try again.', 401)
   }
 
+  const membership = await repository.findPrimaryMembership(account.id)
+
+  /**
+   * The session kind follows what the user still has to do, because the rest of
+   * the API already keys authorisation off it.
+   *
+   * Organisation registration refuses anything that is not a SETUP session
+   * (see organisation.service.js -> assertCanRegister). So a verified user with
+   * no organisation must be issued SETUP here, otherwise the "Register your
+   * organisation" button the sign-in page shows them leads straight to a 403
+   * and they cannot progress.
+   *
+   * Once they belong to an organisation, the stronger AUTHENTICATED kind is the
+   * correct one — and it is also what stops a normal login being used to create
+   * additional tenants.
+   */
+  const kind = sessionKindFor(membership)
+
   const sessionToken = generateOpaqueToken()
   const sessionExpiresAt = new Date(Date.now() + env.sessionTtlMinutes * 60 * 1000)
-  const session = await repository.createAuthenticatedSession(
-    account.id,
-    hashToken(sessionToken),
-    sessionExpiresAt,
-  )
+  const tokenHash = hashToken(sessionToken)
+
+  const session = kind === 'AUTHENTICATED'
+    ? await repository.createAuthenticatedSession(account.id, tokenHash, sessionExpiresAt)
+    : await repository.createSetupSession(account.id, tokenHash, sessionExpiresAt)
 
   // A successful password check is the one moment it is worth evicting sessions
   // the user may not remember creating.
   await repository.revokeOtherSessions(account.id, session.id).catch(() => {})
   await repository.recordSignIn(account.id)
-
-  const membership = await repository.findPrimaryMembership(account.id)
 
   return {
     sessionToken,
@@ -260,6 +277,7 @@ export async function signIn(input) {
         : null,
       accountStatus: account.status,
       emailVerified: true,
+      sessionKind: kind,
     },
   }
 }
