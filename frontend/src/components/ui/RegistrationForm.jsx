@@ -6,7 +6,8 @@ import Button from './Button.jsx'
 import Checkbox from './Checkbox.jsx'
 import Input from './Input.jsx'
 
-export default function RegistrationForm({ fields, initialValues = {}, terms, backTo, submitLabel, validate, onSubmit }) {
+export default function RegistrationForm({ fields, initialValues = {}, terms, backTo, submitLabel,
+  pendingLabel = 'Submitting…', validate, onSubmit }) {
   const [values, setValues] = useState(initialValues)
   const [submitErrors, setSubmitErrors] = useState({})
   const [touched, setTouched] = useState({})
@@ -95,7 +96,7 @@ export default function RegistrationForm({ fields, initialValues = {}, terms, ba
       <FormError>{submitErrors.form}</FormError>
       <StepNavigation backTo={backTo}>
         <Button type="submit" disabled={submitting}>
-          {submitting ? 'Submitting…' : submitLabel}
+          {submitting ? pendingLabel : submitLabel}
         </Button>
       </StepNavigation>
     </form>

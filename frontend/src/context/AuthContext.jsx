@@ -1,9 +1,9 @@
 import { createContext, useContext, useState } from 'react'
-import { createOwnerAccount, resendOwnerCode, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
+import { createOwnerAccount, resendOwnerCode, signInOwner, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
 
 export const AuthContext = createContext(null)
 
-const initialAuth = { account: null, challenge: null, emailVerified: false, csrfToken: null }
+const initialAuth = { account: null, challenge: null, emailVerified: false, csrfToken: null, signInSession: null }
 
 export function useAuth() {
   const auth = useContext(AuthContext)
@@ -30,6 +30,16 @@ export function AuthProvider({ children }) {
       if (error.status === 409 || error.code === 'EMAIL_ALREADY_REGISTERED') {
         return { email: 'This email is already registered. Sign in to continue.' }
       }
+      return { form: error.message }
+    }
+  }
+
+  async function signIn(values) {
+    try {
+      const { account, csrfToken, ...signInSession } = await signInOwner(values)
+      setState({ ...initialAuth, account, csrfToken, emailVerified: true, signInSession })
+      return {}
+    } catch (error) {
       return { form: error.message }
     }
   }
@@ -61,7 +71,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ state, createAccount, verifyEmail, resend }}>
+    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend }}>
       {children}
     </AuthContext.Provider>
   )
