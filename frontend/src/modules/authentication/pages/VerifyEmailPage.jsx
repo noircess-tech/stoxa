@@ -6,7 +6,7 @@ import { useAuth } from '../../../context/AuthContext.jsx'
 import { isOnboardingPreview, previewCode } from '../../onboarding-preview/previewConfig.js'
 import OTPInput from '../components/OTPInput.jsx'
 import OTPResendTimer, { formatCountdown, remainingSeconds } from '../components/OTPResendTimer.jsx'
-import { emptyOtpDigits, otpLength } from '../validation/otpSchema.js'
+import { otpLength } from '../validation/otpSchema.js'
 
 export default function VerifyEmail({ preferredPlan }) {
   const { state, verifyEmail, resend } = useAuth()
@@ -15,7 +15,7 @@ export default function VerifyEmail({ preferredPlan }) {
   const form = useRef(null)
   const requestPending = useRef(false)
   const verificationComplete = useRef(false)
-  const [digits, setDigits] = useState(emptyOtpDigits)
+  const [code, setCode] = useState('')
   const [now, setNow] = useState(Date.now)
   const [codeError, setCodeError] = useState('')
   const [resendError, setResendError] = useState('')
@@ -47,8 +47,10 @@ export default function VerifyEmail({ preferredPlan }) {
     return () => window.clearTimeout(redirect)
   }, [emailVerified, moveAfterVerification, navigate, organisationPath])
 
-  function focusDigit(index) {
-    form.current?.elements.namedItem('otp-' + (index + 1))?.focus()
+  function focusCode() {
+    const input = form.current?.elements.namedItem('otp')
+    input?.focus()
+    input?.select()
   }
 
   async function runRequest(action, request) {
@@ -68,27 +70,39 @@ export default function VerifyEmail({ preferredPlan }) {
     }
   }
 
-  async function submit(event) {
-    event.preventDefault()
-    if (requestPending.current || challenge.expiresAt <= Date.now() || verifyRetryAt > Date.now()) return
+  async function checkCode(value) {
+    const submittedAt = Date.now()
+    if (requestPending.current || verificationComplete.current ||
+        challenge.expiresAt <= submittedAt || verifyRetryAt > submittedAt) return
 
-    const code = digits.join('')
-    if (code.length !== otpLength) {
+    if (value.length !== otpLength) {
       setCodeError('Enter all six digits.')
-      focusDigit(digits.indexOf(''))
+      focusCode()
       return
     }
 
-    const result = await runRequest('verify', () => verifyEmail(code))
+    const result = await runRequest('verify', () => verifyEmail(value))
     if (!result) return
     if (result.code) {
       setCodeError(result.code)
       setVerifyRetryAt(result.retryAt ?? 0)
-      focusDigit(0)
+      focusCode()
     } else {
       verificationComplete.current = true
       setMoveAfterVerification(true)
     }
+  }
+
+  function changeCode(value) {
+    if (value === code) return
+    setCode(value)
+    setCodeError('')
+    if (value.length === otpLength) void checkCode(value)
+  }
+
+  function submit(event) {
+    event.preventDefault()
+    void checkCode(code)
   }
 
   async function useNewCode() {
@@ -99,10 +113,10 @@ export default function VerifyEmail({ preferredPlan }) {
       setResendError(result.code)
       setResendRetryAt(result.retryAt ?? 0)
     } else {
-      setDigits(emptyOtpDigits())
+      setCode('')
       setResendRetryAt(0)
       setNotice(isOnboardingPreview ? 'The sample code is ready to use again.' : 'A new code was sent to your email address.')
-      focusDigit(0)
+      focusCode()
     }
   }
 
@@ -150,11 +164,12 @@ export default function VerifyEmail({ preferredPlan }) {
             <m.form key="code" ref={form} className="registration-form" noValidate aria-busy={Boolean(pending)}
               onSubmit={submit} exit={{ opacity: 0 }} transition={motion}>
               <div className="public-inset rounded-card p-3 sm:p-5">
-                <OTPInput digits={digits} onChange={next => { setDigits(next); setCodeError('') }}
+                <OTPInput code={code} onChange={changeCode} verifying={pending === 'verify'}
                   readOnly={Boolean(pending)} invalid={Boolean(codeError)} reduceMotion={reduceMotion}
                   describedBy={codeError ? 'otp-instructions verification-error' : 'otp-instructions'} />
-                <p id="otp-instructions" className="mt-3 text-sm leading-relaxed text-body">
-                  Enter the six digits or paste the full code.
+                <p id="otp-instructions" className="mt-3 text-sm leading-relaxed text-body" role="status">
+                  {pending === 'verify' ? 'Verifying your code…' :
+                    'Use autofill if available, or enter or paste the six digits to verify automatically.'}
                 </p>
                 <div className="mt-3 text-sm font-semibold text-heading">
                   {expiresIn > 0 ? (
