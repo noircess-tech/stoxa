@@ -1,6 +1,8 @@
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { parseOrganisationRegistration } from './organisation.validation.js'
+import { parsePlanSelection } from './organisation.subscription.validation.js'
 import * as service from './organisation.service.js'
+import * as subscriptionService from './organisation.subscription.service.js'
 
 export const register = asyncHandler(async (request, response) => {
   const details = parseOrganisationRegistration(request.body)
@@ -10,5 +12,21 @@ export const register = asyncHandler(async (request, response) => {
 
 export const getOnboarding = asyncHandler(async (request, response) => {
   const result = await service.getOnboarding(request.account.id, request.params.organisationId)
+  response.status(200).json(result)
+})
+
+/**
+ * Both handlers read the organisation from requireOrganisation rather than
+ * from the URL, so the id in the path has already been proven to belong to the
+ * caller before either of these runs.
+ */
+export const getSubscription = asyncHandler(async (request, response) => {
+  const result = await subscriptionService.getSubscription(request.organisation.id)
+  response.status(200).json(result)
+})
+
+export const setSubscription = asyncHandler(async (request, response) => {
+  const selection = parsePlanSelection(request.body)
+  const result = await subscriptionService.setSubscription(request.organisation.id, selection)
   response.status(200).json(result)
 })
