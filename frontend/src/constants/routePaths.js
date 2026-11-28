@@ -17,6 +17,10 @@ export const passwordResetPaths = {
   success: '/auth/password-reset-success',
 }
 
+export const accountPaths = {
+  sessions: '/account/sessions',
+}
+
 export const registrationPaths = {
   account: '/create-account',
   verify: '/verify-email',

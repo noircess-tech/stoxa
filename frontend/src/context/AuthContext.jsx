@@ -1,12 +1,16 @@
 import { createContext, useCallback, useContext, useState } from 'react'
 import { createOwnerAccount, resendOwnerCode, signInOwner, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
+import { advanceSessionEpoch, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
 
 export const AuthContext = createContext(null)
 
-const initialAuth = { account: null, challenge: null, emailVerified: false, csrfToken: null, signInSession: null, resumePending: false }
+const initialAuth = {
+  account: null, challenge: null, emailVerified: false, csrfToken: null,
+  signInSession: null, sessionExpiresAt: null, resumePending: false, signedOut: false, signedOutReason: null,
+}
 
-function authenticatedState({ account, csrfToken, ...signInSession }) {
-  return { ...initialAuth, account, csrfToken, emailVerified: true, signInSession, resumePending: true }
+function authenticatedState({ account, csrfToken, sessionExpiresAt, ...signInSession }) {
+  return { ...initialAuth, account, csrfToken, sessionExpiresAt, emailVerified: true, signInSession, resumePending: true }
 }
 
 export function useAuth() {
@@ -18,12 +22,24 @@ export function useAuth() {
 export function AuthProvider({ children }) {
   const [state, setState] = useState(initialAuth)
   const restoreSignIn = useCallback(session => {
+    advanceSessionEpoch()
     setState(current => current.account ? current : authenticatedState(session))
   }, [])
   const finishResume = useCallback(session => {
     setState(current => current.signInSession === session ? { ...current, resumePending: false } : current)
   }, [])
-  const clearSignIn = useCallback(() => setState(initialAuth), [])
+  const clearSignIn = useCallback((expectedEpoch, signedOutReason = null) => {
+    if (expectedEpoch != null && expectedEpoch !== sessionEpoch()) return false
+    advanceSessionEpoch()
+    setState({ ...initialAuth, signedOut: true, signedOutReason })
+    return true
+  }, [])
+  const updateSession = useCallback((session, expectedEpoch) => {
+    if (expectedEpoch !== sessionEpoch()) return false
+    advanceSessionEpoch()
+    setState(current => ({ ...current, ...session }))
+    return true
+  }, [])
 
   async function createAccount(values) {
     const account = {
@@ -35,6 +51,7 @@ export function AuthProvider({ children }) {
 
     try {
       const challenge = await createOwnerAccount({ ...account, password: values.password, termsAccepted: values.termsAccepted })
+      advanceSessionEpoch()
       setState({ ...initialAuth, account, challenge })
       return {}
     } catch (error) {
@@ -47,7 +64,9 @@ export function AuthProvider({ children }) {
 
   async function signIn(values) {
     try {
-      setState(authenticatedState(await signInOwner(values)))
+      const session = await signInOwner(values)
+      advanceSessionEpoch()
+      setState(authenticatedState(session))
       return {}
     } catch (error) {
       return { form: error.message }
@@ -59,8 +78,9 @@ export function AuthProvider({ children }) {
     if (!challengeId) return { code: 'Start with account creation.' }
 
     try {
-      const csrfToken = await verifyOwnerEmail(challengeId, code)
-      setState(current => current.challenge?.id === challengeId ? { ...current, emailVerified: true, csrfToken } : current)
+      const session = await verifyOwnerEmail(challengeId, code)
+      advanceSessionEpoch()
+      setState(current => current.challenge?.id === challengeId ? { ...current, emailVerified: true, ...session } : current)
       return {}
     } catch (error) {
       return { code: error.message, retryAt: error.retryAt }
@@ -81,7 +101,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend, restoreSignIn, finishResume, clearSignIn }}>
+    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend, restoreSignIn, finishResume, clearSignIn, updateSession }}>
       {children}
     </AuthContext.Provider>
   )

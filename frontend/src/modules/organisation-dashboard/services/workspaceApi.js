@@ -30,6 +30,7 @@ export async function getOrganisationWorkspace(organisationId, signal) {
   const response = await getJson(`/api/organisations/${encodeURIComponent(organisationId)}/workspace`, {
     signal,
     cache: 'no-store',
+    sessionRequired: true,
   })
   if (!response.ok) throw Object.assign(new Error(unavailable), { status: response.status })
 

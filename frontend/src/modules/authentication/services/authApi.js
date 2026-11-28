@@ -1,4 +1,5 @@
 import { getJson, postJson } from '../../../services/apiClient.js'
+import { readSessionExpiry } from '../../sessions/services/sessionApi.js'
 
 const ownerAuth = '/api/auth/organisation'
 
@@ -51,8 +52,7 @@ export async function signInOwner({ email, password }) {
   const unavailable = 'Sign-in is temporarily unavailable. Please try again later.'
   let result
   try {
-    const { body } = await request('/login', { email: email.trim(), password }, 200, unavailable)
-    result = body
+    result = await request('/login', { email: email.trim(), password }, 200, unavailable)
   } catch (error) {
     if (error.status === 429) throw new Error('Too many sign-in attempts. Wait a moment before trying again.', { cause: error })
     if (error.status === 403 && error.code === 'EMAIL_NOT_VERIFIED') {
@@ -64,10 +64,10 @@ export async function signInOwner({ email, password }) {
     throw new Error(unavailable, { cause: error })
   }
 
-  return readSignedInAccount(result, unavailable)
+  return readSignedInAccount(result.body, unavailable, result.offset)
 }
 
-function readSignedInAccount(result, unavailable) {
+function readSignedInAccount(result, unavailable, offset) {
   const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName } = result ?? {}
   if (typeof account?.email !== 'string' || !account.email.trim() || emailVerified !== true ||
       accountStatus !== 'ACTIVE' || typeof csrfToken !== 'string' || !csrfToken.trim()) {
@@ -82,6 +82,7 @@ function readSignedInAccount(result, unavailable) {
       phoneNumber: typeof account.phoneNumber === 'string' ? account.phoneNumber : '',
     },
     csrfToken,
+    sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset),
     organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : organisationId === null ? null : undefined,
     organisationName: typeof organisationName === 'string' ? organisationName : '',
   }
@@ -95,7 +96,7 @@ export async function getOwnerSession(signal) {
   const unavailable = 'We couldn’t restore your session. Try again.'
   if (!response.ok) throw new Error(unavailable)
   const result = await response.json().catch(() => null)
-  return { session: readSignedInAccount(result, unavailable) }
+  return { session: readSignedInAccount(result, unavailable, responseTiming(response).offset) }
 }
 
 export function resendOwnerCode(challengeId) {
@@ -104,12 +105,12 @@ export function resendOwnerCode(challengeId) {
 
 export async function verifyOwnerEmail(challengeId, code) {
   const unavailableMessage = 'We couldn’t verify your email. Please try again.'
-  const { body: result } = await request('/email-verification/verify', { challengeId, code }, 200, unavailableMessage)
+  const { body: result, offset } = await request('/email-verification/verify', { challengeId, code }, 200, unavailableMessage)
   if (result.nextStep !== 'REGISTER_ORGANISATION' || result.emailVerified !== true || result.accountStatus !== 'ACTIVE' ||
       typeof result.csrfToken !== 'string' || !result.csrfToken.trim()) {
     throw new Error(unavailableMessage)
   }
-  return result.csrfToken
+  return { csrfToken: result.csrfToken, sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset) }
 }
 
 const recoveryPath = '/password-reset'

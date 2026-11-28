@@ -1,8 +1,9 @@
 import { isOnboardingPreview } from '../modules/onboarding-preview/previewConfig.js'
+import { notifySessionExpired, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
 
 const apiOrigin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
 
-async function requestJson(method, path, data, { credentials = 'include', csrfToken, headers, signal, ...options } = {}) {
+async function requestJson(method, path, data, { credentials = 'include', csrfToken, headers, signal, sessionRequired, ...options } = {}) {
   if (import.meta.env.DEV && isOnboardingPreview) {
     const { previewRequest } = await import('../modules/onboarding-preview/previewApi.js')
     signal?.throwIfAborted()
@@ -17,7 +18,8 @@ async function requestJson(method, path, data, { credentials = 'include', csrfTo
   }
 
   const timeout = AbortSignal.timeout(15000)
-  return fetch(apiOrigin + path, {
+  const requestEpoch = sessionEpoch()
+  const response = await fetch(apiOrigin + path, {
     ...options,
     method,
     credentials,
@@ -25,6 +27,8 @@ async function requestJson(method, path, data, { credentials = 'include', csrfTo
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     body: method === 'POST' ? JSON.stringify(data) : undefined,
   })
+  if (sessionRequired && response.status === 401 && !signal?.aborted) notifySessionExpired(requestEpoch)
+  return response
 }
 
 export function postJson(path, data, options) {

@@ -70,6 +70,17 @@ The web flow starts at `/auth/forgot-password`. It uses four JSON POST requests 
 
 Apply rate limits server-side and send `429` with `Retry-After` when applicable. The frontend holds recovery state in memory and returns the user to normal sign-in after a successful reset.
 
+## Session management integration
+
+Include an ISO 8601 `sessionExpiresAt` in successful email verification, login and session lookup responses. The web displays an expiry warning with a **Stay signed in** action during the last minute. It returns to sign-in when the deadline passes or an authenticated request returns `401`. After sign-in, STOXA restores the page only if it matches the account’s authorised onboarding or workspace destination, or is the account Sessions page.
+
+Use the existing organisation HttpOnly cookie for the routes below. The web sends `X-CSRF-Token` with each POST.
+
+- `POST /api/auth/organisation/session/refresh` renews the current session. Return `200` with `sessionExpiresAt` and the CSRF token for the resulting session. Send the resulting cookie whenever its value or expiry changes. Return `401` for an expired or revoked session.
+- `POST /api/auth/organisation/logout` revokes the current session and clears its cookie. Return `204` on completion. The web also accepts `401` when the session has already ended.
+- `GET /api/auth/organisation/sessions` returns `{ sessions: [...] }` scoped to the signed-in account. Each entry has `id` and `current` (true on exactly one entry), with optional `deviceName`, `createdAt`, `lastSeenAt`, and `expiresAt`. Timestamps use ISO 8601. Return public session identifiers and omit credentials and token hashes.
+- `POST /api/auth/organisation/sessions/{id}/revoke` ends another session owned by the signed-in account. Return `204` on success. Validate ownership on the server and use logout to end the current session.
+
 ## Local onboarding preview
 
 Run `npm run dev` in the frontend directory from the VS Code terminal, then open `http://localhost:5173/preview/onboarding`. The sample walkthrough covers account registration, checkout, activation, and the organisation dashboard. Preview requests run in the browser and reset when you restart the walkthrough.

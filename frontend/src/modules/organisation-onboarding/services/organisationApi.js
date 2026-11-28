@@ -10,7 +10,7 @@ export async function registerOrganisation(details, csrfToken) {
 
   let response
   try {
-    response = await postJson('/api/organisations', payload, { csrfToken })
+    response = await postJson('/api/organisations', payload, { csrfToken, sessionRequired: true })
   } catch {
     throw new Error(unavailableMessage)
   }
@@ -38,6 +38,7 @@ export async function getOrganisationOnboarding(organisationId, { signal } = {})
   const response = await getJson(`/api/organisations/${encodeURIComponent(organisationId)}/onboarding`, {
     signal,
     cache: 'no-store',
+    sessionRequired: true,
   })
   const result = await response.json().catch(() => null)
   if (!response.ok || typeof result?.nextStep !== 'string' || !result.nextStep) {
