@@ -19,6 +19,7 @@ export const passwordResetPaths = {
 
 export const accountPaths = {
   sessions: '/account/sessions',
+  subscription: '/account/subscription',
 }
 
 export const registrationPaths = {
@@ -29,6 +30,7 @@ export const registrationPaths = {
   organisationSuccess: '/onboarding/organisation/success',
   plan: '/choose-plan',
   billing: '/onboarding/subscription/billing',
+  planReview: '/onboarding/subscription/review',
   checkout: '/onboarding/checkout',
 }
 
@@ -40,6 +42,7 @@ export const webRegistrationSteps = [
 ]
 
 export function registrationStepFor(page) {
+  if (page === 'planReview') return 'checkout'
   return page === 'organisationReview' || page === 'organisationSuccess' ? 'organisation' : page
 }
 

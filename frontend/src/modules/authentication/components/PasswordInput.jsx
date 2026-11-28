@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { passwordRequirements } from '../validation/passwordSchema.js'
+import PasswordRequirements from './PasswordRequirements.jsx'
 import PasswordStrengthIndicator from './PasswordStrengthIndicator.jsx'
 
 export default function PasswordInput({ id, value, showStrength = false, visibilityLabel = 'password',
@@ -21,7 +21,7 @@ export default function PasswordInput({ id, value, showStrength = false, visibil
       </div>
       {showStrength && (
         <div id={hintId} className="grid gap-1.5">
-          <p className="text-xs leading-relaxed text-body">{passwordRequirements}</p>
+          <PasswordRequirements />
           <PasswordStrengthIndicator password={value} />
         </div>
       )}
