@@ -1,4 +1,6 @@
 import { annualDiscountPercent, previewPlans } from '../../../../shared/onboarding/plans.mjs'
+import { paymentMethods, paymentStatuses } from '../payments/services/paymentApi.js'
+import { billingCycles, getSubscriptionPrice } from '../subscriptions/utils/pricingFormatter.js'
 import { previewCode } from './previewConfig.js'
 
 const authPath = '/api/auth/organisation'
@@ -19,6 +21,25 @@ let organisationDetails
 let confirmedPayment
 let paymentConfirmedAt
 const payments = new Map()
+
+function paymentQuote(planCode, billingCycle) {
+  const plan = plans.find(plan => plan.code === planCode)
+  if (!plan || !Object.values(billingCycles).includes(billingCycle)) return null
+  const { totalMinor: amountMinor } = getSubscriptionPrice(plan.monthlyPriceMinor, billingCycle, plan.annualDiscountBps)
+  const tillAvailable = amountMinor >= 1000 && amountMinor <= 25_000_000
+  return {
+    planCode,
+    billingCycle,
+    currency: 'KES',
+    amountMinor,
+    methods: [
+      { method: paymentMethods.mpesa, available: true },
+      { method: paymentMethods.till, available: tillAvailable,
+        reason: tillAvailable ? undefined : 'M-PESA Till accepts up to KES 250,000 per payment.' },
+      { method: paymentMethods.card, available: true },
+    ],
+  }
+}
 
 function issueChallenge() {
   challenge = { id: crypto.randomUUID(), expiresAt: Date.now() + 10 * 60_000 }
@@ -96,18 +117,40 @@ export async function previewRequest(method, path, data) {
   }
 
   const paymentPath = '/api/organisations/' + organisationId + '/payments'
+  if (organisationId && method === 'GET' && path.startsWith(paymentPath + '/quote?')) {
+    const query = new URLSearchParams(path.slice((paymentPath + '/quote?').length))
+    const quote = paymentQuote(query.get('planCode'), query.get('billingCycle'))
+    return quote ? Response.json(quote) : Response.json({ message: 'Select a valid plan and billing cycle.' }, { status: 400 })
+  }
+
   if (organisationId && method === 'POST' && path === paymentPath) {
+    const paymentId = 'preview-' + data.idempotencyKey
+    const existing = payments.get(paymentId) ?? Array.from(payments.values())
+      .find(payment => payment.status === paymentStatuses.pending || payment.status === paymentStatuses.confirmed)
+    if (existing) return Response.json(existing)
+
+    const quote = paymentQuote(data.planCode, data.billingCycle)
+    if (!quote || quote.amountMinor !== data.expectedAmountMinor) {
+      return Response.json({ code: 'PRICE_CHANGED' }, { status: 409 })
+    }
+    if (!quote.methods.some(option => option.method === data.method && option.available)) {
+      return Response.json({ code: 'PAYMENT_METHOD_UNAVAILABLE' }, { status: 422 })
+    }
+    if ((data.method === paymentMethods.mpesa && !/^\+254[17]\d{8}$/.test(data.phoneNumber ?? '')) ||
+        (data.method === paymentMethods.till && !/^\d+$/.test(data.tillNumber ?? ''))) {
+      return Response.json({ message: 'Check your payment details.' }, { status: 422 })
+    }
     const payment = {
-      paymentId: 'preview-' + data.idempotencyKey,
+      paymentId,
       planCode: data.planCode,
       billingCycle: data.billingCycle,
       method: data.method,
       amountMinor: data.expectedAmountMinor,
       currency: 'KES',
-      status: 'PENDING',
+      status: paymentStatuses.pending,
     }
-    if (!payments.has(payment.paymentId)) payments.set(payment.paymentId, payment)
-    return Response.json(payments.get(payment.paymentId), { status: 201 })
+    payments.set(paymentId, payment)
+    return Response.json(payment, { status: 201 })
   }
   if (organisationId && method === 'GET' && path.startsWith(paymentPath + '/')) {
     const payment = payments.get(path.slice(paymentPath.length + 1))
@@ -118,9 +161,9 @@ export async function previewRequest(method, path, data) {
 
 export function finishPreviewPayment(paymentId, status) {
   const payment = payments.get(paymentId)
-  if (payment?.status !== 'PENDING') return
+  if (payment?.status !== paymentStatuses.pending) return
   payment.status = status
-  if (status === 'CONFIRMED') {
+  if (status === paymentStatuses.confirmed) {
     confirmedPayment = payment
     paymentConfirmedAt = Date.now()
   }

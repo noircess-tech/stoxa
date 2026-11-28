@@ -9,7 +9,7 @@ export function normalizeMpesaPhone(value) {
 
 export default function MpesaPaymentForm({ value, onChange, disabled, error }) {
   return (
-    <FormField label="M-Pesa phone number" hint="Use the Kenyan number that should receive the payment prompt." error={error}>
+    <FormField label="M-PESA phone number" hint="Use the Safaricom number that should receive the payment prompt." error={error}>
       {props => (
         <Input {...props} name="mpesaPhone" type="tel" autoComplete="tel" inputMode="tel" maxLength={24}
           placeholder="0712 345 678" value={value} disabled={disabled}

@@ -32,7 +32,7 @@ import { useRegistration } from './modules/organisation-onboarding/hooks/useOrga
 import OrganisationRegistrationPage from './modules/organisation-onboarding/pages/OrganisationRegistrationPage.jsx'
 import OrganisationRegistrationSuccessPage from './modules/organisation-onboarding/pages/OrganisationRegistrationSuccessPage.jsx'
 import OrganisationReviewPage from './modules/organisation-onboarding/pages/OrganisationReviewPage.jsx'
-import CheckoutPage, { CheckoutSummaryPage } from './modules/payments/pages/CheckoutPage.jsx'
+import CheckoutPage from './modules/payments/pages/CheckoutPage.jsx'
 import PaymentProcessingPage from './modules/payments/pages/PaymentProcessingPage.jsx'
 import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSelection.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
@@ -46,7 +46,7 @@ const registrationScreens = {
   organisationSuccess: OrganisationRegistrationSuccessPage,
   plan: SubscriptionSelectionPage,
   billing: BillingCycleSelection,
-  checkout: isOnboardingPreview ? CheckoutPage : CheckoutSummaryPage,
+  checkout: CheckoutPage,
 }
 
 function RegistrationEntry() {
