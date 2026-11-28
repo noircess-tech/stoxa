@@ -2,13 +2,21 @@ import { getJson, postJson } from '../../../services/apiClient.js'
 
 export const paymentMethods = {
   mpesa: 'MPESA',
+  till: 'MPESA_TILL',
   card: 'CARD',
+}
+
+export const paymentMethodLabels = {
+  [paymentMethods.mpesa]: 'M-PESA',
+  [paymentMethods.till]: 'M-PESA Till',
+  [paymentMethods.card]: 'Debit or credit card',
 }
 
 export const paymentStatuses = {
   pending: 'PENDING',
   confirmed: 'CONFIRMED',
   failed: 'FAILED',
+  expired: 'EXPIRED',
 }
 
 const unknownPayment = 'We couldn’t confirm that the payment request went through. Check the same request before trying another payment.'
@@ -29,15 +37,39 @@ function paymentsPath(organisationId) {
 function hostedCheckoutUrl(value) {
   if (typeof value !== 'string' || !URL.canParse(value)) return null
   const url = new URL(value)
-  return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+  return url.origin === 'https://checkout.paystack.com' && !url.username && !url.password ? url.href : null
+}
+
+function validAmount(amount) {
+  return Number.isSafeInteger(amount) && amount > 0
 }
 
 function validPayment(payment) {
   return typeof payment?.paymentId === 'string' && Boolean(payment.paymentId.trim()) &&
     Object.values(paymentStatuses).includes(payment.status) &&
     Object.values(paymentMethods).includes(payment.method) &&
-    Number.isSafeInteger(payment.amountMinor) && payment.amountMinor >= 0 &&
+    validAmount(payment.amountMinor) &&
     payment.currency === 'KES'
+}
+
+export async function getPaymentQuote(organisationId, planCode, billingCycle, signal) {
+  const query = new URLSearchParams({ planCode, billingCycle })
+  const response = await getJson(`${paymentsPath(organisationId)}/quote?${query}`, { signal, cache: 'no-store' })
+  if (response.status === 401 || response.status === 403) {
+    throw new PaymentRequestError('Sign in again to continue to payment.', { status: response.status })
+  }
+  if (response.status === 404 || response.status === 501) {
+    throw new PaymentRequestError('Online payments aren’t available yet.', { status: response.status })
+  }
+
+  const quote = await response.json().catch(() => null)
+  if (!response.ok || quote?.currency !== 'KES' || quote.planCode !== planCode || quote.billingCycle !== billingCycle ||
+      !validAmount(quote.amountMinor) || !Array.isArray(quote.methods) ||
+      !quote.methods.every(method => Object.hasOwn(paymentMethodLabels, method?.method) && typeof method.available === 'boolean') ||
+      new Set(quote.methods.map(method => method.method)).size !== quote.methods.length) {
+    throw new PaymentRequestError('We couldn’t confirm the amount and available payment methods. Try again.')
+  }
+  return quote
 }
 
 export async function startPayment(organisationId, request, csrfToken) {
@@ -49,16 +81,20 @@ export async function startPayment(organisationId, request, csrfToken) {
   }
 
   const payment = await response.json().catch(() => null)
-  if (response.ok && validPayment(payment)) return payment
+  if (response.ok && validPayment(payment)) return { ...payment, checkoutUrl: hostedCheckoutUrl(payment.checkoutUrl) }
   const { status } = response
   if (status === 401 || status === 403) {
-    throw new PaymentRequestError('Sign in again to start a payment.', { status })
+    throw new PaymentRequestError('Sign in again to start a payment.', { status, code: 'SIGN_IN_REQUIRED' })
   }
   if (status === 404 || status === 501) {
     throw new PaymentRequestError('Payments are temporarily unavailable. Try again later.', { status })
   }
   if (status === 409 && payment?.code === 'PRICE_CHANGED') {
     throw new PaymentRequestError('The subscription price changed. Review the updated plan price before paying.',
+      { status, code: payment.code })
+  }
+  if (payment?.code === 'PAYMENT_METHOD_UNAVAILABLE' && [400, 409, 422].includes(status)) {
+    throw new PaymentRequestError('This method is unavailable for the selected amount. Check the available methods again.',
       { status, code: payment.code })
   }
   if (status === 400 || status === 422) {

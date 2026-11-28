@@ -1,7 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
 import FormActions from '../../../components/forms/FormActions.jsx'
-import Badge from '../../../components/ui/Badge.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
@@ -10,16 +8,16 @@ import { activationStatusPath, publicPaths, registrationPaths } from '../../../c
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
-import CardCheckoutLauncher from '../components/CardCheckoutLauncher.jsx'
+import PaymentErrorMessage from '../components/PaymentErrorMessage.jsx'
+import PaymentReference from '../components/PaymentReference.jsx'
+import PaymentStatusIndicator from '../components/PaymentStatusIndicator.jsx'
+import RetryPaymentButton from '../components/RetryPaymentButton.jsx'
 import { clearSavedPayment } from '../hooks/useCheckout.js'
 import { usePaymentStatus } from '../hooks/usePaymentStatus.js'
-import { paymentMethods, paymentStatuses } from '../services/paymentApi.js'
-
-const statusText = {
-  [paymentStatuses.pending]: 'Payment pending',
-  [paymentStatuses.confirmed]: 'Payment confirmed',
-  [paymentStatuses.failed]: 'Payment failed',
-}
+import { paymentMethodLabels, paymentStatuses } from '../services/paymentApi.js'
+import PaymentFailedPage from './PaymentFailedPage.jsx'
+import PaymentPendingPage from './PaymentPendingPage.jsx'
+import PaymentSuccessPage from './PaymentSuccessPage.jsx'
 
 export default function PaymentProcessingPage() {
   const { organisationId, paymentId } = useParams()
@@ -28,9 +26,9 @@ export default function PaymentProcessingPage() {
   const { payment, checking, error, signInRequired, checkAgain } = usePaymentStatus(organisationId, paymentId)
   const navigate = useNavigate()
   const pending = payment?.status === paymentStatuses.pending
-  const failed = payment?.status === paymentStatuses.failed
+  const expired = payment?.status === paymentStatuses.expired
+  const retryable = expired || payment?.status === paymentStatuses.failed
   const confirmed = payment?.status === paymentStatuses.confirmed
-  const card = payment?.method === paymentMethods.card
   const canRetry = organisation?.organisationId === organisationId && selectedPlan && billingCycle
 
   function retryPayment() {
@@ -54,34 +52,28 @@ export default function PaymentProcessingPage() {
           <Spinner label={null} /> Checking payment…
         </p>
       )}
-      <ErrorMessage className="mt-4">{error}</ErrorMessage>
+      <PaymentErrorMessage className="mt-4">{error}</PaymentErrorMessage>
       {payment && (
         <Card surface="inset" className="mt-6">
-          <div role="status">
-            <Badge tone={confirmed ? 'accent' : 'neutral'}>{statusText[payment.status]}</Badge>
-          </div>
+          <PaymentStatusIndicator status={payment.status} />
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
               <dt className="text-sm">Amount</dt>
               <dd className="font-semibold text-heading">{formatKes(payment.amountMinor)}</dd>
             </div>
             <div>
-              <dt className="text-sm">Payment reference</dt>
-              <dd className="wrap-anywhere font-mono text-sm text-heading">{payment.paymentId}</dd>
+              <dt className="text-sm">Payment method</dt>
+              <dd className="font-semibold text-heading">{paymentMethodLabels[payment.method]}</dd>
             </div>
+            <PaymentReference paymentId={payment.paymentId} reference={payment.reference} />
           </dl>
-          {pending && (
-            <p className="mt-4 text-sm">
-              {isOnboardingPreview ? 'Choose a sample outcome to see confirmation or retry.' :
-                <>{card ? 'Complete payment on the provider’s checkout page.' : 'Approve the M-Pesa prompt on your phone.'}{' '}This page checks for confirmation automatically.</>}
-            </p>
-          )}
-          {failed && <p className="mt-4 text-sm">You can retry or choose another payment method.</p>}
-          {confirmed && <p className="mt-4 text-sm">Continue to check subscription activation and workspace setup.</p>}
+          {pending && <PaymentPendingPage payment={payment} preview={isOnboardingPreview} />}
+          {retryable && <PaymentFailedPage expired={expired} />}
+          {confirmed && <PaymentSuccessPage />}
         </Card>
       )}
       <FormActions className="flex-wrap">
-        {signInRequired || (failed && !canRetry) ? (
+        {signInRequired ? (
           <Button to={publicPaths.signIn}>Sign in</Button>
         ) : (
           <>
@@ -89,10 +81,10 @@ export default function PaymentProcessingPage() {
               <>
                 <Button onClick={() => simulate(paymentStatuses.confirmed)}>Confirm sample payment</Button>
                 <Button variant="secondary" onClick={() => simulate(paymentStatuses.failed)}>Simulate failure</Button>
+                <Button variant="secondary" onClick={() => simulate(paymentStatuses.expired)}>Simulate expiry</Button>
               </>
             )}
-            {pending && !isOnboardingPreview && card && payment.checkoutUrl && <CardCheckoutLauncher url={payment.checkoutUrl} />}
-            {failed && <Button onClick={retryPayment}>Retry payment</Button>}
+            {retryable && <RetryPaymentButton onRetry={retryPayment} canRetry={canRetry} />}
             {(pending || error) && <Button variant="secondary" disabled={checking} onClick={checkAgain}>Check again</Button>}
             {confirmed && <Button to={activationStatusPath(organisationId, paymentId)}>Continue to activation</Button>}
           </>
