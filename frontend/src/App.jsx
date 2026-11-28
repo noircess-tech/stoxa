@@ -1,8 +1,9 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  legalPaths, paymentStatusRoute, publicPaths, registrationPaths, registrationStepFor, webRegistrationSteps, withPreferredPlan,
+  activationStatusRoute, legalPaths, paymentStatusRoute, publicPaths, registrationPaths,
+  registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { RegistrationProvider } from './context/RegistrationContext.jsx'
@@ -11,6 +12,7 @@ import AuthLayout from './layouts/AuthLayout.jsx'
 import OnboardingLayout from './layouts/OnboardingLayout.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import RegistrationLayout from './layouts/RegistrationLayout.jsx'
+import OnboardingStatusPage from './modules/activation/pages/OnboardingStatusPage.jsx'
 import LoginPage from './modules/authentication/pages/LoginPage.jsx'
 import RegisterPage from './modules/authentication/pages/RegisterPage.jsx'
 import VerifyEmailPage from './modules/authentication/pages/VerifyEmailPage.jsx'
@@ -23,6 +25,7 @@ import PricingPage from './modules/landing/pages/PricingPage.jsx'
 import { legalDocuments } from './modules/legal/data/legalDocuments.js'
 import LegalDocumentPage from './modules/legal/pages/LegalDocumentPage.jsx'
 import { isOnboardingPreview, previewBase } from './modules/onboarding-preview/previewConfig.js'
+import RegistrationStepper from './modules/organisation-onboarding/components/OnboardingStepper.jsx'
 import { useRegistration } from './modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
 import OrganisationRegistrationPage from './modules/organisation-onboarding/pages/OrganisationRegistrationPage.jsx'
 import OrganisationRegistrationSuccessPage from './modules/organisation-onboarding/pages/OrganisationRegistrationSuccessPage.jsx'
@@ -89,7 +92,14 @@ function AppRoutes() {
         <>
           <Route path="*" element={<Navigate to={registrationPaths.account} replace />} />
           <Route element={<OnboardingLayout />}>
-            <Route path={paymentStatusRoute} element={<PreviewPaymentStatus />} />
+            <Route path={paymentStatusRoute} element={
+              <PreviewOrganisationRoute><PaymentProcessingPage /></PreviewOrganisationRoute>
+            } />
+          </Route>
+          <Route element={<OnboardingLayout progress={<RegistrationStepper activeStep="activation" />} />}>
+            <Route path={activationStatusRoute} element={
+              <PreviewOrganisationRoute><OnboardingStatusPage /></PreviewOrganisationRoute>
+            } />
           </Route>
         </>
       ) : <>
@@ -119,9 +129,12 @@ function AppRoutes() {
   )
 }
 
-function PreviewPaymentStatus() {
+function PreviewOrganisationRoute({ children }) {
+  const { organisationId } = useParams()
   const { state: { organisation } } = useRegistration()
-  return organisation ? <PaymentProcessingPage /> : <Navigate to={registrationPaths.account} replace />
+  return organisation?.organisationId === organisationId
+    ? children
+    : <Navigate to={registrationPaths.account} replace />
 }
 
 export default function App() {

@@ -6,10 +6,10 @@ import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
 import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
-import { publicPaths, registrationPaths } from '../../../constants/routePaths.js'
+import { activationStatusPath, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { finishPreviewPayment } from '../../onboarding-preview/previewApi.js'
-import { isOnboardingPreview, previewBase } from '../../onboarding-preview/previewConfig.js'
+import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import CardCheckoutLauncher from '../components/CardCheckoutLauncher.jsx'
 import { clearSavedPayment } from '../hooks/useCheckout.js'
@@ -76,7 +76,7 @@ export default function PaymentProcessingPage() {
           )}
           {failed && <p className="mt-4 text-sm">You can retry or choose another payment method.</p>}
           {confirmed && <p className="mt-4 text-sm">{isOnboardingPreview ?
-            'You’ve reached the final screen currently built for onboarding.' : 'Keep this reference for your organisation’s records.'}</p>}
+            'Continue to check subscription activation and workspace setup.' : 'Keep this reference for your organisation’s records.'}</p>}
         </Card>
       )}
       <FormActions className="flex-wrap">
@@ -94,7 +94,7 @@ export default function PaymentProcessingPage() {
             {failed && <Button onClick={retryPayment}>Retry payment</Button>}
             {(pending || error) && <Button variant="secondary" disabled={checking} onClick={checkAgain}>Check again</Button>}
             {confirmed && (isOnboardingPreview ?
-              <a className="text-action" href={previewBase}>Restart preview</a> :
+              <Button to={activationStatusPath(organisationId, paymentId)}>Continue to activation</Button> :
               <Link className="text-action" to={publicPaths.home}>Back to STOXA</Link>)}
           </>
         )}

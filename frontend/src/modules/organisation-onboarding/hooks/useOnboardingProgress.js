@@ -1,24 +1,41 @@
 import { useEffect, useState } from 'react'
 import { getOrganisationOnboarding } from '../services/organisationApi.js'
 
-export function useOnboardingProgress(organisationId) {
+const pollIntervalMs = 2000
+
+export function useOnboardingProgress(organisationId, { pollUntilComplete = false } = {}) {
   const [result, setResult] = useState(null)
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
     if (!organisationId) return
     const controller = new AbortController()
 
-    getOrganisationOnboarding(organisationId, { signal: controller.signal }).then(
-      progress => {
-        if (!controller.signal.aborted) setResult({ organisationId, progress })
-      },
-      () => {
-        if (!controller.signal.aborted) setResult({ organisationId, unavailable: true })
-      },
-    )
+    let timer
 
-    return () => controller.abort()
-  }, [organisationId])
+    async function check() {
+      try {
+        const progress = await getOrganisationOnboarding(organisationId, { signal: controller.signal })
+        if (controller.signal.aborted) return
+        setResult({ organisationId, refresh, progress })
+        if (pollUntilComplete && progress.nextStep !== 'COMPLETE') timer = window.setTimeout(check, pollIntervalMs)
+      } catch {
+        if (!controller.signal.aborted) setResult({ organisationId, refresh, unavailable: true })
+      }
+    }
 
-  return result?.organisationId === organisationId ? result : null
+    void check()
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [organisationId, pollUntilComplete, refresh])
+
+  const current = result?.organisationId === organisationId ? result : null
+  return {
+    progress: current?.progress,
+    unavailable: current?.refresh === refresh && current.unavailable,
+    checking: Boolean(organisationId && current?.refresh !== refresh),
+    checkAgain: () => setRefresh(currentRefresh => currentRefresh + 1),
+  }
 }

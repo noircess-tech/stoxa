@@ -2,6 +2,7 @@ import { annualDiscountPercent, previewPlans } from '../../../../shared/onboardi
 import { previewCode } from './previewConfig.js'
 
 const authPath = '/api/auth/organisation'
+const workspaceReadyAfterMs = 7000
 const plans = previewPlans.map(({ code, name, monthlyPriceMinor, includedUsers, modules }) => ({
   code,
   name,
@@ -14,6 +15,7 @@ const plans = previewPlans.map(({ code, name, monthlyPriceMinor, includedUsers, 
 
 let challenge
 let organisationId
+let paymentConfirmedAt
 const payments = new Map()
 
 function issueChallenge() {
@@ -28,6 +30,7 @@ function issueChallenge() {
 export async function previewRequest(method, path, data) {
   if (method === 'POST' && path === authPath + '/signup') {
     organisationId = undefined
+    paymentConfirmedAt = undefined
     payments.clear()
     return issueChallenge()
   }
@@ -50,6 +53,7 @@ export async function previewRequest(method, path, data) {
   }
   if (method === 'POST' && path === '/api/organisations') {
     organisationId = 'preview-' + crypto.randomUUID()
+    paymentConfirmedAt = undefined
     return Response.json({
       organisationId,
       membership: { role: 'OWNER', status: 'ACTIVE' },
@@ -58,7 +62,15 @@ export async function previewRequest(method, path, data) {
   }
   if (method === 'GET' && path === '/api/subscription/plans') return Response.json(plans)
   if (organisationId && method === 'GET' && path === '/api/organisations/' + organisationId + '/onboarding') {
-    return Response.json({ nextStep: 'CHOOSE_PLAN' })
+    if (!paymentConfirmedAt) return Response.json({ nextStep: 'CHOOSE_PLAN', completedAt: null })
+
+    const elapsed = Date.now() - paymentConfirmedAt
+    if (elapsed < 3000) return Response.json({ nextStep: 'COMPLETE_PAYMENT', completedAt: null })
+    if (elapsed < workspaceReadyAfterMs) return Response.json({ nextStep: 'ORGANISATION_PROFILE', completedAt: null })
+    return Response.json({
+      nextStep: 'COMPLETE',
+      completedAt: new Date(paymentConfirmedAt + workspaceReadyAfterMs).toISOString(),
+    })
   }
 
   const paymentPath = '/api/organisations/' + organisationId + '/payments'
@@ -82,5 +94,7 @@ export async function previewRequest(method, path, data) {
 
 export function finishPreviewPayment(paymentId, status) {
   const payment = payments.get(paymentId)
-  if (payment?.status === 'PENDING') payment.status = status
+  if (payment?.status !== 'PENDING') return
+  payment.status = status
+  if (status === 'CONFIRMED') paymentConfirmedAt = Date.now()
 }

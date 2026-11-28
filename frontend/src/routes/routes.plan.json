@@ -96,7 +96,7 @@
         "page": "modules/payments/pages/PaymentProcessingPage.jsx"
       },
       {
-        "path": "/onboarding/status",
+        "path": "/preview/onboarding/onboarding/status/:organisationId/:paymentId",
         "page": "modules/activation/pages/OnboardingStatusPage.jsx"
       }
     ],
