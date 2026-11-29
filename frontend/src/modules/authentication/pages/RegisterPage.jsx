@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../../components/ui/Button.jsx'
-import Card from '../../../components/ui/Card.jsx'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { publicPaths, registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
 import { isOnboardingPreview, previewBase } from '../../onboarding-preview/previewConfig.js'
+import AccountDetailsPanel from '../components/AccountDetailsPanel.jsx'
 import RegisterForm from '../components/RegisterForm.jsx'
 import { useRegister } from '../hooks/useRegister.js'
 
@@ -15,20 +15,12 @@ export default function CreateAccount({ preferredPlan }) {
   const [editingEmail, setEditingEmail] = useState(false)
 
   if (account && (emailVerified || (challenge && !editingEmail))) {
-    const name = [account.firstName, account.lastName].filter(Boolean).join(' ')
     return (
       <>
         <h1 tabIndex={-1}>Account details</h1>
         <p className="page-intro">{emailVerified ? 'Your account is created and your email is verified.' : 'Your account is awaiting email verification.'}</p>
-        <Card surface="inset" className="mt-5">
-          <dl className="grid gap-3 text-sm">
-            {name && <div><dt>Name</dt><dd className="font-semibold text-heading">{name}</dd></div>}
-            <div><dt>Email</dt><dd className="wrap-anywhere font-semibold text-heading">{account.email}</dd></div>
-            {account.phoneNumber && <div><dt>Phone</dt><dd className="font-semibold text-heading">{account.phoneNumber}</dd></div>}
-          </dl>
-        </Card>
+        <AccountDetailsPanel onUseDifferentEmail={() => setEditingEmail(true)} />
         <div className="registration-actions justify-end">
-          {!emailVerified && <Button variant="secondary" onClick={() => setEditingEmail(true)}>Use a different email</Button>}
           <Button to={withPreferredPlan(registrationPaths.verify, preferredPlan?.code)}>
             {emailVerified ? 'Review email verification' : 'Continue to verification'}
           </Button>

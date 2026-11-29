@@ -18,27 +18,27 @@ export function useSubscription() {
 
 export function SubscriptionProvider({ children }) {
   const { state: { organisation } } = useRegistration()
-  const { state: { account, csrfToken } } = useAuth()
+  const { state: { accountKey, csrfToken } } = useAuth()
   const [draft, setDraft] = useState(null)
   const organisationId = organisation?.organisationId
   const catalogue = useSubscriptionPlans(organisationId)
-  const activeDraft = draft?.account === account && draft.organisationId === organisationId ? draft : null
+  const activeDraft = draft?.accountKey === accountKey && draft.organisationId === organisationId ? draft : null
   const selectedPlan = activeDraft?.plan ?? catalogue.plans.find(plan => plan.code === activeDraft?.code) ?? null
   const billingCycle = activeDraft?.billingCycle ?? null
   const arrangement = activeDraft?.arrangement ?? arrangements.paid
   const trialOffer = activeDraft?.trialOffer ?? null
   const restoreSelection = useCallback(selection => {
-    setDraft(selection ? { account, organisationId, code: selection.plan.code, ...selection } : null)
-  }, [account, organisationId])
+    setDraft(selection ? { accountKey, organisationId, code: selection.plan.code, ...selection } : null)
+  }, [accountKey, organisationId])
 
   function choosePlan(code, offer = null) {
     if (!organisationId || !catalogue.plans.some(plan => plan.code === code) ||
         (offer && code !== enterprisePlanCode)) return false
     const nextArrangement = offer ? arrangements.trial : arrangements.paid
     setDraft(current => {
-      if (current?.account === account && current.organisationId === organisationId && current.code === code &&
+      if (current?.accountKey === accountKey && current.organisationId === organisationId && current.code === code &&
           current.arrangement === nextArrangement && current.trialOffer?.offerId === offer?.offerId) return current
-      return { account, organisationId, code, billingCycle: null, arrangement: nextArrangement, trialOffer: offer }
+      return { accountKey, organisationId, code, billingCycle: null, arrangement: nextArrangement, trialOffer: offer }
     })
     return true
   }

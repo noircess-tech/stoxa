@@ -1,16 +1,16 @@
 import { createContext, useCallback, useContext, useState } from 'react'
-import { createOwnerAccount, resendOwnerCode, signInOwner, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
+import { createOwnerAccount, resendOwnerCode, saveOwnerProfile, signInOwner, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
 import { advanceSessionEpoch, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
 
 export const AuthContext = createContext(null)
 
 const initialAuth = {
-  account: null, challenge: null, emailVerified: false, csrfToken: null,
+  account: null, accountKey: null, challenge: null, emailVerified: false, csrfToken: null,
   signInSession: null, sessionExpiresAt: null, resumePending: false, signedOut: false, signedOutReason: null,
 }
 
 function authenticatedState({ account, csrfToken, sessionExpiresAt, ...signInSession }) {
-  return { ...initialAuth, account, csrfToken, sessionExpiresAt, emailVerified: true, signInSession, resumePending: true }
+  return { ...initialAuth, account, accountKey: account, csrfToken, sessionExpiresAt, emailVerified: true, signInSession, resumePending: true }
 }
 
 export function useAuth() {
@@ -52,7 +52,7 @@ export function AuthProvider({ children }) {
     try {
       const challenge = await createOwnerAccount({ ...account, password: values.password, termsAccepted: values.termsAccepted })
       advanceSessionEpoch()
-      setState({ ...initialAuth, account, challenge })
+      setState({ ...initialAuth, account, accountKey: account, challenge })
       return {}
     } catch (error) {
       if (error.status === 409 || error.code === 'EMAIL_ALREADY_REGISTERED') {
@@ -87,6 +87,20 @@ export function AuthProvider({ children }) {
     }
   }
 
+  async function updateAccountDetails(values) {
+    const { account, accountKey, emailVerified, csrfToken } = state
+    if (!account || !emailVerified || !csrfToken) {
+      return { form: 'Verify your email or sign in before editing your details.' }
+    }
+    try {
+      const profile = await saveOwnerProfile(values, account.email, csrfToken)
+      setState(current => current.accountKey === accountKey ? { ...current, account: { ...current.account, ...profile } } : current)
+      return {}
+    } catch (error) {
+      return { form: error.message }
+    }
+  }
+
   async function resend() {
     const challengeId = state.challenge?.id
     if (!challengeId) return { code: 'Start with account creation.' }
@@ -101,7 +115,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend, restoreSignIn, finishResume, clearSignIn, updateSession }}>
+    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend, restoreSignIn, finishResume, clearSignIn, updateSession, updateAccountDetails }}>
       {children}
     </AuthContext.Provider>
   )

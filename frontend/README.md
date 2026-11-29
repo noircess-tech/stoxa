@@ -45,6 +45,12 @@ The effective Terms and Conditions, Privacy Policy and Data Processing Agreement
 
 Set `VITE_API_URL` to connect to the backend team's API, or serve its `/api` routes alongside the frontend. Registration sends owner details, the password and `termsAccepted` to `POST /api/auth/organisation/signup`. Verify Email uses the challenge returned by the API and calls `POST /api/auth/organisation/email-verification/verify` or `/resend`. The backend records acceptance and controls account creation, verification email delivery and session cookies.
 
+## Account details editing
+
+The **Edit details** control on the Account details review uses `POST /api/auth/organisation/profile`. The backend should authenticate the verified account, accept its setup or ordinary session, validate `X-CSRF-Token`, and update the calling account’s `{ firstName, lastName, phoneNumber }`. Return `200` with `{ account: { firstName, lastName, email, phoneNumber } }` using the persisted values and the verified sign-in email. Keep email changes on a separate verification flow. Return `401` or `403` for inactive or unauthorised sessions and `400` or `422` for invalid details.
+
+The frontend keeps the existing signup, organisation draft and saved subscription while updating the profile. It displays an unavailable message when this route is absent and retains the editor until the user cancels or the backend confirms the update.
+
 ## Organisation sign-in integration
 
 The **Username** field at `/auth/login` takes the registered email. The form posts `{ email, password }` to `POST /api/auth/organisation/login` using the existing cookie-based API client. On success, return HTTP `200`, set the existing HttpOnly organisation session cookie, and return `account` (including `email` and optional `firstName`, `lastName`, and `phoneNumber`), `accountStatus: "ACTIVE"`, `emailVerified: true`, and `csrfToken`. The browser retains the CSRF token in memory for authorised writes.

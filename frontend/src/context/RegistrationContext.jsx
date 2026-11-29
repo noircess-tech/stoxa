@@ -9,7 +9,7 @@ export function RegistrationProvider({ children }) {
   const { state: { csrfToken, ...auth } } = useAuth()
   const [registration, setRegistration] = useState(null)
   const pendingAccount = useRef(null)
-  const activeRegistration = registration?.account === auth.account ? registration : null
+  const activeRegistration = registration?.accountKey === auth.accountKey ? registration : null
   const resumedOrganisation = auth.signInSession?.organisationId ? {
     organisationId: auth.signInSession.organisationId, name: auth.signInSession.organisationName,
   } : null
@@ -22,24 +22,24 @@ export function RegistrationProvider({ children }) {
   }
 
   function saveOrganisationDraft(values) {
-    if (state.organisation || (auth.account && pendingAccount.current === auth.account)) {
+    if (state.organisation || (auth.accountKey && pendingAccount.current === auth.accountKey)) {
       return { form: 'This organisation registration is already being processed.' }
     }
     if (!state.emailVerified) return { form: 'Verify your email to continue.' }
     const { errors, details } = parseOrganisationDraft(values)
-    if (!Object.keys(errors).length) setRegistration({ account: auth.account, draft: details })
+    if (!Object.keys(errors).length) setRegistration({ accountKey: auth.accountKey, draft: details })
     return errors
   }
 
   async function submitOrganisation() {
-    const { account, emailVerified, organisationDraft, organisation } = state
-    if (!account || !emailVerified || !csrfToken || !organisationDraft || organisation || pendingAccount.current === account) return
+    const { accountKey, emailVerified, organisationDraft, organisation } = state
+    if (!accountKey || !emailVerified || !csrfToken || !organisationDraft || organisation || pendingAccount.current === accountKey) return
 
     function update(patch) {
-      setRegistration(current => current?.account === account ? { ...current, ...patch } : current)
+      setRegistration(current => current?.accountKey === accountKey ? { ...current, ...patch } : current)
     }
 
-    pendingAccount.current = account
+    pendingAccount.current = accountKey
     update({ submitting: true, error: '' })
     try {
       const organisationId = await registerOrganisation(organisationDraft, csrfToken)
@@ -47,7 +47,7 @@ export function RegistrationProvider({ children }) {
     } catch (error) {
       update({ error: error.message, submitting: false })
     } finally {
-      if (pendingAccount.current === account) pendingAccount.current = null
+      if (pendingAccount.current === accountKey) pendingAccount.current = null
     }
   }
 

@@ -113,6 +113,31 @@ export async function verifyOwnerEmail(challengeId, code) {
   return { csrfToken: result.csrfToken, sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset) }
 }
 
+export async function saveOwnerProfile({ firstName, lastName, phoneNumber }, email, csrfToken) {
+  const unavailable = 'We couldn’t save your account details. Try again.'
+  let response
+  try {
+    response = await postJson(ownerAuth + '/profile', {
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      phoneNumber: phoneNumber.trim(),
+    }, { csrfToken, sessionRequired: true })
+  } catch {
+    throw new Error(unavailable)
+  }
+  if ([404, 405, 501].includes(response.status)) {
+    throw new Error('Account editing is currently unavailable. You can continue onboarding.')
+  }
+  if ([401, 403].includes(response.status)) throw new Error('Sign in again to save your account details.')
+  const result = await response.json().catch(() => null)
+  const account = result?.account
+  if (response.status !== 200 || typeof account?.email !== 'string' || account.email.toLowerCase() !== email.toLowerCase() ||
+      !['firstName', 'lastName', 'phoneNumber'].every(field => typeof account[field] === 'string' && account[field].trim())) {
+    throw new Error(unavailable)
+  }
+  return { firstName: account.firstName, lastName: account.lastName, phoneNumber: account.phoneNumber }
+}
+
 const recoveryPath = '/password-reset'
 const recoveryUnavailable = 'Password reset is temporarily unavailable. Try again later.'
 
