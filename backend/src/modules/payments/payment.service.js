@@ -307,7 +307,15 @@ async function initializeWithProvider({ attempt, reference, amountMinor, account
  * the only place a customer's money becomes a confirmed subscription, and it
  * depends on the provider's answer, not the browser's.
  */
-export async function status(paymentId, organisationId) {
+/**
+ * `force` skips the poll throttle.
+ *
+ * Used when the browser reports the popup just closed — a decline or a success.
+ * At that moment the answer has changed and waiting out the interval would show
+ * the customer a stale "pending" for several more seconds, on the one request
+ * where they are watching.
+ */
+export async function status(paymentId, organisationId, { force = false } = {}) {
   const attempt = await repository.findAttemptWithOrganisation(paymentId)
 
   // Same response whether the attempt is missing or belongs to someone else, so
@@ -327,7 +335,7 @@ export async function status(paymentId, organisationId) {
    */
   if (attempt.status === 'PENDING' && attempt.providerReference) {
     const checkedAt = attempt.lastCheckedAt?.getTime() ?? 0
-    if (Date.now() - checkedAt < RECONCILE_INTERVAL_MS) return present(attempt)
+    if (!force && Date.now() - checkedAt < RECONCILE_INTERVAL_MS) return present(attempt)
 
     return reconcile(attempt)
   }

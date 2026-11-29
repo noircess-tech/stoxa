@@ -22,8 +22,16 @@ export const start = asyncHandler(async (request, response) => {
   response.status(201).json(payment)
 })
 
+/**
+ * `?check=now` skips the poll throttle.
+ *
+ * The browser sends it when the payment popup closes, which is the one moment a
+ * stale pending answer is unacceptable: the customer is watching the screen and
+ * the provider already knows the result.
+ */
 export const status = asyncHandler(async (request, response) => {
-  const payment = await service.status(request.params.paymentId, request.organisation.id)
+  const force = request.query.check === 'now'
+  const payment = await service.status(request.params.paymentId, request.organisation.id, { force })
   response.status(200).json(payment)
 })
 

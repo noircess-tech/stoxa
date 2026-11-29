@@ -5,7 +5,7 @@ import PaymentErrorMessage from './PaymentErrorMessage.jsx'
 
 let popup
 
-export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate }) {
+export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate, onDeclined }) {
   const [opening, setOpening] = useState(false)
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
   const [error, setError] = useState('')
@@ -32,6 +32,13 @@ export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate }) {
         if (attempt.transaction) popup.cancelTransaction(attempt.transaction.id)
         setError('The card popup could not open. Try again here.')
       } else {
+        /**
+         * Paystack reports a declined card through onError as well as a popup
+         * that never opened, so the two cannot be told apart here. The page is
+         * told either way and reconciles against the provider, which is the only
+         * thing that knows whether the charge actually failed.
+         */
+        onDeclined?.()
         onPaymentUpdate()
       }
     }

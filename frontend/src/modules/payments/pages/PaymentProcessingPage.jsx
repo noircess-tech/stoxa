@@ -67,7 +67,7 @@ export default function PaymentProcessingPage() {
             </div>
             <PaymentReference paymentId={payment.paymentId} reference={payment.reference} />
           </dl>
-          {pending && <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} />}
+          {pending && <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} onDeclined={checkAgain} />}
           {retryable && <PaymentFailedPage expired={expired} />}
           {confirmed && <PaymentSuccessPage />}
         </Card>
