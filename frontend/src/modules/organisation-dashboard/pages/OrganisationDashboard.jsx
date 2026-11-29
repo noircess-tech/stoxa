@@ -6,6 +6,7 @@ import Spinner from '../../../components/ui/Spinner.jsx'
 import { accountPaths, publicPaths } from '../../../constants/routePaths.js'
 import { isOnboardingPreview, previewBase } from '../../onboarding-preview/previewConfig.js'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
+import { arrangements, hasSubscriptionAccess } from '../../subscriptions/services/subscriptionLifecycle.js'
 import ModuleEntitlements from '../../subscriptions/components/ModuleEntitlements.jsx'
 import SubscriptionStatus from '../../subscriptions/components/SubscriptionStatus.jsx'
 import { useSubscriptionDetails } from '../../subscriptions/hooks/useSubscriptionDetails.js'
@@ -93,7 +94,7 @@ function DashboardOverview({ organisation, subscription }) {
               </div>
               <div>
                 <dt>Billing cycle</dt>
-                <dd className="mt-1 font-semibold text-heading">{subscription.billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'}</dd>
+                <dd className="mt-1 font-semibold text-heading">{subscription.arrangement === arrangements.complimentary ? 'Complimentary' : subscription.billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'}</dd>
               </div>
               <div>
                 <dt>Included users</dt>
@@ -105,7 +106,7 @@ function DashboardOverview({ organisation, subscription }) {
         </div>
         <section id="available-modules" aria-labelledby="workspace-modules-heading" className="mt-8 scroll-mt-5">
           <h2 id="workspace-modules-heading" className="text-xl font-bold tracking-tight text-heading">Available modules</h2>
-          <ModuleEntitlements moduleCodes={subscription.moduleCodes} active={subscription.status === 'ACTIVE'} />
+          <ModuleEntitlements moduleCodes={subscription.moduleCodes} active={hasSubscriptionAccess(subscription)} />
         </section>
         {import.meta.env.DEV && isOnboardingPreview && (
           <a href={previewBase} className="text-action mt-7 inline-block text-sm">Restart local preview</a>

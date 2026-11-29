@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom'
 import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
@@ -5,11 +6,13 @@ import Spinner from '../../../components/ui/Spinner.jsx'
 import { accountPaths, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import BillingDetails from '../components/BillingDetails.jsx'
 import ModuleEntitlements from '../components/ModuleEntitlements.jsx'
 import RenewalDateCard from '../components/RenewalDateCard.jsx'
 import SubscriptionStatus from '../components/SubscriptionStatus.jsx'
 import UserSeatIndicator from '../components/UserSeatIndicator.jsx'
 import { useSubscriptionDetails } from '../hooks/useSubscriptionDetails.js'
+import { arrangements, hasSubscriptionAccess } from '../services/subscriptionLifecycle.js'
 import { billingCycles } from '../utils/pricingFormatter.js'
 
 export default function SubscriptionDetailsPage() {
@@ -43,19 +46,19 @@ export default function SubscriptionDetailsPage() {
               </div>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt>Billing cycle</dt><dd className="font-semibold text-heading">
-                  {subscription.billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'}</dd></div>
+                  {subscription.arrangement === arrangements.complimentary ? 'Complimentary' : subscription.billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'}</dd></div>
                 <div><dt>Included seats</dt><dd className="font-semibold text-heading"><UserSeatIndicator users={subscription.includedUsers} /></dd></div>
               </dl>
             </Card>
             <RenewalDateCard renewsAt={subscription.renewsAt} />
           </div>
+          <BillingDetails subscription={subscription} csrfToken={csrfToken} organisationId={organisation.organisationId} refresh={retry} />
           <section className="mt-8" aria-labelledby="account-module-access">
             <h2 id="account-module-access" className="text-xl font-bold text-heading">Included modules</h2>
-            <ModuleEntitlements active={subscription.status === 'ACTIVE'} moduleCodes={subscription.moduleCodes} />
+            <ModuleEntitlements active={hasSubscriptionAccess(subscription)} moduleCodes={subscription.moduleCodes} />
           </section>
         </>
       )}
     </section>
   )
 }
-import { Navigate } from 'react-router-dom'

@@ -4,7 +4,7 @@ import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { accountPaths, activationStatusRoute, organisationDashboardRoute, paymentStatusRoute, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
+import { accountPaths, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, paymentStatusRoute, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
@@ -17,12 +17,13 @@ import { sessionExpiredEvent } from '../services/sessionEvents.js'
 const protectedPaths = [
   registrationPaths.organisation, registrationPaths.organisationReview, registrationPaths.organisationSuccess,
   registrationPaths.plan, registrationPaths.billing, registrationPaths.planReview, registrationPaths.checkout,
-  paymentStatusRoute, activationStatusRoute, organisationDashboardRoute, accountPaths.sessions, accountPaths.subscription,
+  paymentStatusRoute, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, accountPaths.sessions, accountPaths.subscription,
 ]
 
 function resumeDestination(path, returnTo) {
   if (returnTo?.pathname === accountPaths.subscription && matchPath(organisationDashboardRoute, path)) return accountPaths.subscription
   if (returnTo?.pathname === registrationPaths.planReview && path === registrationPaths.checkout) return registrationPaths.planReview
+  if (returnTo?.pathname === registrationPaths.checkout && matchPath(paymentStatusRoute, path)) return registrationPaths.checkout
   if (returnTo?.pathname !== path) return path
   return {
     pathname: path,

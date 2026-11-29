@@ -1,6 +1,6 @@
 import Badge from '../../../components/ui/Badge.jsx'
-import { subscriptionStatusLabels } from '../../organisation-dashboard/services/workspaceApi.js'
+import { subscriptionStatusLabels } from '../services/subscriptionLifecycle.js'
 
 export default function SubscriptionStatus({ status }) {
-  return <Badge tone={status === 'ACTIVE' ? 'accent' : 'neutral'}>{subscriptionStatusLabels[status]}</Badge>
+  return <Badge tone={['ACTIVE', 'ACTIVE_TRIAL', 'ACTIVE_COMPLIMENTARY'].includes(status) ? 'accent' : 'neutral'}>{subscriptionStatusLabels[status]}</Badge>
 }

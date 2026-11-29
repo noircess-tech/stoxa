@@ -7,6 +7,7 @@ import { paymentStatusPath } from '../../../constants/routePaths.js'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import RenewalDateCard from '../../subscriptions/components/RenewalDateCard.jsx'
+import TrialPaymentMilestones, { OrganisationPaymentMilestone } from '../../payments/components/TrialPaymentMilestones.jsx'
 import EntitlementsSummary from '../components/EntitlementsSummary.jsx'
 import NextActionButton from '../components/NextActionButton.jsx'
 import SubscriptionDetailsCard from '../components/SubscriptionDetailsCard.jsx'
@@ -22,6 +23,8 @@ export default function OnboardingStatusPage() {
     useActivationStatus(organisationId, paymentId)
   const currentOrganisation = organisation?.organisationId === organisationId ? organisation : null
   const paymentPath = paymentStatusPath(organisationId, paymentId)
+  const trial = paymentStatus.payment?.trial
+  const failed = paymentStatus.payment?.organisationStatus === 'FAILED'
 
   if (!confirmed) {
     return (
@@ -31,7 +34,7 @@ export default function OnboardingStatusPage() {
           <p role="status" className="mt-4 flex items-center gap-2 text-sm"><Spinner label={null} /> Checking payment confirmation…</p>
         ) : (
           <>
-            <p className="page-intro">Activation starts after payment is confirmed.</p>
+            <p className="page-intro">Activation starts after STOXA confirms your payment or trial verification.</p>
             <ErrorMessage className="mt-4">{paymentStatus.error}</ErrorMessage>
             <FormActions><Button to={paymentPath}>View payment status</Button></FormActions>
           </>
@@ -47,13 +50,15 @@ export default function OnboardingStatusPage() {
         <>Track activation for <strong className="text-heading">{currentOrganisation.name}</strong>.</> :
         'Track your subscription activation and workspace setup.'}</p>
       <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        {ready ? <SubscriptionActivatedPage completed={completed} /> : (
+        {trial ? <TrialPaymentMilestones trial={trial} /> : ready ? <SubscriptionActivatedPage completed={completed} /> : failed ? (
+          <OrganisationPaymentMilestone status="FAILED" />
+        ) : (
           <WorkspacePendingPage preparing={preparing} completed={completed} unavailable={unavailable} />
         )}
         <div className="grid gap-4">
           <SubscriptionDetailsCard planName={subscription?.planName ?? (currentOrganisation && selectedPlan?.name)}
             billingCycle={subscription?.billingCycle ?? (currentOrganisation && billingCycle)}
-            amountMinor={paymentStatus.payment.amountMinor} />
+            amountMinor={paymentStatus.payment.amountMinor} trial={Boolean(trial)} />
           <RenewalDateCard renewsAt={subscription?.renewsAt} />
         </div>
       </div>

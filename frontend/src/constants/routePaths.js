@@ -58,6 +58,11 @@ export function activationStatusPath(organisationId, paymentId) {
   return '/onboarding/status/' + encodeURIComponent(organisationId) + '/' + encodeURIComponent(paymentId)
 }
 
+export const complimentaryActivationRoute = '/onboarding/complimentary/:organisationId'
+export function complimentaryActivationPath(organisationId) {
+  return '/onboarding/complimentary/' + encodeURIComponent(organisationId)
+}
+
 export const organisationDashboardRoute = '/organisations/:organisationId/dashboard'
 
 export function organisationDashboardPath(organisationId) {

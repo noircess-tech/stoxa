@@ -1,7 +1,8 @@
+import { hasSubscriptionAccess } from '../../subscriptions/services/subscriptionLifecycle.js'
 import ModuleEntitlements from '../../subscriptions/components/ModuleEntitlements.jsx'
 
 export default function EntitlementsSummary({ subscription }) {
-  if (subscription?.status !== 'ACTIVE') return null
+  if (!hasSubscriptionAccess(subscription)) return null
 
   return (
     <section aria-labelledby="activation-modules" className="mt-6">
