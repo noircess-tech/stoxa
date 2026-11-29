@@ -58,6 +58,18 @@ export function quoteMethods() {
       // this on before then would show bank details that cannot be paid.
       return { method, available: false, reason: 'PesaLink is not available yet.' }
     }
+    if ((method === 'MPESA' || method === 'MPESA_TILL') && !env.mpesaEnabled) {
+      /**
+       * Paystack refuses an initialize that names a channel the account does
+       * not have, instead of ignoring the unknown channel. Offering M-PESA
+       * before it is enabled therefore fails the whole request, including the
+       * card attempt made from the same screen. Off until the account has it.
+       *
+       * The till flow shares the mobile_money channel, so it fails the same way
+       * and is gated with it.
+       */
+      return { method, available: false, reason: 'M-PESA is not available yet.' }
+    }
     return { method, available: true }
   })
 }
