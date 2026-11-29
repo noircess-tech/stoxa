@@ -61,4 +61,17 @@ router.post(
   controller.start,
 )
 
+/**
+ * The OTP for a direct charge. Same protection as starting one: it authorises
+ * money to move, so an ADMIN must not be able to supply it.
+ */
+router.post(
+  '/:paymentId/otp',
+  authenticate,
+  csrfProtection,
+  requireOrganisation(),
+  requireRole('OWNER'),
+  controller.submitOtp,
+)
+
 export default router

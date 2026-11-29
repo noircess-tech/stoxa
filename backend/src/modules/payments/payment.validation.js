@@ -105,3 +105,27 @@ export function amountFor(planCode, billingCycle) {
   const plan = findPlan(planCode)
   return { plan, amountMinor: totalMinorFor(plan, billingCycle) }
 }
+
+/**
+ * An OTP submission for a charge that answered `send_otp`.
+ *
+ * Paystack only sends the prompt after the OTP clears, so a charge can sit
+ * invisible to the customer until this is supplied.
+ */
+export function parseChargeOtp(body) {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError('INVALID_REQUEST', 'Send a JSON object with the OTP.', 400)
+  }
+
+  const otp = typeof body.otp === 'string' ? body.otp.trim() : ''
+  const fields = {}
+  if (!/^\d{4,8}$/.test(otp)) {
+    fields.otp = 'Enter the code you received.'
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new AppError('VALIDATION_FAILED', 'Check the highlighted fields.', 400, { details: fields })
+  }
+
+  return { otp }
+}

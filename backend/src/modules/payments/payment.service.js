@@ -3,7 +3,13 @@ import { env } from '../../config/env.js'
 import * as repository from './payment.repository.js'
 import { amountFor, paymentMethods } from './payment.validation.js'
 import { ensurePlanRow } from '../organisations/organisation.repository.js'
-import { initializeTransaction, verifyTransaction } from '../../integrations/card-payments/card.client.js'
+import {
+  initializeTransaction,
+  verifyTransaction,
+  chargeMobileMoney,
+  chargeStatus,
+  submitChargeOtp,
+} from '../../integrations/card-payments/card.client.js'
 import { addBillingPeriod } from './billing-period.js'
 
 /**
@@ -220,6 +226,31 @@ async function currentSubscription(organisationId, plan, billingCycle) {
 async function initializeWithProvider({ attempt, reference, amountMinor, accountEmail, organisationId, input }) {
   const callbackUrl = `${env.frontendBaseUrl}/onboarding/payment/${organisationId}/${attempt.id}`
 
+  /**
+   * Mobile money takes the direct-charge path.
+   *
+   * The hosted checkout would redirect the customer away from STOXA and, for
+   * M-PESA, never send the prompt the screen promises. A direct charge sends the
+   * STAN push to the phone and leaves the customer on our page, watching the
+   * attempt confirm.
+   *
+   * Till payments stay on the hosted flow: a till is a business number that
+   * receives a standard prompt, not a personal number to push to.
+   */
+  if (input.method === 'MPESA') {
+    await chargeMobileMoney({
+      email: accountEmail,
+      amountMinor,
+      currency: CSS,
+      reference,
+      phone: input.phoneNumber,
+      metadata: { organisationId, paymentId: attempt.id, method: input.method },
+    })
+
+    // A charge has no access code — there is nothing to open in the browser.
+    return null
+  }
+
   const data = await initializeTransaction({
     email: accountEmail,
     amountMinor,
@@ -269,6 +300,41 @@ export async function status(paymentId, organisationId) {
   return present(attempt)
 }
 
+/**
+ * Supplies the OTP a charge is waiting on.
+ *
+ * Only a pending direct charge can be waiting for one: a hosted transaction
+ * collects details in Paystack's own popup, and a finished attempt has nothing
+ * left to authorise. Both are refused here rather than forwarded, so a stale
+ * page cannot push an OTP at a charge that no longer exists.
+ */
+export async function submitOtp(paymentId, organisationId, otp) {
+  const attempt = await repository.findAttemptWithOrganisation(paymentId)
+
+  if (!attempt || attempt.subscription.organisationId !== organisationId) {
+    throw notFound('PAYMENT_NOT_FOUND', 'We could not find that payment.')
+  }
+
+  if (attempt.status !== 'PENDING') {
+    throw conflict('PAYMENT_NOT_PENDING', 'That payment is no longer waiting for a code.')
+  }
+
+  if (attempt.method !== 'MPESA') {
+    throw conflict('OTP_NOT_REQUIRED', 'That payment does not need a code.')
+  }
+
+  if (isExpired(attempt)) {
+    const expired = await repository.markAttemptExpired(attempt.id)
+    return present(expired)
+  }
+
+  await submitChargeOtp({ reference: attempt.providerReference, otp })
+
+  // Paystack's answer to the OTP says the charge moved, not that it succeeded.
+  // The caller re-reads status, which is where success is decided.
+  return present(await repository.findAttempt(attempt.id))
+}
+
 async function reconcile(attempt) {
   // An expired attempt is not verified: the provider would answer for a
   // transaction nobody can pay any more, and trusting that answer would let a
@@ -278,9 +344,17 @@ async function reconcile(attempt) {
     return present(expired)
   }
 
+  /**
+   * A direct charge and a hosted transaction are looked up through different
+   * endpoints, and neither knows the other's references. Asking the wrong one
+   * returns an error that would be mistaken for a provider hiccup, leaving the
+   * attempt pending forever.
+   */
   let data
   try {
-    data = await verifyTransaction(attempt.providerReference)
+    data = attempt.method === 'MPESA'
+      ? await chargeStatus(attempt.providerReference)
+      : await verifyTransaction(attempt.providerReference)
   } catch {
     // A provider hiccup must not change the payment's state in our database.
     // The customer sees the attempt as still pending and can check again.
@@ -290,9 +364,17 @@ async function reconcile(attempt) {
   const providerStatus = String(data?.status ?? '').toLowerCase()
 
   if (providerStatus === 'success') {
-    // Amount is re-checked against what we asked for. A provider that reports
-    // success for a different amount is not something to activate on.
-    if (Number(data?.amount) !== attempt.amountMinor) {
+    /**
+     * Amount is re-checked against what we asked for. A provider that reports
+     * success for a different amount is not something to activate on.
+     *
+     * Checked only when the provider actually reports an amount. A charge
+     * response can omit it even on success, and treating a missing field as
+     * "0 != expected" would mark a paid customer as AMOUNT_MISMATCH — the one
+     * error that loses both the money and the subscription.
+     */
+    if (Number.isFinite(Number(data?.amount)) && Number(data.amount) > 0 &&
+        Number(data.amount) !== attempt.amountMinor) {
       const failed = await repository.markAttemptFailed(attempt.id, 'AMOUNT_MISMATCH')
       return present(failed)
     }
