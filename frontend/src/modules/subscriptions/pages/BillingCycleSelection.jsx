@@ -51,7 +51,7 @@ export default function BillingCycleSelection({ preferredPlan }) {
           {trialOffer && <p className="text-sm">{trialOffer.terms.trial}</p>}
         </fieldset>
         <FormError>{error}</FormError>
-        <StepNavigation backTo={submitting ? undefined : withPreferredPlan(registrationPaths.plan, preferredPlan?.code)}>
+        <StepNavigation>
           <Button type="submit" disabled={submitting}>{submitting ? 'Saving billing cycle…' : 'Continue to payment'}</Button>
         </StepNavigation>
       </form>

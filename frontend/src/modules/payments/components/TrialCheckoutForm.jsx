@@ -5,7 +5,7 @@ import Alert from '../../../components/ui/Alert.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Checkbox from '../../../components/ui/Checkbox.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { paymentStatusPath, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
+import { paymentStatusPath, publicPaths } from '../../../constants/routePaths.js'
 import { arrangements } from '../../subscriptions/services/subscriptionLifecycle.js'
 import { useCheckout } from '../hooks/useCheckout.js'
 import { canStartTrialVerification, paymentMethods } from '../services/paymentApi.js'
@@ -58,7 +58,7 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
           </label>
         )}
         <PaymentErrorMessage>{checkout.quoteError || checkout.error}</PaymentErrorMessage>
-        <StepNavigation backTo={locked ? undefined : registrationPaths.billing}>
+        <StepNavigation>
           {checkout.signInRequired || checkout.code === 'SIGN_IN_REQUIRED' ? <Button to={publicPaths.signIn}>Sign in</Button> :
             checkout.quoteError || unavailable || ['PRICE_CHANGED', 'TRIAL_QUOTE_EXPIRED', 'TRIAL_VERIFICATION_UNAVAILABLE', 'CONSENT_TERMS_CHANGED'].includes(checkout.code) ? (
               <Button variant="secondary" onClick={checkout.refreshQuote}>Check verification options</Button>

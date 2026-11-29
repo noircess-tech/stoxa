@@ -4,6 +4,11 @@ import { mockCheckout, offer, organisationId, savedSelection } from './fixtures/
 const checkoutPath = '/onboarding/checkout'
 const dashboardPath = '/organisations/' + organisationId + '/dashboard'
 
+function completedStep(page, label) {
+  return page.getByRole('navigation', { name: 'Registration progress' })
+    .getByRole('link', { name: label + ' (completed)', exact: true })
+}
+
 async function choosePlan(page, { plan = 'Enterprise', trial = false, annual = false } = {}) {
   await page.goto('/choose-plan', { waitUntil: 'domcontentloaded' })
   await page.getByRole('radio', { name: plan, exact: true }).check()
@@ -73,11 +78,11 @@ test('unsupported trial verification is unavailable and sends no payment request
   expect(api.starts).toHaveLength(0)
 })
 
-test('Back, browser Back and refresh keep the prior paid attempt and only allow confirmed retries', async ({ page }) => {
+test('the step tracker, browser Back and refresh keep the prior paid attempt and only allow confirmed retries', async ({ page }) => {
   const api = await mockCheckout(page)
   await choosePlan(page, { plan: 'Starter' })
   await startPaidCard(page)
-  await page.getByRole('link', { name: 'Back', exact: true }).click()
+  await completedStep(page, 'Payment').click()
   await expect(page.getByRole('heading', { name: 'Review your payment' })).toBeVisible()
   await expect(page.getByText('Payment pending', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try another payment' })).toHaveCount(0)
@@ -121,7 +126,13 @@ test('Paystack popup callbacks leave trial activation dependent on confirmed bac
   await expect(page.getByRole('heading', { name: 'Payment method verified' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Trial activation pending' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open dashboard' })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Back', exact: true }).click()
+  await completedStep(page, 'Payment').click()
+  await expect(page.getByRole('heading', { name: 'Review your payment' })).toBeVisible()
+  await page.getByRole('link', { name: 'Continue to activation' }).click()
+  await expect(page.getByRole('heading', { name: 'Organisation activation', exact: true })).toBeVisible()
+  await completedStep(page, 'Payment status').click()
+  await expect(page.getByRole('heading', { name: 'Payment method verified' })).toBeVisible()
+  await page.getByRole('link', { name: 'Continue to activation' }).click()
   await expect(page.getByRole('heading', { name: 'Organisation activation', exact: true })).toBeVisible()
   api.attempt = { ...api.attempt, trial: {
     ...api.attempt.trial, activationStatus: 'ACTIVE', organisationStatus: 'ACTIVE',
@@ -154,10 +165,73 @@ test('interrupted trial checkout preserves the selected arrangement and refuses 
   await expect(page.getByRole('heading', { name: 'Payment verification pending' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Payment verification pending' })).toBeVisible()
-  await page.getByRole('link', { name: 'Back', exact: true }).click()
+  await completedStep(page, 'Payment').click()
   await expect(page.getByText(/Enterprise trial selection and billing cycle are saved/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try another payment' })).toHaveCount(0)
   expect(api.starts).toHaveLength(0)
+})
+
+test('browser Back revisits account and verified email without restarting registration', async ({ page }) => {
+  await mockCheckout(page, { signedOut: true })
+  let signups = 0
+  let verifications = 0
+  await page.route('**/api/auth/organisation/signup', async route => {
+    signups += 1
+    await route.fulfill({ status: 202, json: {
+      nextStep: 'VERIFY_EMAIL', challengeId: 'test-email-challenge', expiresAt: new Date(Date.now() + 600000).toISOString(),
+    } })
+  })
+  await page.route('**/api/auth/organisation/email-verification/verify', async route => {
+    verifications += 1
+    await route.fulfill({ json: {
+      nextStep: 'REGISTER_ORGANISATION', emailVerified: true, accountStatus: 'ACTIVE', csrfToken: 'test-registration-csrf',
+    } })
+  })
+  await page.goto('/create-account')
+  await page.getByLabel('First name', { exact: true }).fill('Test')
+  await page.getByLabel('Last name', { exact: true }).fill('Owner')
+  await page.getByLabel('Email address', { exact: true }).fill('owner@example.test')
+  await page.getByLabel('Phone number', { exact: true }).fill('+254712345678')
+  await page.getByLabel('Create password', { exact: true }).fill('ExamplePassword1!')
+  await page.getByLabel('Confirm password', { exact: true }).fill('ExamplePassword1!')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Create Account', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Account details' })).toBeVisible()
+  await page.getByRole('link', { name: 'Continue to verification' }).click()
+  await page.getByLabel('Verification code', { exact: true }).fill('123456')
+  await expect(page).toHaveURL(/\/register-organisation$/)
+  await page.goBack()
+  await expect(page.getByText('Your email address is confirmed.')).toBeVisible()
+  await expect(page.getByLabel('Verification code', { exact: true })).toHaveCount(0)
+  expect(signups).toBe(1)
+  expect(verifications).toBe(1)
+})
+
+test('previous registration steps can be reviewed without reopening account or payment submission', async ({ page }) => {
+  const api = await mockCheckout(page)
+  await choosePlan(page, { plan: 'Starter', annual: true })
+  await startPaidCard(page)
+  const navigation = page.getByRole('navigation', { name: 'Registration progress' })
+  await expect(navigation.getByRole('link', { name: 'Activation' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Back', exact: true })).toHaveCount(0)
+  await completedStep(page, 'Billing cycle').click()
+  await expect(page.getByRole('radio', { name: /annual/i })).toBeChecked()
+  await completedStep(page, 'Choose plan').click()
+  await expect(page.getByRole('radio', { name: 'Starter', exact: true })).toBeChecked()
+  await completedStep(page, 'Register organisation').click()
+  await expect(page.getByRole('heading', { name: 'Organisation registered' })).toBeVisible()
+  await completedStep(page, 'Verify email').click()
+  await expect(page.getByText('Your email address is confirmed.')).toBeVisible()
+  await completedStep(page, 'Create account').click()
+  await expect(page.getByRole('heading', { name: 'Account details' })).toBeVisible()
+  await expect(page.getByText('owner@example.test', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Account details' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create Account', exact: true })).toHaveCount(0)
+  expect(api.starts).toHaveLength(1)
+  expect(api.selection.billingCycle).toBe('ANNUAL')
 })
 
 test('failed trial verification and refund status are rendered without enabling an unapproved retry', async ({ page }) => {
@@ -264,12 +338,12 @@ test('card popup errors trigger an immediate provider check and preserve the ret
   expect(api.starts).toHaveLength(1)
 })
 
-test('mobile Back is keyboard accessible and a failed lookup keeps checkout locked', async ({ page }) => {
+test('completed steps are keyboard accessible on mobile and a failed lookup keeps checkout locked', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   const api = await mockCheckout(page)
   await choosePlan(page, { plan: 'Starter' })
   await startPaidCard(page)
-  const back = page.getByRole('link', { name: 'Back', exact: true })
+  const back = completedStep(page, 'Payment')
   await back.focus()
   await expect(back).toBeFocused()
   await back.press('Enter')

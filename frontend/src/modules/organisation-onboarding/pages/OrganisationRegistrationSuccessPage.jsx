@@ -2,7 +2,9 @@ import FormActions from '../../../components/forms/FormActions.jsx'
 import Badge from '../../../components/ui/Badge.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
-import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
+import { complimentaryActivationPath, registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
+import { parseComplimentaryActivation } from '../../subscriptions/services/subscriptionLifecycle.js'
+import OrganisationSummary from '../components/OrganisationSummary.jsx'
 import { useOnboardingProgress } from '../hooks/useOnboardingProgress.js'
 import { useRegistration } from '../hooks/useOrganisationRegistration.js'
 
@@ -21,6 +23,7 @@ export default function OrganisationRegistrationSuccessPage({ preferredPlan }) {
   const { state: { organisation } } = useRegistration()
   const status = useOnboardingProgress(organisation.organisationId)
   const nextStep = status?.progress?.nextStep ?? 'CHOOSE_PLAN'
+  const complimentary = parseComplimentaryActivation(status.progress?.activation)
   const activationPending = nextStep === 'CHOOSE_PLAN' || nextStep === 'COMPLETE_PAYMENT'
 
   return (
@@ -43,9 +46,11 @@ export default function OrganisationRegistrationSuccessPage({ preferredPlan }) {
           <p className="mt-2 text-sm text-body">Showing the progress confirmed during registration.</p>
         )}
       </Card>
-      {activationPending && (
+      <div className="mt-4"><OrganisationSummary details={organisation} /></div>
+      {(activationPending || complimentary) && (
         <FormActions className="justify-end">
-          <Button to={withPreferredPlan(registrationPaths.plan, preferredPlan?.code)}>Continue to plans</Button>
+          {complimentary ? <Button to={complimentaryActivationPath(organisation.organisationId)}>Review complimentary access</Button> :
+            <Button to={withPreferredPlan(registrationPaths.plan, preferredPlan?.code)}>Continue to plans</Button>}
         </FormActions>
       )}
     </>

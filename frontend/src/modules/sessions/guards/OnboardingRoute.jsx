@@ -20,7 +20,14 @@ const protectedPaths = [
   paymentStatusRoute, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, accountPaths.sessions, accountPaths.subscription,
 ]
 
+function isRegistrationEntry(pathname) {
+  return pathname === registrationPaths.account || pathname === registrationPaths.verify
+}
+
 function resumeDestination(path, returnTo) {
+  if (returnTo?.registrationReview && isRegistrationEntry(returnTo.pathname)) {
+    return { pathname: returnTo.pathname, search: returnTo.search }
+  }
   if (returnTo?.pathname === accountPaths.subscription && matchPath(organisationDashboardRoute, path)) return accountPaths.subscription
   if (returnTo?.pathname === registrationPaths.planReview && path === registrationPaths.checkout) return registrationPaths.planReview
   if (returnTo?.pathname === registrationPaths.checkout && matchPath(paymentStatusRoute, path)) return registrationPaths.checkout
@@ -69,7 +76,9 @@ function ResumeOnboarding({ onSignIn, returnTo }) {
         if (controller.signal.aborted) return
         if (!returningToSessions) restoreSelection(selection)
         finishResume(signInSession)
-        navigate(resumeDestination(path, returnTo), { replace: true })
+        navigate(resumeDestination(path, returnTo), {
+          replace: true, state: returnTo?.registrationReview ? { registrationReview: true } : undefined,
+        })
       },
       error => {
         if (!controller.signal.aborted) setFailure({ attempt, error })
@@ -91,12 +100,13 @@ export default function OnboardingRoute({ children }) {
   const { state, clearSignIn } = useAuth()
   const signInPage = pathname === publicPaths.signIn
   const protectedPage = protectedPaths.some(path => matchPath(path, pathname))
-  const enabled = !isOnboardingPreview && (signInPage || protectedPage)
+  const registrationReview = isRegistrationEntry(pathname) && location.state?.registrationReview === true
+  const enabled = !isOnboardingPreview && (signInPage || protectedPage || registrationReview)
   const session = useSession(enabled)
   const [dismissedExpiry, setDismissedExpiry] = useState(null)
-  const returnTo = useMemo(() => protectedPage ? {
-    pathname, search: location.search, hash: location.hash,
-  } : location.state?.returnTo, [location.hash, location.search, location.state, pathname, protectedPage])
+  const returnTo = useMemo(() => protectedPage || registrationReview ? {
+    pathname, search: location.search, hash: location.hash, registrationReview,
+  } : location.state?.returnTo, [location.hash, location.search, location.state, pathname, protectedPage, registrationReview])
 
   const goToSignIn = useCallback((sessionExpired, epoch) => {
     if (!clearSignIn(epoch, sessionExpired ? 'expired' : null)) return

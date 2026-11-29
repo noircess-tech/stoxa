@@ -16,7 +16,7 @@ const fields = [
     inputComponent: PasswordInput, inputProps: { visibilityLabel: 'password confirmation' } },
 ]
 
-export default function RegisterForm({ initialValues, backTo, submit }) {
-  return <RegistrationForm fields={fields} initialValues={initialValues} backTo={backTo} submitLabel="Create Account"
+export default function RegisterForm({ initialValues, submit }) {
+  return <RegistrationForm fields={fields} initialValues={initialValues} submitLabel="Create Account"
     validate={validateOwnerRegistration} onSubmit={submit} terms={TermsCheckbox} />
 }

@@ -45,9 +45,7 @@ export default function CheckoutPage({ preferredPlan }) {
 
   if (progress?.nextStep === 'COMPLETE') return <Navigate to={organisationDashboardPath(organisationId)} replace />
   if (parseComplimentaryActivation(progress?.activation)) return <Navigate to={complimentaryActivationPath(organisationId)} replace />
-  if (paymentVerified(status.payment) && !status.error) {
-    return <Navigate to={activationStatusPath(organisationId, previousId)} replace />
-  }
+  const verified = paymentVerified(status.payment) && !status.error
 
   if (checking || unavailable || latest === undefined || progress?.nextStep !== 'COMPLETE_PAYMENT') {
     return (
@@ -77,7 +75,8 @@ export default function CheckoutPage({ preferredPlan }) {
           <div className="flex flex-wrap items-center gap-3">
             {status.signInRequired ? <Button to={publicPaths.signIn}>Sign in</Button> : (
               <>
-                <Button to={paymentStatusPath(organisationId, previousId)}>View payment status</Button>
+                {verified && <Button to={activationStatusPath(organisationId, previousId)}>Continue to activation</Button>}
+                <Button variant={verified ? 'secondary' : 'primary'} to={paymentStatusPath(organisationId, previousId)}>View payment status</Button>
                 <Button variant="secondary" onClick={status.checkAgain} disabled={status.checking}>Check again</Button>
                 {!status.checking && !status.error && canRetryPayment(status.payment) && (
                   <Button variant="secondary" onClick={() => setRetryOf(previousId)}>Try another payment</Button>
@@ -192,7 +191,7 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
           </div>
         </div>
         <PaymentErrorMessage className="mt-4">{quoteError || checkout.error}</PaymentErrorMessage>
-        <StepNavigation backTo={locked ? undefined : withPreferredPlan(registrationPaths.billing, preferredPlan?.code)}>
+        <StepNavigation>
           {signInRequired ? (
             <Button to={publicPaths.signIn}>Sign in</Button>
           ) : quoteError || shouldRefresh || unavailable ? (
