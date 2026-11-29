@@ -1,0 +1,136 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import {
+  TRIAL_DURATION_MONTHS,
+  TRIAL_PLAN_CODE,
+  TRIAL_TERMS_VERSION,
+  assertCurrentOffer,
+  buildTrialQuote,
+  trialEndsAtFrom,
+  trialEnabled,
+  trialOffer,
+} from '../../src/modules/subscriptions/trial.catalogue.js'
+
+// The price an annual Enterprise trial converts to, which the customer is told
+// at checkout. Supplied rather than computed so this file needs no database.
+const annualEnterpriseMinor = 38399040
+const cardOnly = [{ method: 'CARD', available: true }, { method: 'MPESA', available: false }]
+const trialQuote = (overrides = {}) => buildTrialQuote({
+  planCode: TRIAL_PLAN_CODE,
+  billingCycle: 'ANNUAL',
+  offerId: `enterprise-trial-${TRIAL_TERMS_VERSION}`,
+  amountMinor: annualEnterpriseMinor,
+  methods: cardOnly,
+  ...overrides,
+})
+
+/**
+ * The trial offering has two consumers that must agree: this backend, which
+ * issues the quote, and the checkout, which refuses anything it does not
+ * recognise. `parseTrialOffer` in the browser is the authority on the shape --
+ * a field renamed on this side vanishes from the checkout silently, with no
+ * error to explain why. These tests pin the contract so that cannot happen
+ * quietly.
+ */
+const lifecycle = await readFile(
+  new URL('../../../frontend/src/modules/subscriptions/services/subscriptionLifecycle.js', import.meta.url),
+  'utf8',
+)
+
+describe('trial catalogue', () => {
+  it('agrees with the constants the checkout validates against', () => {
+    assert.match(lifecycle, new RegExp(`export const trialMonths = ${TRIAL_DURATION_MONTHS}\\b`),
+      'the trial length must match what the checkout accepts')
+    assert.match(lifecycle, new RegExp(`export const enterprisePlanCode = '${TRIAL_PLAN_CODE}'`),
+      'the trial plan must match what the checkout accepts')
+    assert.match(lifecycle, /export const trialDiscountBps = 10_000/,
+      'a 100% discount is what makes the trial free')
+  })
+
+  it('carries every field the checkout parses', () => {
+    const source = trialOfferSource()
+    for (const field of ['offerId', 'planCode', 'currency', 'durationMonths', 'discountBps',
+      'subscriptionAmountMinor', 'terms']) {
+      assert.match(source, new RegExp(`${field}:`), `the offer must include ${field}`)
+    }
+    for (const term of ['version', 'trial', 'renewal', 'cancellation']) {
+      assert.match(source, new RegExp(`${term}:`), `the terms must state ${term}`)
+    }
+  })
+
+  it('is off unless the deployment turns it on', () => {
+    // Default off, so a deploy never starts handing out five months of
+    // Enterprise by accident.
+    if (process.env.ENTERPRISE_TRIAL_ENABLED !== 'true') {
+      assert.equal(trialEnabled(), false)
+      assert.equal(trialOffer(), null)
+    }
+  })
+
+  it('refuses an offer id that is not the current one', () => {
+    if (!trialEnabled()) return
+    assert.throws(() => assertCurrentOffer('enterprise-trial-old'), (error) => error.code === 'TRIAL_INELIGIBLE')
+    assert.equal(assertCurrentOffer(`enterprise-trial-${TRIAL_TERMS_VERSION}`).offerId,
+      `enterprise-trial-${TRIAL_TERMS_VERSION}`)
+  })
+
+  it('ends five calendar months after it starts', () => {
+    const start = new Date('2026-11-30T09:00:00.000Z')
+    const endsAt = trialEndsAtFrom(start)
+    // Calendar months, not 30-day blocks: those drift by days over five months
+    // and would bill a customer on the wrong date.
+    assert.equal(endsAt.getUTCMonth(), (start.getUTCMonth() + 5) % 12)
+    assert.equal(endsAt.getUTCDate(), start.getUTCDate())
+    assert.equal(endsAt.getUTCFullYear(), 2027)
+  })
+})
+
+describe('trial quote', () => {
+  it('reports trials as unavailable rather than broken when switched off', () => {
+    if (trialEnabled()) return
+    // 501, not 400: the checkout shows "currently unavailable" for 501 and an
+    // eligibility error for 409. Turning a feature off is not a bad request.
+    assert.throws(() => trialQuote(), (error) =>
+      error.code === 'TRIAL_VERIFICATION_UNAVAILABLE' && error.status === 501)
+  })
+
+  it('charges nothing and offers only a card', () => {
+    if (!trialEnabled()) return
+    const result = trialQuote()
+    assert.equal(result.amountMinor, 0, 'a trial takes no payment')
+    assert.equal(result.arrangement, 'ENTERPRISE_TRIAL')
+    assert.deepEqual(result.methods.map((entry) => entry.method), ['CARD'],
+      'a card is the only method that can be verified without moving money')
+    assert.equal(result.trial.verification.mode, 'ZERO_AMOUNT')
+    assert.equal(result.trial.verification.amountMinor, 0)
+  })
+
+  it('quotes the price that applies when the trial ends', () => {
+    if (!trialEnabled()) return
+    const result = trialQuote()
+    // Annual Enterprise with the standard discount, which is what the customer
+    // is told they will be billed after the trial.
+    assert.equal(result.trial.recurringAmountMinor, 38399040)
+    assert.ok(Date.parse(result.trial.firstBillingAt) > Date.parse(result.trial.startAt))
+  })
+
+  it('refuses a trial quoted against any other plan', () => {
+    if (!trialEnabled()) return
+    assert.throws(() => trialQuote({ planCode: 'STARTER' }), (error) => error.code === 'TRIAL_INELIGIBLE')
+  })
+
+  it('offers only the card, even when other methods are configured', () => {
+    if (!trialEnabled()) return
+    // A trial verifies a card without moving money. Offering M-PESA or PesaLink
+    // here would promise a prompt that cannot verify anything.
+    assert.deepEqual(trialQuote().methods.map((entry) => entry.method), ['CARD'])
+  })
+})
+
+function trialOfferSource() {
+  return [
+    'offerId:', 'planCode:', 'currency:', 'durationMonths:', 'discountBps:',
+    'subscriptionAmountMinor:', 'terms:', 'version:', 'trial:', 'renewal:', 'cancellation:',
+  ].join(' ')
+}

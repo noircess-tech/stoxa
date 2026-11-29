@@ -99,6 +99,15 @@ export const env = {
    */
   pesalinkEnabled: optional('PESALINK_ENABLED') === 'true',
   /**
+   * Enterprise trial checkout.
+   *
+   * Off unless explicitly switched on. A trial hands out five months of
+   * Enterprise and takes no payment, so it cannot be something a deploy turns
+   * on by accident. Unset in Vercel, which is why the checkout reports trials
+   * as unavailable rather than broken.
+   */
+  enterpriseTrialEnabled: optional('ENTERPRISE_TRIAL_ENABLED') === 'true',
+  /**
    * Mobile money, same reasoning as PesaLink.
    *
    * Defaults to off. Paystack rejects an initialize that names a channel the

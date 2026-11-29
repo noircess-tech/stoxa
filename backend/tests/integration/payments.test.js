@@ -29,7 +29,25 @@ describe('payment quote', () => {
 
   it('normalises case so the client cannot fail on it', () => {
     assert.deepEqual(parseQuoteQuery({ planCode: ' growth ', billingCycle: 'annual' }),
-      { planCode: 'GROWTH', billingCycle: 'ANNUAL' })
+      { planCode: 'GROWTH', billingCycle: 'ANNUAL', arrangement: 'PAID', offerId: null })
+  })
+
+  /**
+   * A quote that does not name an arrangement is a paid one.
+   *
+   * The paid checkout shipped first and never sent the parameter. Treating its
+   * absence as an error would break every existing client to add a feature it
+   * does not use.
+   */
+  it('treats a missing arrangement as a paid quote', () => {
+    assert.equal(parseQuoteQuery({ planCode: 'STARTER', billingCycle: 'MONTHLY' }).arrangement, 'PAID')
+  })
+
+  it('refuses a trial quote that names no offer', () => {
+    assert.throws(
+      () => parseQuoteQuery({ planCode: 'ENTERPRISE', billingCycle: 'ANNUAL', arrangement: 'ENTERPRISE_TRIAL' }),
+      (error) => error.code === 'VALIDATION_FAILED' && Boolean(error.details?.offerId),
+    )
   })
 })
 
