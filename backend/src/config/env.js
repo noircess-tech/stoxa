@@ -98,6 +98,15 @@ export const env = {
    * environment update, not a deploy.
    */
   pesalinkEnabled: optional('PESALINK_ENABLED') === 'true',
+  /**
+   * Mobile money, same reasoning as PesaLink.
+   *
+   * Defaults to off. Paystack rejects an initialize that names a channel the
+   * account does not have, rather than ignoring it, so offering M-PESA before
+   * the merchant account supports it makes the request fail outright. The
+   * checkout screen would promise a prompt that can never be sent.
+   */
+  mpesaEnabled: optional('MPESA_ENABLED') === 'true',
   paystackBaseUrl: optional('PAYSTACK_BASE_URL') ?? 'https://api.paystack.co',
   /**
    * Absolute base for the URLs Paystack sends the customer back to. Must be

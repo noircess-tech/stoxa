@@ -72,3 +72,21 @@ describe('charge otp', () => {
     assert.equal(parseStartPayment({ ...base, phoneNumber: '+254740793959' }).phoneNumber, '+254740793959')
   })
 })
+
+describe('mobile money availability', () => {
+  it('is gated on configuration, like PesaLink', async () => {
+    const service = await source('../../src/modules/payments/payment.service.js')
+
+    // Paystack rejects an initialize that names a channel the account lacks
+    // rather than ignoring it, so offering M-PESA before the account supports
+    // it fails the request outright.
+    assert.match(service, /env\.mpesaEnabled/, 'M-PESA should be switchable without a deploy')
+  })
+
+  it('gates the till flow with it, since both use mobile_money', async () => {
+    const service = await source('../../src/modules/payments/payment.service.js')
+
+    assert.ok(service.includes("method === 'MPESA' || method === 'MPESA_TILL'"),
+      'the till flow shares the channel and fails the same way')
+  })
+})
