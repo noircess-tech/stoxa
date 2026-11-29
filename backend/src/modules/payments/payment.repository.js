@@ -83,7 +83,7 @@ export function findAttemptWithOrganisation(paymentId) {
       ...paymentSelect,
       subscription: { select: { organisationId: true, billingCycle: true } },
     },
-  }).then((row) => row && { ...row, billingCycle: row.subscription.billingCycle })
+  }).then((row) => row && { ...row, billingCycle: row.subscription?.billingCycle ?? null })
 }
 
 export function markAttemptConfirmed(paymentId, confirmedAt) {
@@ -200,7 +200,9 @@ export function findAttemptByProviderReference(providerReference) {
         subscription: { select: { organisationId: true, billingCycle: true } },
       },
     })
-    .then((row) => row && { ...row, billingCycle: row.subscription.billingCycle })
+    // Optional now: a trial verification charges the card before any
+    // subscription exists, so there is no billing cycle to read yet.
+    .then((row) => row && { ...row, billingCycle: row.subscription?.billingCycle ?? null })
 }
 
 /**

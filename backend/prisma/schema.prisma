@@ -435,7 +435,16 @@ model PaymentAttempt {
   /// payment produces hundreds of them.
   lastCheckedAt DateTime?
 
-  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+  /**
+   * Optional, matching the optional key.
+   *
+   * Prisma refuses an optional scalar in a required relation, and the scalar has
+   * to be optional: trial verification charges a card before any subscription
+   * exists. A rejected attempt with no subscription is also worth keeping for
+   * support, and requiring one forced a junk subscription row to be invented to
+   * hold it.
+   */
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
 
   @@unique([subscriptionId, idempotencyKey])
   @@unique([method, providerReference])
