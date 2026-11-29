@@ -2,23 +2,20 @@ import { getJson } from '../../../services/apiClient.js'
 import { getOrganisationOnboarding } from '../../organisation-onboarding/services/organisationApi.js'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
 
-export const subscriptionStatusLabels = {
-  ACTIVE: 'Active',
-  PENDING_PAYMENT: 'Pending payment',
-  SUSPENDED: 'Suspended',
-  EXPIRED: 'Expired',
-  CANCELLED: 'Cancelled',
-}
+import { arrangements, nonEmptyString, subscriptionStatusLabels } from '../../subscriptions/services/subscriptionLifecycle.js'
 
 const unavailable = 'We couldn’t load the workspace details. Try again in a moment.'
 
 function validWorkspace(workspace, organisationId) {
   const { organisation, subscription } = workspace ?? {}
   return organisation?.id === organisationId &&
-    typeof organisation.name === 'string' && Boolean(organisation.name.trim()) &&
-    typeof subscription?.planName === 'string' && Boolean(subscription.planName.trim()) &&
+    nonEmptyString(organisation.name) && nonEmptyString(subscription?.planName) &&
     Object.hasOwn(subscriptionStatusLabels, subscription.status) &&
-    Object.values(billingCycles).includes(subscription.billingCycle) &&
+    (Object.values(billingCycles).includes(subscription.billingCycle) ||
+      (subscription.arrangement === arrangements.complimentary && subscription.billingCycle == null)) &&
+    (subscription.arrangement == null || Object.values(arrangements).includes(subscription.arrangement)) &&
+    (subscription.status !== 'ACTIVE_TRIAL' || subscription.arrangement === arrangements.trial) &&
+    (subscription.status !== 'ACTIVE_COMPLIMENTARY' || subscription.arrangement === arrangements.complimentary) &&
     Number.isSafeInteger(subscription.includedUsers) && subscription.includedUsers >= 0 &&
     Array.isArray(subscription.moduleCodes) && subscription.moduleCodes.every(code => typeof code === 'string')
 }

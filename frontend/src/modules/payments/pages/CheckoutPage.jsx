@@ -3,19 +3,26 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import StepNavigation from '../../../components/navigation/StepNavigation.jsx'
 import Button from '../../../components/ui/Button.jsx'
+import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { paymentStatusPath, publicPaths, registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
+import { activationStatusPath, complimentaryActivationPath, organisationDashboardPath, paymentStatusPath, publicPaths, registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { useOnboardingProgress } from '../../organisation-onboarding/hooks/useOnboardingProgress.js'
+import { parseComplimentaryActivation } from '../../subscriptions/services/subscriptionLifecycle.js'
 import MpesaPaymentForm, { normalizeMpesaPhone } from '../components/MpesaPaymentForm.jsx'
 import MpesaTillPaymentForm, { normalizeTillNumber } from '../components/MpesaTillPaymentForm.jsx'
 import PaymentErrorMessage from '../components/PaymentErrorMessage.jsx'
 import PaymentMethodSelector from '../components/PaymentMethodSelector.jsx'
 import PaymentSummary from '../components/PaymentSummary.jsx'
+import PaymentReference from '../components/PaymentReference.jsx'
+import PaymentStatusIndicator from '../components/PaymentStatusIndicator.jsx'
+import TrialCheckoutForm from '../components/TrialCheckoutForm.jsx'
 import { savedPaymentId, useCheckout } from '../hooks/useCheckout.js'
-import { paymentMethods } from '../services/paymentApi.js'
+import { usePaymentStatus } from '../hooks/usePaymentStatus.js'
+import { canRetryPayment, latestPaymentId, paymentMethods, paymentVerified } from '../services/paymentApi.js'
 
 const submitLabels = {
   [paymentMethods.mpesa]: 'Pay with M-PESA',
@@ -26,13 +33,75 @@ const submitLabels = {
 
 export default function CheckoutPage({ preferredPlan }) {
   const { state: { organisation } } = useRegistration()
-  const { state: { account, csrfToken } } = useAuth()
-  const { selectedPlan, billingCycle } = useSubscription()
-  const { organisationId } = organisation
-  const checkout = useCheckout(organisationId, selectedPlan.code, billingCycle, csrfToken)
+  const { state: { csrfToken } } = useAuth()
+  const { selectedPlan, billingCycle, trialOffer } = useSubscription()
+  const organisationId = organisation?.organisationId
+  const { progress, checking, unavailable, checkAgain } = useOnboardingProgress(organisationId)
+  const latest = latestPaymentId(progress)
+  const previousId = latest === null ? savedPaymentId(organisationId) : latest
+  const status = usePaymentStatus(organisationId, previousId)
+  const [retryOf, setRetryOf] = useState(null)
+  const safeRetry = Boolean(previousId && retryOf === previousId && !status.error && canRetryPayment(status.payment))
+
+  if (progress?.nextStep === 'COMPLETE') return <Navigate to={organisationDashboardPath(organisationId)} replace />
+  if (parseComplimentaryActivation(progress?.activation)) return <Navigate to={complimentaryActivationPath(organisationId)} replace />
+  if (paymentVerified(status.payment) && !status.error) {
+    return <Navigate to={activationStatusPath(organisationId, previousId)} replace />
+  }
+
+  if (checking || unavailable || latest === undefined || progress?.nextStep !== 'COMPLETE_PAYMENT') {
+    return (
+      <>
+        <h1 tabIndex={-1}>Payment</h1>
+        {checking ? <Spinner className="mt-4" label="Checking your saved checkout" /> :
+          <div className="mt-4 grid justify-items-start gap-3">
+            <PaymentErrorMessage>We couldn’t confirm your saved checkout. Check again before starting a payment.</PaymentErrorMessage>
+            <Button variant="secondary" onClick={checkAgain}>Check again</Button>
+          </div>}
+      </>
+    )
+  }
+
+  if (previousId && !safeRetry) {
+    return (
+      <>
+        <h1 tabIndex={-1}>Review your payment</h1>
+        <p className="page-intro">Your {selectedPlan.name} {trialOffer ? 'trial selection' : 'selection'} and billing cycle are saved.</p>
+        <Card surface="inset" className="mt-5 grid gap-4">
+          {status.payment && <>
+            <PaymentStatusIndicator status={status.payment.status} />
+            <dl><PaymentReference paymentId={status.payment.paymentId} reference={status.payment.reference} /></dl>
+          </>}
+          {status.checking && <Spinner label="Checking the existing attempt" />}
+          <PaymentErrorMessage>{status.error}</PaymentErrorMessage>
+          <div className="flex flex-wrap items-center gap-3">
+            {status.signInRequired ? <Button to={publicPaths.signIn}>Sign in</Button> : (
+              <>
+                <Button to={paymentStatusPath(organisationId, previousId)}>View payment status</Button>
+                <Button variant="secondary" onClick={status.checkAgain} disabled={status.checking}>Check again</Button>
+                {!status.checking && !status.error && canRetryPayment(status.payment) && (
+                  <Button variant="secondary" onClick={() => setRetryOf(previousId)}>Try another payment</Button>
+                )}
+              </>
+            )}
+          </div>
+        </Card>
+      </>
+    )
+  }
+
+  const retry = safeRetry ? retryOf : undefined
+  return trialOffer ? <TrialCheckoutForm organisationId={organisationId} plan={selectedPlan} offer={trialOffer}
+    billingCycle={billingCycle} csrfToken={csrfToken} retryOf={retry} /> :
+    <PaidCheckoutForm organisationId={organisationId} selectedPlan={selectedPlan} billingCycle={billingCycle}
+      csrfToken={csrfToken} preferredPlan={preferredPlan} retryOf={retry} />
+}
+
+function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToken, preferredPlan, retryOf }) {
+  const { state: { account } } = useAuth()
+  const checkout = useCheckout(organisationId, selectedPlan.code, billingCycle, csrfToken, { retryOf })
   const navigate = useNavigate()
   const reduceMotion = useReducedMotion()
-  const [previousPaymentId] = useState(() => savedPaymentId(organisationId))
   const [selectedMethod, setSelectedMethod] = useState(null)
   const [phone, setPhone] = useState(account?.phoneNumber ?? '')
   const [till, setTill] = useState('')
@@ -43,10 +112,6 @@ export default function CheckoutPage({ preferredPlan }) {
   const locked = checkout.submitting || checkout.unconfirmed
   const shouldRefresh = checkout.code === 'PRICE_CHANGED' || checkout.code === 'PAYMENT_METHOD_UNAVAILABLE'
   const signInRequired = checkout.signInRequired || checkout.code === 'SIGN_IN_REQUIRED'
-
-  if (previousPaymentId) {
-    return <Navigate to={paymentStatusPath(organisationId, previousPaymentId)} replace />
-  }
 
   async function submit(event) {
     event.preventDefault()
@@ -77,7 +142,7 @@ export default function CheckoutPage({ preferredPlan }) {
 
     const payment = await checkout.pay(details)
     if (!payment) return
-    navigate(paymentStatusPath(organisationId, payment.paymentId), { replace: true })
+    navigate(paymentStatusPath(organisationId, payment.paymentId))
   }
 
   return (

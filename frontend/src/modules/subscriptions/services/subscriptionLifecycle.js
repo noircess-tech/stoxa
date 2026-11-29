@@ -1,0 +1,87 @@
+export const arrangements = {
+  paid: 'PAID',
+  trial: 'ENTERPRISE_TRIAL',
+  complimentary: 'COMPLIMENTARY',
+}
+
+export const enterprisePlanCode = 'ENTERPRISE'
+export const trialMonths = 5
+export const trialDiscountBps = 10_000
+
+export const verificationModes = {
+  zeroAmount: 'ZERO_AMOUNT',
+  unavailable: 'UNAVAILABLE',
+}
+
+export const subscriptionStatusLabels = {
+  ACTIVE: 'Active',
+  PENDING_PAYMENT: 'Pending payment',
+  PENDING_VERIFICATION: 'Payment method verification pending',
+  ACTIVE_TRIAL: 'Active free trial',
+  ACTIVE_COMPLIMENTARY: 'Complimentary access',
+  TRIAL_EXPIRED: 'Trial expired',
+  PAST_DUE: 'Past due',
+  SUSPENDED: 'Suspended',
+  EXPIRED: 'Expired',
+  CANCELLED: 'Cancelled',
+}
+
+export function nonEmptyString(value) {
+  return typeof value === 'string' && Boolean(value.trim())
+}
+
+export function minorAmount(value) {
+  return Number.isSafeInteger(value) && value >= 0
+}
+
+export function validDate(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
+export function parseTrialOffer(offer) {
+  if (offer?.planCode !== enterprisePlanCode || !nonEmptyString(offer.offerId) ||
+      offer.currency !== 'KES' || offer.durationMonths !== trialMonths || offer.discountBps !== trialDiscountBps ||
+      offer.subscriptionAmountMinor !== 0 || !nonEmptyString(offer.terms?.version) ||
+      !nonEmptyString(offer.terms.trial) || !nonEmptyString(offer.terms.renewal) ||
+      !nonEmptyString(offer.terms.cancellation)) return null
+  return offer
+}
+
+export function parseComplimentaryActivation(activation) {
+  if (activation?.arrangement !== arrangements.complimentary || activation.authorized !== true ||
+      !['PENDING', 'ACTIVE', 'FAILED'].includes(activation.status) || !nonEmptyString(activation.planName) ||
+      activation.paymentExempt !== true || activation.amountMinor !== 0 || activation.autoRenewal !== false) return null
+  return activation
+}
+
+export function hasSubscriptionAccess(subscription) {
+  const { status, arrangement, accessGranted } = subscription ?? {}
+  if (status === 'ACTIVE_TRIAL') return arrangement === arrangements.trial && accessGranted === true
+  if (status === 'ACTIVE_COMPLIMENTARY') return arrangement === arrangements.complimentary && accessGranted === true
+  return status === 'ACTIVE' && (arrangement == null || arrangement === arrangements.paid) && accessGranted !== false
+}
+
+export const billingActionLabels = {
+  MANAGE: 'Manage subscription',
+  UPDATE_PAYMENT_METHOD: 'Update payment method',
+  CANCEL_RENEWAL: 'Cancel automatic renewal',
+  CANCEL_TRIAL: 'Cancel trial',
+  PURCHASE_PAID: 'Purchase a paid subscription',
+}
+
+export const billingEventLabels = {
+  PAYMENT_METHOD_VERIFIED: 'Payment method verified',
+  TRIAL_ACTIVATED: 'Enterprise trial activated',
+  VERIFICATION_REFUND_INITIATED: 'Verification refund initiated',
+  VERIFICATION_REFUND_COMPLETED: 'Verification refund processed',
+  VERIFICATION_REFUND_FAILED: 'Verification refund unsuccessful',
+  TRIAL_EXPIRY_30_DAYS: 'Trial expires in 30 days',
+  TRIAL_EXPIRY_7_DAYS: 'Trial expires in 7 days',
+  TRIAL_EXPIRY_1_DAY: 'Trial expires in 1 day',
+  BILLING_UPCOMING: 'Subscription payment upcoming',
+  TRIAL_CONVERTED: 'Paid subscription activated',
+  BILLING_FAILED: 'Subscription payment failed',
+  TRIAL_CANCELLED: 'Trial cancelled',
+  TRIAL_EXPIRED: 'Trial expired',
+  RENEWAL_CANCELLED: 'Automatic renewal cancelled',
+}

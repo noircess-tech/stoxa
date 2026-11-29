@@ -10,17 +10,17 @@ export function useSubscriptionDetails(organisationId) {
     const controller = new AbortController()
     getOrganisationWorkspace(organisationId, controller.signal).then(
       workspace => {
-        if (!controller.signal.aborted) setResult({ organisationId, attempt, workspace,
+        if (!controller.signal.aborted) setResult({ organisationId, workspace,
           status: workspace ? 'ready' : 'activation-required' })
       },
       error => {
         const status = error.status === 401 ? 'sign-in' : error.status === 403 ? 'forbidden' : 'unavailable'
-        if (!controller.signal.aborted) setResult({ organisationId, attempt, status })
+        if (!controller.signal.aborted) setResult({ organisationId, status })
       },
     )
     return () => controller.abort()
   }, [organisationId, attempt])
 
-  const current = result?.organisationId === organisationId && result?.attempt === attempt ? result : null
+  const current = result?.organisationId === organisationId ? result : null
   return { workspace: current?.workspace, status: current?.status, retry: () => setAttempt(previous => previous + 1) }
 }

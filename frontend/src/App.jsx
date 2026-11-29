@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  accountPaths, activationStatusRoute, legalPaths, organisationDashboardRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
+  accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationDashboardRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
   registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import { AuthProvider } from './context/AuthContext.jsx'
@@ -15,6 +15,7 @@ import PasswordResetLayout from './layouts/PasswordResetLayout.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import RegistrationLayout from './layouts/RegistrationLayout.jsx'
 import OnboardingStatusPage from './modules/activation/pages/OnboardingStatusPage.jsx'
+import ComplimentaryActivationPage from './modules/activation/pages/ComplimentaryActivationPage.jsx'
 import ForgotPasswordPage from './modules/authentication/pages/ForgotPasswordPage.jsx'
 import LoginPage from './modules/authentication/pages/LoginPage.jsx'
 import PasswordResetSuccessPage from './modules/authentication/pages/PasswordResetSuccessPage.jsx'
@@ -134,6 +135,7 @@ function AppRoutes() {
         <Route path={activationStatusRoute} element={
           <OrganisationPreviewGuard><OnboardingStatusPage /></OrganisationPreviewGuard>
         } />
+        {!isOnboardingPreview && <Route path={complimentaryActivationRoute} element={<ComplimentaryActivationPage />} />}
       </Route>
       <Route element={<OrganisationLayout />}>
         <Route path={organisationDashboardRoute} element={

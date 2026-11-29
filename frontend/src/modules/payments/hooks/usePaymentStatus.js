@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getPaymentStatus, PaymentRequestError, paymentStatuses } from '../services/paymentApi.js'
+import { getPaymentStatus, paymentInProgress, PaymentRequestError } from '../services/paymentApi.js'
 
 const pollIntervalMs = 5000
 
@@ -22,13 +22,7 @@ export function usePaymentStatus(organisationId, paymentId) {
         const payment = await getPaymentStatus(organisationId, paymentId, controller.signal, { immediate: urgent })
         if (controller.signal.aborted) return
         setResult({ organisationId, paymentId, refresh, payment })
-        /**
-         * Only a pending attempt keeps polling. A failed or expired one is
-         * finished: continuing would keep asking the server about a payment
-         * nothing can change, and leave the customer on a screen that never
-         * settles.
-         */
-        if (payment.status === paymentStatuses.pending) timer = window.setTimeout(check, pollIntervalMs)
+        if (paymentInProgress(payment)) timer = window.setTimeout(check, pollIntervalMs)
       } catch (error) {
         if (controller.signal.aborted) return
         const signInRequired = error.status === 401 || error.status === 403

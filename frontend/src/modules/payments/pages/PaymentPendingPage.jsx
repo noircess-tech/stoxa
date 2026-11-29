@@ -9,7 +9,7 @@ const instructions = {
   [paymentMethods.pesalink]: 'We’re waiting for the transfer details. Check again before sending money.',
 }
 
-export default function PaymentPendingPage({ payment, preview, onPaymentUpdate, onDeclined }) {
+export default function PaymentPendingPage({ payment, preview, onPaymentUpdate, statusChecking }) {
   const simulate = import.meta.env.DEV && preview
   const bankTransfer = payment.method === paymentMethods.pesalink && payment.bankTransfer
   const cardCheckout = !simulate && payment.method === paymentMethods.card
@@ -17,8 +17,10 @@ export default function PaymentPendingPage({ payment, preview, onPaymentUpdate, 
     <>
       {bankTransfer && <PesaLinkTransferDetails details={bankTransfer} amountMinor={payment.amountMinor} />}
       {cardCheckout && (payment.accessCode ? (
-        <CardCheckoutLauncher accessCode={payment.accessCode} onPaymentUpdate={onPaymentUpdate} onDeclined={onDeclined} />
-      ) : <PaymentErrorMessage className="mt-4">The card popup isn’t ready for this payment. Check again for an update.</PaymentErrorMessage>)}
+        <CardCheckoutLauncher accessCode={payment.accessCode} onPaymentUpdate={onPaymentUpdate}
+          verification={Boolean(payment.trial)} disabled={statusChecking} />
+      ) : <PaymentErrorMessage className="mt-4">{payment.trial ? 'Card verification is unavailable. Check again for an update.' :
+        'The card popup isn’t ready for this payment. Check again for an update.'}</PaymentErrorMessage>)}
       {(simulate || (!bankTransfer && !cardCheckout)) && (
         <p className="mt-4 text-sm leading-relaxed">
           {simulate ? 'Choose a sample outcome to see confirmation or retry.' : instructions[payment.method]}
