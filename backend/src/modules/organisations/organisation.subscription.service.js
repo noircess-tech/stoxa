@@ -1,6 +1,7 @@
 import { conflict, notFound } from '../../utils/AppError.js'
 import * as repository from './organisation.repository.js'
 import { findPlan, publicPlan, totalMinorFor } from './organisation.subscription.validation.js'
+import { TRIAL_PLAN_CODE, trialOffer } from '../subscriptions/trial.catalogue.js'
 
 /**
  * The plan and billing cycle chosen for an organisation.
@@ -74,6 +75,50 @@ export async function setSubscription(organisationId, selection) {
       completedAt: onboarding.completedAt?.toISOString() ?? null,
     },
   }
+}
+
+/**
+ * Whether this organisation may start an Enterprise trial, and on what terms.
+ *
+ * Answers in the shape the checkout already parses: `eligible` plus an `offer`
+ * carrying the current terms, or `eligible: false` with a reason worth showing.
+ *
+ * A 200 with `eligible: false` rather than an error, because "you have already
+ * had a trial" is an answer to a question, not a failure of the request. The
+ * checkout only renders a message for that case; a 4xx would surface as a
+ * generic failure.
+ *
+ * The rules are the ones that cost money if skipped:
+ *
+ * - A trial must not be offered when the switch is off, or a deployment would
+ *   hand out five months of Enterprise by default.
+ * - An organisation that is already a customer does not need a trial, and
+ *   granting one would silently downgrade a paying subscription.
+ * - One trial per organisation. Without this the trial is a renewable free
+ *   subscription, which is not a trial.
+ */
+export async function getTrialOffer(organisationId) {
+  const offer = trialOffer()
+  if (!offer) return { eligible: false, reason: 'The Enterprise trial is not available at the moment.' }
+
+  const subscription = await repository.findSubscription(organisationId)
+
+  if (subscription?.status === 'ACTIVE' && subscription.arrangement !== 'ENTERPRISE_TRIAL') {
+    return { eligible: false, reason: 'This organisation already has an active subscription.' }
+  }
+
+  if (subscription?.arrangement === 'ENTERPRISE_TRIAL') {
+    return { eligible: false, reason: 'This organisation has already used its Enterprise trial.' }
+  }
+
+  if (subscription && subscription.plan.code !== TRIAL_PLAN_CODE) {
+    return {
+      eligible: false,
+      reason: 'The Enterprise trial is only available on Enterprise. Choose Enterprise to continue.',
+    }
+  }
+
+  return { eligible: true, offer }
 }
 
 /**

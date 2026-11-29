@@ -87,6 +87,11 @@ export function findSubscription(organisationId) {
     select: {
       billingCycle: true,
       status: true,
+      // Needed to answer trial eligibility: a subscription that is already a
+      // trial means the organisation has had one, and an active one means it is
+      // already a customer.
+      arrangement: true,
+      trialEndsAt: true,
       plan: { select: { code: true } },
     },
   })

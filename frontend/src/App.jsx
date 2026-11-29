@@ -95,7 +95,15 @@ function RegistrationStep({ page }) {
   }
 
   const Screen = page === 'organisation' && state.organisation ? OrganisationRegistrationSuccessPage : registrationScreens[page]
-  return <Screen preferredPlan={preferredPlan} />
+  /**
+   * ?trial=1 starts the Enterprise trial on arrival.
+   *
+   * Same eligibility call and the same choosePlan the button makes, so the link
+   * cannot open a trial the product would refuse; it only skips the two clicks
+   * between plan selection and the trial checkout.
+   */
+  const autoStartTrial = page === 'plan' && new URLSearchParams(search).get('trial') === '1'
+  return <Screen preferredPlan={preferredPlan} autoStartTrial={autoStartTrial} />
 }
 
 function AppRoutes() {

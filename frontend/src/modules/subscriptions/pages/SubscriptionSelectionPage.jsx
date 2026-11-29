@@ -10,10 +10,10 @@ import { enterprisePlanCode, trialMonths } from '../services/subscriptionLifecyc
 import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles, getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
-export default function PlanSelection({ preferredPlan }) {
+export default function PlanSelection({ preferredPlan, autoStartTrial = false }) {
   const { state } = useRegistration()
   const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, setChoice, submit, chooseTrial, trialCheck } =
-    useSelectSubscription(preferredPlan)
+    useSelectSubscription(preferredPlan, { autoStartTrial })
   const enterprise = chosenPlan?.code === enterprisePlanCode ? chosenPlan : null
 
   return (
