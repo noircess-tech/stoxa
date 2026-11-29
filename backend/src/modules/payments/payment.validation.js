@@ -64,6 +64,8 @@ export function parseStartPayment(body) {
   const idempotencyKey = text(body.idempotencyKey)
   const phoneNumber = text(body.phoneNumber)
   const tillNumber = text(body.tillNumber)
+  const arrangement = text(body.arrangement).toUpperCase() || 'PAID'
+  const quoteId = text(body.quoteId)
 
   const fields = {}
 
@@ -71,8 +73,20 @@ export function parseStartPayment(body) {
   if (!billingCycles.includes(billingCycle)) fields.billingCycle = 'Choose monthly or annual billing.'
   if (!paymentMethods.includes(method)) fields.method = 'Choose a payment method.'
 
+  /**
+   * A positive integer of minor units.
+   *
+   * Not `> 0`: a trial charges KES 3.00 to verify a card, which is positive but
+   * far below any subscription price, and its agreement is the quote rather
+   * than the plan. The amount is checked against the server total in the
+   * service, which is where a mismatch becomes a visible 409.
+   */
   if (!Number.isSafeInteger(body.expectedAmountMinor) || body.expectedAmountMinor <= 0) {
     fields.expectedAmountMinor = 'Reload the page to get the current amount.'
+  }
+
+  if (!quoteArrangements.includes(arrangement)) {
+    fields.arrangement = 'Choose a valid payment arrangement.'
   }
 
   if (idempotencyKey === '' || idempotencyKey.length > 128) {
@@ -103,6 +117,10 @@ export function parseStartPayment(body) {
     planCode,
     billingCycle,
     method,
+    arrangement,
+    // The quote the customer consented to. Carried through so a payment can be
+    // checked against the terms it was quoted instead of the current ones.
+    quoteId: quoteId || null,
     expectedAmountMinor: body.expectedAmountMinor,
     idempotencyKey,
     phoneNumber: method === 'MPESA' ? phoneNumber : null,

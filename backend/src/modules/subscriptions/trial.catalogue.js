@@ -18,9 +18,23 @@ export const TRIAL_DURATION_MONTHS = 5
 export const TRIAL_DISCOUNT_BPS = 10_000
 export const TRIAL_TERMS_VERSION = '2026-11'
 
+/**
+ * The amount charged to verify a card, in minor units.
+ *
+ * Not zero, and not a matter of taste: Paystack's minimum card charge in Kenya
+ * is KES 3.00. A zero-amount card charge cannot be created at all, so a
+ * "verification" that charges nothing verifies nothing.
+ *
+ * The amount is refunded -- manually from the dashboard while trials are being
+ * tested. That is why the refund is recorded on the payment rather than
+ * assumed: a charge whose refund nobody tracked is money the customer no longer
+ * has.
+ */
+export const TRIAL_VERIFICATION_AMOUNT_MINOR = 300
+
 const terms = {
   version: TRIAL_TERMS_VERSION,
-  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} months. No payment is taken during the trial.`,
+  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} months. We charge KES 3.00 to verify your card and refund it, so nothing is paid for the trial.`,
   renewal: 'At the end of the trial, Enterprise continues at the current annual price unless cancelled first.',
   cancellation: 'Cancel before the trial ends and nothing is charged.',
 }
@@ -141,13 +155,15 @@ export function buildTrialQuote({ planCode, billingCycle, offerId, amountMinor, 
     quoteId: `${current.offerId}:${billingCycle}:${now.toISOString()}`,
     planCode,
     billingCycle,
-    amountMinor: 0,
+    // What the customer actually pays now: the verification charge. Zero would
+    // mean nothing is charged, which Paystack will not do for a card.
+    amountMinor: TRIAL_VERIFICATION_AMOUNT_MINOR,
     currency: 'KES',
     arrangement: 'ENTERPRISE_TRIAL',
     methods: methods.filter((entry) => entry.method === 'CARD'),
     trial: {
       offer: current,
-      verification: { mode: 'ZERO_AMOUNT', amountMinor: 0 },
+      verification: { mode: 'CHARGE_AND_REFUND', amountMinor: TRIAL_VERIFICATION_AMOUNT_MINOR },
       // What will be charged when the trial ends, so the customer is told the
       // price they are agreeing to rather than discovering it later.
       recurringAmountMinor: amountMinor,

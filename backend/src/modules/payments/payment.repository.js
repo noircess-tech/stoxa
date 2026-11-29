@@ -7,6 +7,9 @@ const paymentSelect = {
   amountMinor: true,
   currency: true,
   idempotencyKey: true,
+  // Needed by present() to tell a trial verification from a sale -- without it
+  // the browser cannot decide whether a non-zero trial charge is real.
+  arrangement: true,
   providerReference: true,
   confirmedAt: true,
   createdAt: true,

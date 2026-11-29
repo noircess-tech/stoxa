@@ -48,7 +48,7 @@ function paymentsPath(organisationId) {
   return `/api/organisations/${encodeURIComponent(organisationId)}/payments`
 }
 
-function validAmount(amount) {
+export function validAmount(amount) {
   return Number.isSafeInteger(amount) && amount > 0
 }
 
@@ -80,12 +80,21 @@ export function parsePayment(payment) {
 
   const arrangement = payment.arrangement ?? arrangements.paid
   const trial = arrangement === arrangements.trial ? parseVerification(payment.trial) : null
+  /**
+   * A trial payment is not free.
+   *
+   * KES 3.00 is charged to verify the card and refunded afterwards, so the
+   * amount is positive and must equal the verification amount exactly. Treating
+   * a non-zero trial payment as invalid discarded the record of a real charge,
+   * leaving the customer on a status page that showed nothing.
+   */
   if (arrangement === arrangements.paid ? !validAmount(payment.amountMinor) :
-      !trial || payment.amountMinor !== 0 || payment.method !== paymentMethods.card) return null
+      !trial || trial.verificationMode !== verificationModes.chargeAndRefund ||
+      payment.amountMinor !== trial.verificationAmountMinor || payment.method !== paymentMethods.card) return null
 
   const pending = payment.status === paymentStatuses.pending
   const allowPopup = pending && payment.method === paymentMethods.card && (!trial ||
-    (trial.verificationMode === verificationModes.zeroAmount && trial.verificationAmountMinor === 0 &&
+    (trial.verificationMode === verificationModes.chargeAndRefund &&
      trial.verificationStatus === 'AWAITING_CHECKOUT'))
   return {
     paymentId: payment.paymentId,
@@ -132,18 +141,27 @@ export function canRetryPayment(payment) {
 }
 
 export function canStartTrialVerification(quote) {
-  return quote?.arrangement === arrangements.trial && quote.trial?.verification?.mode === verificationModes.zeroAmount &&
-    quote.trial.verification.amountMinor === 0 &&
+  const verification = quote?.trial?.verification
+  return quote?.arrangement === arrangements.trial && verification?.mode === verificationModes.chargeAndRefund &&
+    validAmount(verification.amountMinor) &&
     quote.methods?.some(method => method.method === paymentMethods.card && method.available) === true
 }
 
 function validTrialQuote(quote, offerId) {
   const { offer, verification, recurringAmountMinor, startAt, expiresAt, firstBillingAt } = quote.trial ?? {}
-  return quote.planCode === enterprisePlanCode && quote.amountMinor === 0 && nonEmptyString(quote.quoteId) &&
+  /**
+   * The quoted amount is the verification charge, not zero.
+   *
+   * A quote promising KES 0 would be rejected by Paystack outright, since
+   * KES 3.00 is the card minimum, so accepting one here would let a checkout
+   * proceed into a charge that can never succeed.
+   */
+  return quote.planCode === enterprisePlanCode && nonEmptyString(quote.quoteId) &&
     parseTrialOffer(offer) && offer.offerId === offerId &&
     validAmount(recurringAmountMinor) && [startAt, expiresAt, firstBillingAt].every(value => value == null || validDate(value)) &&
     (verification?.mode === verificationModes.unavailable ||
-      (verification?.mode === verificationModes.zeroAmount && verification.amountMinor === 0)) &&
+      (verification?.mode === verificationModes.chargeAndRefund && validAmount(verification.amountMinor) &&
+        quote.amountMinor === verification.amountMinor)) &&
     quote.methods.every(method => method.method === paymentMethods.card)
 }
 
