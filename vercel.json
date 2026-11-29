@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install --prefix frontend && npm install --prefix backend && npm install && cd backend && ./node_modules/.bin/prisma generate && ./node_modules/.bin/prisma migrate deploy",
+  "installCommand": "npm install --prefix frontend && npm install --prefix backend && npm install && cd backend && ./node_modules/.bin/prisma generate",
   "buildCommand": "VITE_API_URL=${VITE_API_URL:-/} npm run build --prefix frontend",
   "outputDirectory": "frontend/dist",
   "functions": {
