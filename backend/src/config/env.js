@@ -91,6 +91,13 @@ export const env = {
    * loudly instead of pretending a charge was started.
    */
   paystackSecretKey: optional('PAYSTACK_SECRET_KEY'),
+  /**
+   * PesaLink stays off until the merchant account has bank transfer enabled in
+   * Paystack. Turning it on before then would show a customer bank details they
+   * cannot pay. It is a flag rather than a code change so enabling it is an
+   * environment update, not a deploy.
+   */
+  pesalinkEnabled: optional('PESALINK_ENABLED') === 'true',
   paystackBaseUrl: optional('PAYSTACK_BASE_URL') ?? 'https://api.paystack.co',
   /**
    * Absolute base for the URLs Paystack sends the customer back to. Must be

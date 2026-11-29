@@ -56,15 +56,19 @@ export async function revoke(session, sessionId) {
 /**
  * Extends the current session's life.
  *
- * The token is reused, not reissued, because rotating it would sign the user out
- * of every other tab. A revoked or expired session cannot be extended: the
- * caller has already been authenticated by middleware, so reaching here means
- * the session was live at that moment, but the update is still guarded against
- * the row being revoked in the meantime.
+ * The token is reused, not regenerated: it identifies the same row, and a new
+ * token would be a new session, throwing the user out of their other tabs.
+ *
+ * The caller must re-send the cookie with the new expiry. The cookie carries
+ * `expires`, and the browser drops it on that schedule regardless of what the
+ * row now says. Extending the row alone leaves a stale cookie that expires on
+ * the original schedule -- which is what the client sees as being signed out
+ * while the server still considers the session live. `expiresAt` is returned
+ * so the controller can set the cookie, not just report the new time.
  */
 export async function refresh(session) {
   const expiresAt = new Date(Date.now() + env.sessionTtlMinutes * 60 * 1000)
   const extended = await repository.extendSession(session.id, expiresAt)
 
-  return { sessionExpiresAt: extended.expiresAt.toISOString() }
+  return { expiresAt: extended.expiresAt }
 }
