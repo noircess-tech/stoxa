@@ -93,6 +93,17 @@ export default function PaymentProcessingPage() {
             )}
             {canRetry && <RetryPaymentButton onRetry={retryPayment} canRetry />}
             {(paymentInProgress(payment) || error || trial) && <Button variant="secondary" disabled={checking} onClick={checkAgain}>Check again</Button>}
+            {/**
+              * An escape hatch, because an expired payment used to be a dead end.
+              *
+              * Retry is refused once the approval window closes, so the only
+              * control on screen did nothing and there was no way back to plan
+              * selection without editing the URL. A finished attempt is not a
+              * reason to trap someone on its status page.
+              */}
+            {!confirmed && !paymentInProgress(payment) && (
+              <Button variant="secondary" to={registrationPaths.plan}>Choose a different plan</Button>
+            )}
             {confirmed && !error && <Button to={activationStatusPath(organisationId, paymentId)}>Continue to activation</Button>}
           </>
         )}

@@ -68,6 +68,21 @@ router.get(
 )
 
 /**
+ * Declared before the payments mount because Express matches in order and the
+ * path is a literal segment under the same prefix.
+ *
+ * Answers rather than refuses: an ineligible organisation gets 200 with
+ * `eligible: false` and a reason the checkout can show, because "you already had
+ * a trial" is a valid answer to a question, not a failed request.
+ */
+router.get(
+  '/:organisationId/subscription/trial',
+  authenticate,
+  requireOrganisation(),
+  controller.getTrialOffer,
+)
+
+/**
  * Payments are nested under the organisation because the client addresses them
  * that way (/api/organisations/:id/payments/...). Mounted here rather than in
  * app.js so the organisation in the path is resolved by the same

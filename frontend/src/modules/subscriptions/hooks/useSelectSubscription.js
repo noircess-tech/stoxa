@@ -6,7 +6,7 @@ import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisa
 import { getEnterpriseTrialOffer } from '../services/subscriptionApi.js'
 import { enterprisePlanCode } from '../services/subscriptionLifecycle.js'
 
-export function useSelectSubscription(preferredPlan) {
+export function useSelectSubscription(preferredPlan, { autoStartTrial = false } = {}) {
   const { plans, loadingPlans, plansError, retryPlans, selectedPlan, choosePlan } = useSubscription()
   const { state: { organisation } } = useRegistration()
   const [selection, setChoice] = useState(null)
@@ -18,6 +18,24 @@ export function useSelectSubscription(preferredPlan) {
   const next = withPreferredPlan(registrationPaths.billing, preferredPlan?.code)
 
   useEffect(() => () => request.current?.abort(), [])
+
+  /**
+   * Starts the trial from a link, for testing and for direct navigation.
+   *
+   * Deliberately not a bypass: it calls the same eligibility endpoint and the
+   * same choosePlan as the button, so a link cannot open a trial the product
+   * would otherwise refuse. What it removes is the need to click through plan
+   * and billing, which is what made the trial unreachable while it was being
+   * built.
+   */
+  const autoTrial = useRef(false)
+  useEffect(() => {
+    if (!autoStartTrial || autoTrial.current || request.current) return
+    if (!organisation?.organisationId || loadingPlans || plans.length === 0) return
+    if (!plans.some(plan => plan.code === enterprisePlanCode)) return
+    autoTrial.current = true
+    void chooseTrial()
+  }, [autoStartTrial, organisation?.organisationId, loadingPlans, plans.length])
 
   function submit(event) {
     event.preventDefault()

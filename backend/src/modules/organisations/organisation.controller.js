@@ -25,6 +25,18 @@ export const getSubscription = asyncHandler(async (request, response) => {
   response.status(200).json(result)
 })
 
+/**
+ * Trial eligibility for this organisation.
+ *
+ * Read-only and available to any active member: knowing whether a trial can be
+ * started costs the organisation nothing. Starting the checkout is where the
+ * OWNER gate belongs, and it already has one.
+ */
+export const getTrialOffer = asyncHandler(async (request, response) => {
+  const result = await subscriptionService.getTrialOffer(request.organisation.id)
+  response.status(200).json(result)
+})
+
 export const setSubscription = asyncHandler(async (request, response) => {
   const selection = parsePlanSelection(request.body)
   const result = await subscriptionService.setSubscription(request.organisation.id, selection)
