@@ -1,6 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import FormActions from '../../../components/forms/FormActions.jsx'
-import BackButton from '../../../components/navigation/BackButton.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
@@ -31,7 +30,6 @@ export default function PaymentProcessingPage() {
   const expired = payment?.status === paymentStatuses.expired
   const failed = expired || payment?.status === paymentStatuses.failed || payment?.status === paymentStatuses.cancelled
   const confirmed = paymentVerified(payment)
-  const backTo = confirmed ? activationStatusPath(organisationId, paymentId) : registrationPaths.checkout
   const owned = organisation?.organisationId === organisationId
   const canRetry = owned && selectedPlan && billingCycle && !checking && !error && canRetryPayment(payment)
 
@@ -49,9 +47,6 @@ export default function PaymentProcessingPage() {
 
   return (
     <>
-      {owned && !signInRequired && <BackButton to={backTo} className="mb-4 inline-flex items-center gap-2">
-        <span aria-hidden="true">←</span> Back
-      </BackButton>}
       <h1 tabIndex={-1}>Payment status</h1>
       {checking && (
         <p className="mt-4 flex items-center gap-2 text-sm" role="status">

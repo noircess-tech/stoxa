@@ -3,7 +3,6 @@ import StepNavigation from '../../../components/navigation/StepNavigation.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import SubscriptionPlanCard from '../components/SubscriptionPlanCard.jsx'
 import { useSelectSubscription } from '../hooks/useSelectSubscription.js'
@@ -16,7 +15,6 @@ export default function PlanSelection({ preferredPlan }) {
   const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, setChoice, submit, chooseTrial, trialCheck } =
     useSelectSubscription(preferredPlan)
   const enterprise = chosenPlan?.code === enterprisePlanCode ? chosenPlan : null
-  const backTo = withPreferredPlan(registrationPaths.organisationSuccess, preferredPlan?.code)
 
   return (
     <>
@@ -57,7 +55,7 @@ export default function PlanSelection({ preferredPlan }) {
             <ErrorMessage className="mt-3">{trialCheck.error}</ErrorMessage>
           </Card>
         )}
-        <StepNavigation backTo={trialCheck.checking ? undefined : backTo}>
+        <StepNavigation>
           {plansError ? (
             <Button onClick={retryPlans}>Retry</Button>
           ) : (

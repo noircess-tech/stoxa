@@ -38,6 +38,7 @@ export const webRegistrationSteps = [
   ...registrationSteps,
   { id: 'billing', label: 'Billing cycle' },
   { id: 'checkout', label: 'Payment' },
+  { id: 'paymentStatus', label: 'Payment status' },
   { id: 'activation', label: 'Activation' },
 ]
 

@@ -14,7 +14,7 @@ export default function SubscriptionReviewPage({ preferredPlan }) {
       <p className="page-intro"><UserSeatIndicator users={selectedPlan.includedUsers} /> included with {selectedPlan.name}.</p>
       <div className="registration-form">
         <SubscriptionSummary plan={selectedPlan} cycle={billingCycle} trial={Boolean(trialOffer)} />
-        <StepNavigation backTo={withPreferredPlan(registrationPaths.billing, preferredPlan?.code)}>
+        <StepNavigation>
           <Button to={withPreferredPlan(registrationPaths.checkout, preferredPlan?.code)}>Continue to payment</Button>
         </StepNavigation>
       </div>

@@ -66,7 +66,7 @@ function RegistrationEntry() {
 }
 
 function organisationPageFor(page, state) {
-  if (state.organisation) return 'organisationSuccess'
+  if (state.organisation) return page === 'organisation' ? page : 'organisationSuccess'
   if (!state.organisationDraft) return 'organisation'
   if (page === 'organisation' && !state.submittingOrganisation) return page
   return 'organisationReview'
@@ -94,7 +94,7 @@ function RegistrationStep({ page }) {
     return <Navigate to={withPreferredPlan(registrationPaths[destination], preferredPlan?.code)} replace />
   }
 
-  const Screen = registrationScreens[page]
+  const Screen = page === 'organisation' && state.organisation ? OrganisationRegistrationSuccessPage : registrationScreens[page]
   return <Screen preferredPlan={preferredPlan} />
 }
 
@@ -126,7 +126,7 @@ function AppRoutes() {
           <Route path={passwordResetPaths.success} element={<PasswordResetSuccessPage />} />
         </Route>
       </>}
-      <Route element={<OnboardingLayout />}>
+      <Route element={<OnboardingLayout progress={<RegistrationStepper activeStep="paymentStatus" />} />}>
         <Route path={paymentStatusRoute} element={
           <OrganisationPreviewGuard><PaymentProcessingPage /></OrganisationPreviewGuard>
         } />

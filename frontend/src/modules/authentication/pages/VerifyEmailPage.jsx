@@ -16,13 +16,12 @@ export default function VerifyEmail({ preferredPlan }) {
   const { account, emailVerified, code, codeError, resendError, notice, pending, expiresIn, resendIn, verifyIn,
     moveAfterVerification, changeCode, checkCode, resendCode } = useVerifyEmail(focusCode)
   const organisationPath = withPreferredPlan(registrationPaths.organisation, preferredPlan?.code)
-  const accountPath = withPreferredPlan(registrationPaths.account, preferredPlan?.code)
   const motion = { duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }
   const appear = reduceMotion ? false : { opacity: 0, y: 8 }
 
   useEffect(() => {
     if (!emailVerified || !moveAfterVerification) return
-    const redirect = window.setTimeout(() => navigate(organisationPath, { replace: true }), 950)
+    const redirect = window.setTimeout(() => navigate(organisationPath), 950)
     return () => window.clearTimeout(redirect)
   }, [emailVerified, moveAfterVerification, navigate, organisationPath])
 
@@ -96,8 +95,7 @@ export default function VerifyEmail({ preferredPlan }) {
                   animate={{ opacity: 1, y: 0 }} transition={motion}>{notice}</m.p>}
               </div>
 
-              <div className="registration-actions flex-wrap">
-                <Link className="public-action public-action-secondary" to={accountPath}>Back</Link>
+              <div className="registration-actions justify-end flex-wrap">
                 <button className="public-action public-action-primary cursor-pointer disabled:cursor-default disabled:opacity-60"
                   type="submit" disabled={Boolean(pending) || expiresIn === 0 || verifyIn > 0}>
                   {pending === 'verify' ? 'Verifying…' : 'Verify email'}
