@@ -8,7 +8,7 @@ The trial summary displays the KES 0.00 subscription fee, 100% discount, selecte
 
 ## Returning to earlier onboarding steps
 
-Click a completed step in the onboarding tracker to revisit it. This includes Payment from the Payment Status page and Payment status from Activation. You can also use the browser’s Back control. Account and verified email details can be reviewed without recreating either. Organisation details stay editable before submission and open as a review afterward. Checkout retrieves the saved selection and existing attempt before exposing payment controls.
+Click the circled checkmark beside a completed step to revisit it. This includes Payment from the Payment Status page and Payment status from Activation. You can also use the browser’s Back control. Account and verified email details can be reviewed without recreating either. Organisation details stay editable before submission and open as a review afterward. Checkout retrieves the saved selection and existing attempt before exposing payment controls.
 
 - **Pending, processing or awaiting verification** opens a review of the same payment. The customer can check again or return to Payment Status.
 - **Failed, expired or cancelled** presents retry only after the latest backend status allows it. The submit handler rechecks the attempt immediately before initialization. Trial and cancelled attempts require explicit backend retry permission.
