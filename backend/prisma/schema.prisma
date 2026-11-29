@@ -399,6 +399,11 @@ model PaymentAttempt {
   /// Last provider error, for support. Never shown verbatim to a customer.
   failureReason String?
 
+  /// When the provider was last asked about this attempt. The status page polls
+  /// every few seconds; without this, every poll is a provider call and a single
+  /// payment produces hundreds of them.
+  lastCheckedAt DateTime?
+
   subscription Subscription @relation(fields: [subscriptionId], references: [id])
 
   @@unique([subscriptionId, idempotencyKey])
