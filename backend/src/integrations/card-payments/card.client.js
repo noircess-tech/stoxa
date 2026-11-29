@@ -83,3 +83,58 @@ export function initializeTransaction({ email, amountMinor, currency, reference,
 export function verifyTransaction(reference) {
   return call(`/transaction/verify/${encodeURIComponent(reference)}`)
 }
+
+/**
+ * Direct mobile money charge.
+ *
+ * The hosted checkout is a redirect: the customer leaves STOXA, and for mobile
+ * money Paystack shows a page rather than sending the prompt the checkout screen
+ * promises. A direct charge sends the STAN push to the phone while the customer
+ * stays on the page.
+ *
+ * The response is a state machine, not an outcome. `pay_offline` means the
+ * prompt is on its way and the customer must approve it; `send_otp` means the
+ * provider wants an OTP the card holder types. Neither is success. Only
+ * verification decides that, which is why nothing here marks an attempt paid.
+ */
+export function chargeMobileMoney({ email, amountMinor, currency, reference, phone, metadata }) {
+  return call('/charge', {
+    method: 'POST',
+    body: {
+      email,
+      amount: amountMinor,
+      currency,
+      reference,
+      mobile_money: {
+        phone,
+        // Paystack uses the provider slug to route the prompt. Safaricom is
+        // "mpesa" for Kenya.
+        provider: 'mpesa',
+      },
+      metadata,
+    },
+  })
+}
+
+/**
+ * Charge status.
+ *
+ * Polled by the status endpoint while a direct charge is in flight. Returns the
+ * same shape family as verifyTransaction, so reconciliation has one code path.
+ */
+export function chargeStatus(reference) {
+  return call(`/charge/${encodeURIComponent(reference)}`)
+}
+
+/**
+ * Submits the OTP for a charge that answered `send_otp`.
+ *
+ * Paystack requires the OTP before the prompt is sent, so a charge can stall
+ * here with nothing visible to the customer.
+ */
+export function submitChargeOtp({ reference, otp }) {
+  return call('/charge/submit_otp', {
+    method: 'POST',
+    body: { reference, otp },
+  })
+}

@@ -150,3 +150,40 @@ export async function getPaymentStatus(organisationId, paymentId, signal) {
 
   return normalizePayment(payment)
 }
+
+/**
+ * Supplies the OTP a direct charge is waiting on.
+ *
+ * Only mobile money uses this. Paystack sends the prompt after the code
+ * clears, so without it the charge stalls with nothing visible to the customer.
+ */
+export async function submitChargeOtp(organisationId, paymentId, otp, csrfToken) {
+  let response
+  try {
+    response = await postJson(
+      `${paymentsPath(organisationId)}/${encodeURIComponent(paymentId)}/otp`,
+      { otp },
+      { csrfToken, sessionRequired: true },
+    )
+  } catch {
+    throw new PaymentRequestError('We couldn’t confirm that code. Try again.', { unconfirmed: true })
+  }
+
+  const payment = await response.json().catch(() => null)
+  if (response.ok && validPayment(payment)) return normalizePayment(payment)
+
+  const { status } = response
+  if (status === 409 && payment?.code === 'PAYMENT_NOT_PENDING') {
+    throw new PaymentRequestError('That payment is no longer waiting for a code.', { status, code: payment.code })
+  }
+  if (status === 409 && payment?.code === 'OTP_NOT_REQUIRED') {
+    throw new PaymentRequestError('That payment does not need a code.', { status, code: payment.code })
+  }
+  if (status === 404) {
+    throw new PaymentRequestError('We couldn’t find that payment.', { status })
+  }
+  if (status === 400 || status === 422) {
+    throw new PaymentRequestError('Check the code and try again.', { status })
+  }
+  throw new PaymentRequestError('We couldn’t confirm that code. Try again.', { unconfirmed: true, status })
+}
