@@ -5,6 +5,7 @@ import {
   TRIAL_DURATION_MONTHS,
   TRIAL_PLAN_CODE,
   TRIAL_TERMS_VERSION,
+  TRIAL_VERIFICATION_AMOUNT_MINOR,
   assertCurrentOffer,
   buildTrialQuote,
   trialEndsAtFrom,
@@ -95,15 +96,28 @@ describe('trial quote', () => {
       error.code === 'TRIAL_VERIFICATION_UNAVAILABLE' && error.status === 501)
   })
 
-  it('charges nothing and offers only a card', () => {
+  it('charges the verification amount and offers only a card', () => {
     if (!trialEnabled()) return
     const result = trialQuote()
-    assert.equal(result.amountMinor, 0, 'a trial takes no payment')
     assert.equal(result.arrangement, 'ENTERPRISE_TRIAL')
     assert.deepEqual(result.methods.map((entry) => entry.method), ['CARD'],
-      'a card is the only method that can be verified without moving money')
-    assert.equal(result.trial.verification.mode, 'ZERO_AMOUNT')
-    assert.equal(result.trial.verification.amountMinor, 0)
+      'a card is the only method that can be verified without a prompt to approve')
+    assert.equal(result.trial.verification.mode, 'CHARGE_AND_REFUND')
+    assert.equal(result.trial.verification.amountMinor, TRIAL_VERIFICATION_AMOUNT_MINOR)
+  })
+
+  /**
+   * The verification amount is not a preference.
+   *
+   * Paystack's minimum card charge in Kenya is KES 3.00. A zero-amount charge
+   * cannot be created, so anything below this either fails at the provider or
+   * silently verifies nothing.
+   */
+  it("never quotes a verification below Paystack's Kenya card minimum", () => {
+    assert.equal(TRIAL_VERIFICATION_AMOUNT_MINOR, 300, 'KES 3.00 is the floor')
+    if (!trialEnabled()) return
+    assert.equal(trialQuote().amountMinor, 300,
+      'the amount charged must be the verification amount, not the subscription price')
   })
 
   it('quotes the price that applies when the trial ends', () => {

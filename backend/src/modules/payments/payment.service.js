@@ -11,7 +11,7 @@ import {
   submitChargeOtp,
 } from '../../integrations/card-payments/card.client.js'
 import { addBillingPeriod } from './billing-period.js'
-import { buildTrialQuote } from '../subscriptions/trial.catalogue.js'
+import { TRIAL_VERIFICATION_AMOUNT_MINOR, buildTrialQuote } from '../subscriptions/trial.catalogue.js'
 
 /**
  * How long a pending attempt stays payable.
@@ -128,6 +128,10 @@ function present(attempt) {
     amountMinor: attempt.amountMinor,
     currency: attempt.currency,
     status: attempt.status,
+    // The browser refuses a trial payment it cannot recognise, so the
+    // arrangement has to be in the response rather than inferred from the
+    // amount -- KES 3 is indistinguishable from a small sale.
+    arrangement: attempt.arrangement ?? 'PAID',
     reference: attempt.providerReference ?? attempt.id,
     createdAt: attempt.createdAt.toISOString(),
     expiresAt: attempt.expiresAt?.toISOString() ?? null,
@@ -161,12 +165,32 @@ function present(attempt) {
  * transaction and both could be approved.
  */
 export async function start(organisationId, accountEmail, input) {
-  const { plan, amountMinor } = amountFor(input.planCode, input.billingCycle)
+  const arrangement = input.arrangement ?? 'PAID'
+  const { plan, amountMinor: subscriptionMinor } = amountFor(input.planCode, input.billingCycle)
+
+  /**
+   * A trial charges the verification amount, not the subscription price.
+   *
+   * KES 3.00 is charged to prove the card exists and can be billed, and
+   * refunded afterwards. Pricing a trial from the plan would take a full year
+   * of Enterprise from someone who agreed to three shillings.
+   */
+  const amountMinor = arrangement === 'ENTERPRISE_TRIAL'
+    ? TRIAL_VERIFICATION_AMOUNT_MINOR
+    : subscriptionMinor
 
   // The customer's own confirmation of the price. If it does not match, stop:
   // charging the server total here would silently take more than they agreed to.
   if (input.expectedAmountMinor !== amountMinor) {
     throw conflict('PRICE_CHANGED', 'The subscription price changed. Review the updated price before paying.')
+  }
+
+  if (arrangement === 'ENTERPRISE_TRIAL' && input.method !== 'CARD') {
+    throw new AppError(
+      'TRIAL_VERIFICATION_UNAVAILABLE',
+      'The Enterprise trial can only be verified with a card.',
+      409,
+    )
   }
 
   const methodState = quoteMethods().find((entry) => entry.method === input.method)
@@ -198,6 +222,11 @@ export async function start(organisationId, accountEmail, input) {
   const attempt = await repository.createAttempt({
     subscriptionId: subscription.id,
     method: input.method,
+    // Recorded on the attempt, not inferred later. A zero-sum or KES 3 charge
+    // is indistinguishable from a broken paid attempt without it, and support
+    // cannot tell a verification from a sale by looking at the amount alone.
+    arrangement,
+    quoteId: input.quoteId,
     amountMinor,
     currency: CSS,
     idempotencyKey: input.idempotencyKey,

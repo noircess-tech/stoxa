@@ -1,6 +1,7 @@
 import Card from '../../../components/ui/Card.jsx'
 import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
+import { validAmount } from '../services/paymentApi.js'
 import { validDate } from '../../subscriptions/services/subscriptionLifecycle.js'
 
 const dateFormat = new Intl.DateTimeFormat('en-KE', { dateStyle: 'long', timeZone: 'Africa/Nairobi' })
@@ -13,13 +14,17 @@ export default function TrialPaymentSummary({ plan, billingCycle, offer, quote }
   const dates = quote?.trial
   const terms = dates?.offer.terms ?? offer.terms
   const recurring = dates ? formatKes(dates.recurringAmountMinor) : 'Awaiting confirmed pricing'
+  const verification = validAmount(dates?.verification?.amountMinor) ? dates.verification.amountMinor : null
   const details = [
     ['Plan', plan.name],
     ['Billing cycle', billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'],
     ['Standard subscription price', recurring],
     ['Trial duration', `${offer.durationMonths} calendar months`],
     ['Trial discount', `${offer.discountBps / 100}%`],
-    ['Subscription fee today', 'KES 0.00'],
+    // The verification charge is real money, so it is listed rather than hidden
+    // behind "KES 0.00". The summary must state what leaves the customer's card.
+    ['Card verification charge today', verification ? formatKes(verification) : 'Awaiting confirmed pricing'],
+    ['Refunded after verification', 'Full amount'],
     ...(trialDate(dates?.startAt) ? [['Trial starts', trialDate(dates.startAt)]] : []),
     ...(trialDate(dates?.expiresAt) ? [['Trial expires', trialDate(dates.expiresAt)]] : []),
     ['First scheduled billing date', trialDate(dates?.firstBillingAt) ?? 'Confirmed after activation'],

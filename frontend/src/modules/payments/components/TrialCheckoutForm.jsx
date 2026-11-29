@@ -32,7 +32,9 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
       planCode: quote.planCode,
       billingCycle: quote.billingCycle,
       method: paymentMethods.card,
-      expectedAmountMinor: 0,
+      // The customer is confirming the verification charge they were quoted,
+      // not a zero. Sending 0 would be refused by the server as a price change.
+      expectedAmountMinor: quote.trial.verification.amountMinor,
       quoteId: quote.quoteId,
       consent: { accepted: true, termsVersion },
     })
