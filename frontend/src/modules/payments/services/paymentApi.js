@@ -116,6 +116,18 @@ export async function startPayment(organisationId, request, csrfToken) {
     throw new PaymentRequestError('This method is unavailable for the selected amount. Check the available methods again.',
       { status, code: payment.code })
   }
+  if (payment?.code === 'PAYMENT_NOT_STARTED' && status === 409) {
+    /**
+     * The server reached the provider and was refused, so nothing was charged
+     * and there is nothing to look up. Marked confirmed-not-started rather than
+     * unconfirmed: an unconfirmed error keeps the same idempotency key, and
+     * replaying it would return the dead attempt instead of starting a new one.
+     */
+    throw new PaymentRequestError(
+      payment.message || 'We could not start that payment. Try again.',
+      { status, code: payment.code },
+    )
+  }
   if (status === 400 || status === 422) {
     throw new PaymentRequestError('Check your payment details and try again.', { status })
   }
