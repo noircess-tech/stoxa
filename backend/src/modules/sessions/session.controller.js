@@ -1,6 +1,6 @@
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { csrfTokenFor } from '../../middleware/csrf.js'
-import { clearSessionCookie } from '../authentication/session.cookie.js'
+import { clearSessionCookie, setSessionCookie } from '../authentication/session.cookie.js'
 import * as service from './session.service.js'
 
 /**
@@ -29,13 +29,24 @@ export const revoke = asyncHandler(async (request, response) => {
 })
 
 /**
- * Session renewal. Returns the new expiry and a CSRF token bound to the same
- * session token, which does not change — see the note in the service.
+ * Session renewal.
+ *
+ * The cookie is re-sent with the extended expiry. Without it the browser keeps
+ * the old `expires` and discards the cookie on the original schedule while the
+ * row lives on, so a user who kept working is signed out anyway. The token
+ * value is unchanged; only its expiry moves.
+ *
+ * `sessionExpiresAt` stays the field name the client reads. It is taken from
+ * the row the update returned rather than from the clock, so the client and the
+ * database cannot disagree.
  */
 export const refresh = asyncHandler(async (request, response) => {
-  const result = await service.refresh(request.session)
+  const { expiresAt } = await service.refresh(request.session)
+
+  setSessionCookie(response, request.session.token, expiresAt)
+
   response.status(200).json({
-    ...result,
+    sessionExpiresAt: expiresAt.toISOString(),
     csrfToken: csrfTokenFor(request.session.token),
   })
 })

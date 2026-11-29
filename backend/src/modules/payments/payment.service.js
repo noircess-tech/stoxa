@@ -47,7 +47,7 @@ export function quoteMethods() {
     if (!configured) {
       return { method, available: false, reason: 'Online payments are not configured yet.' }
     }
-    if (method === 'PESALINK') {
+    if (method === 'PESALINK' && !env.pesalinkEnabled) {
       // Kept off until the merchant has PesaLink enabled in Paystack. Flipping
       // this on before then would show bank details that cannot be paid.
       return { method, available: false, reason: 'PesaLink is not available yet.' }
