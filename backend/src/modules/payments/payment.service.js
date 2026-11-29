@@ -22,6 +22,17 @@ import { addBillingPeriod } from './billing-period.js'
  */
 const ATTEMPT_TTL_MS = 30 * 60 * 1000
 
+/**
+ * How stale a pending attempt may be before its status is re-checked with the
+ * provider.
+ *
+ * The status page polls every few seconds and each poll would otherwise be a
+ * provider call — hundreds of them over one attempt's lifetime, for a payment
+ * that almost always changes state less than a handful of times. Anything
+ * inside this window is answered from our own row.
+ */
+const RECONCILE_INTERVAL_MS = 10 * 1000
+
 const CSS = 'KES'
 
 /**
@@ -291,10 +302,10 @@ async function initializeWithProvider({ attempt, reference, amountMinor, account
 /**
  * Reads an attempt for the status page.
  *
- * A pending attempt is re-checked with the provider on every read, so a payment
- * approved in the Paystack window is confirmed even if the callback never
- * arrives. This is the only place a customer's money becomes a confirmed
- * subscription, and it depends on the provider's answer, not the browser's.
+ * A pending attempt is re-checked with the provider, so a payment approved in
+ * the Paystack window is confirmed even if the callback never arrives. This is
+ * the only place a customer's money becomes a confirmed subscription, and it
+ * depends on the provider's answer, not the browser's.
  */
 export async function status(paymentId, organisationId) {
   const attempt = await repository.findAttemptWithOrganisation(paymentId)
@@ -305,7 +316,19 @@ export async function status(paymentId, organisationId) {
     throw notFound('PAYMENT_NOT_FOUND', 'We could not find that payment.')
   }
 
+  /**
+   * A pending attempt is re-checked at most once per interval.
+   *
+   * The page polls every five seconds and every poll lands here. Asking the
+   * provider each time produced hundreds of calls for one payment, and the
+   * provider answers for a transaction the customer has not touched yet, so
+   * most of those calls say nothing new. Inside the window the answer comes
+   * from our own row.
+   */
   if (attempt.status === 'PENDING' && attempt.providerReference) {
+    const checkedAt = attempt.lastCheckedAt?.getTime() ?? 0
+    if (Date.now() - checkedAt < RECONCILE_INTERVAL_MS) return present(attempt)
+
     return reconcile(attempt)
   }
 
@@ -404,10 +427,26 @@ async function reconcile(attempt) {
     return present(confirmed)
   }
 
-  if (['failed', 'abandoned', 'reversed'].includes(providerStatus)) {
+  /**
+   * `abandoned` is not a failure.
+   *
+   * Paystack reports a transaction as abandoned as soon as it exists and has no
+   * completed charge — which is true of every transaction between `initialize`
+   * and the customer opening the popup. Treating it as terminal failed the
+   * payment seconds after it was created, before the customer could pay: they
+   * landed on the status page and it already said failed.
+   *
+   * It is the normal resting state of an unpaid attempt, so it is left pending
+   * and the expiry handles the case where the customer never returns.
+   */
+  if (['failed', 'reversed'].includes(providerStatus)) {
     const failed = await repository.markAttemptFailed(attempt.id, providerStatus.toUpperCase())
     return present(failed)
   }
+
+  // Still pending. The timestamp stops the next poll from asking again
+  // immediately, whatever the provider answered.
+  await repository.touchAttemptChecked(attempt.id)
 
   return present(attempt)
 }

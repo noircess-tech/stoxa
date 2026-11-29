@@ -18,6 +18,7 @@ const paymentSelect = {
   bankAccountNumber: true,
   bankNarration: true,
   failureReason: true,
+  lastCheckedAt: true,
 }
 
 /**
@@ -197,4 +198,16 @@ export function findAttemptByProviderReference(providerReference) {
       },
     })
     .then((row) => row && { ...row, billingCycle: row.subscription.billingCycle })
+}
+
+/**
+ * Records that the provider was just asked about this attempt.
+ *
+ * Written after a reconciliation, whatever the answer. A failed provider call
+ * still counts: retrying it on the very next poll is what produces a burst.
+ */
+export function touchAttemptChecked(paymentId) {
+  return prisma.paymentAttempt
+    .update({ where: { id: paymentId }, data: { lastCheckedAt: new Date() }, select: { id: true } })
+    .catch(() => null)
 }
