@@ -1,17 +1,16 @@
 import { Link } from 'react-router-dom'
 
 export default function StepIndicator({ label, number, current, complete, to, state }) {
-  const content = (
-    <>
-      <span className="step-number" aria-hidden="true">{complete ? '✓' : number}</span>
-      <span>{label}{complete && <span className="sr-only"> (completed)</span>}</span>
-    </>
-  )
+  const mark = complete ? '✓' : number
 
   return (
     <li aria-current={current ? 'step' : undefined} data-complete={complete}>
-      {to ? <Link className="registration-step-content registration-step-link" to={to} state={state}>{content}</Link> :
-        <span className="registration-step-content">{content}</span>}
+      {to ? (
+        <Link className="step-number" to={to} state={state} aria-label={label + ' (completed)'}>{mark}</Link>
+      ) : <span className="step-number" aria-hidden="true">{mark}</span>}
+      <span aria-hidden={to ? true : undefined}>
+        {label}{complete && !to && <span className="sr-only"> (completed)</span>}
+      </span>
     </li>
   )
 }
