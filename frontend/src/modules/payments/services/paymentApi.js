@@ -134,8 +134,15 @@ export async function startPayment(organisationId, request, csrfToken) {
   throw new PaymentRequestError(unknownPayment, { unconfirmed: true, status })
 }
 
-export async function getPaymentStatus(organisationId, paymentId, signal) {
-  const response = await getJson(`${paymentsPath(organisationId)}/${encodeURIComponent(paymentId)}`, {
+/**
+ * `immediate` asks the server to skip its poll throttle.
+ *
+ * Sent when the popup closes: a decline or a success has just happened and the
+ * customer is watching, so the answer cannot wait out the interval.
+ */
+export async function getPaymentStatus(organisationId, paymentId, signal, { immediate = false } = {}) {
+  const query = immediate ? '?check=now' : ''
+  const response = await getJson(`${paymentsPath(organisationId)}/${encodeURIComponent(paymentId)}${query}`, {
     signal,
     cache: 'no-store',
     sessionRequired: true,

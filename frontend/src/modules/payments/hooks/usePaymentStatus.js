@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getPaymentStatus, PaymentRequestError, paymentStatuses } from '../services/paymentApi.js'
 
 const pollIntervalMs = 5000
@@ -6,6 +6,9 @@ const pollIntervalMs = 5000
 export function usePaymentStatus(organisationId, paymentId) {
   const [result, setResult] = useState(null)
   const [refresh, setRefresh] = useState(0)
+  // Set by checkAgain so the next run skips the server's poll throttle. Consumed
+  // on use, so a later automatic poll goes back to the ordinary path.
+  const immediate = useRef(false)
 
   useEffect(() => {
     if (!organisationId || !paymentId) return
@@ -13,10 +16,18 @@ export function usePaymentStatus(organisationId, paymentId) {
     let timer
 
     async function check() {
+      const urgent = immediate.current
+      immediate.current = false
       try {
-        const payment = await getPaymentStatus(organisationId, paymentId, controller.signal)
+        const payment = await getPaymentStatus(organisationId, paymentId, controller.signal, { immediate: urgent })
         if (controller.signal.aborted) return
         setResult({ organisationId, paymentId, refresh, payment })
+        /**
+         * Only a pending attempt keeps polling. A failed or expired one is
+         * finished: continuing would keep asking the server about a payment
+         * nothing can change, and leave the customer on a screen that never
+         * settles.
+         */
         if (payment.status === paymentStatuses.pending) timer = window.setTimeout(check, pollIntervalMs)
       } catch (error) {
         if (controller.signal.aborted) return
@@ -44,6 +55,14 @@ export function usePaymentStatus(organisationId, paymentId) {
     checking: Boolean(paymentId && current?.refresh !== refresh),
     error: current?.refresh === refresh ? current.error : '',
     signInRequired: current?.refresh === refresh && current.signInRequired,
-    checkAgain: () => setRefresh(currentRefresh => currentRefresh + 1),
+    /**
+     * Re-checks now rather than waiting for the next poll. Used when the payment
+     * popup closes, where the provider already knows the outcome and the
+     * customer is watching the screen.
+     */
+    checkAgain: () => {
+      immediate.current = true
+      setRefresh(currentRefresh => currentRefresh + 1)
+    },
   }
 }
