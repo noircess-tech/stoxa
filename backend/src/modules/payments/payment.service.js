@@ -167,10 +167,26 @@ export async function start(organisationId, accountEmail, input) {
   try {
     await initializeWithProvider({ attempt, reference, amountMinor, accountEmail, organisationId, input })
   } catch (error) {
-    // The attempt row stays, marked FAILED, so a retry with the same key is
-    // answerable and support can see what the provider said.
+    // The attempt row stays, marked FAILED, so support can see what the
+    // provider said. It is not reusable: a FAILED attempt has no access code,
+    // so returning it to the client would look like a payment that cannot be
+    // paid. The client is told the attempt is finished, and its next press
+    // starts a new one.
     await repository.markAttemptFailed(attempt.id, error.code ?? 'PROVIDER_ERROR').catch(() => {})
-    throw error
+
+    /**
+     * A rejection from the provider means nothing was charged: it refused
+     * before any transaction existed. Reporting that as "unconfirmed" makes
+     * the client keep its idempotency key and replay it forever, and every
+     * replay returns the dead attempt. The 4xx keeps the client's retry
+     * honest -- it will submit again, and this time a new attempt is created.
+     */
+    throw new AppError(
+      'PAYMENT_NOT_STARTED',
+      error.message ?? 'We could not start that payment. Try again.',
+      409,
+      { details: { provider: error.details?.provider ?? 'paystack', reason: error.code ?? 'PROVIDER_ERROR' } },
+    )
   }
 
   const stored = await repository.findAttempt(attempt.id)
