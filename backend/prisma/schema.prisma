@@ -97,6 +97,12 @@ enum BillingCycle {
   ANNUAL
 }
 
+enum Arrangement {
+  PAID
+  ENTERPRISE_TRIAL
+  COMPLIMENTARY
+}
+
 enum SubscriptionStatus {
   PENDING_PAYMENT
   ACTIVE
@@ -355,6 +361,22 @@ model Subscription {
   currentPeriodEnd   DateTime?
   createdAt          DateTime           @default(now())
 
+  /// Which arrangement this subscription is: PAID, ENTERPRISE_TRIAL or
+  /// COMPLIMENTARY. Kept separate from `status` because a trial and a paid
+  /// subscription both move through PENDING_PAYMENT and ACTIVE, and reporting,
+  /// billing and revocation all need to tell them apart.
+  arrangement Arrangement @default(PAID)
+
+  /// Set on a trial that was granted after verifying a payment method. Stored
+  /// rather than derived because the offering and its terms are a record of
+  /// what the organisation agreed to, not a value to recompute later.
+  trialOfferId        String?
+  trialTermsVersion   String?
+  trialEndsAt         DateTime?
+  trialCancelledAt    DateTime?
+  /// The attempt that verified the payment method, when one was needed.
+  verificationPaymentId String?
+
   organisation Organisation     @relation(fields: [organisationId], references: [id])
   plan         SubscriptionPlan @relation(fields: [planId], references: [id])
   payments     PaymentAttempt[]
@@ -364,12 +386,21 @@ model Subscription {
 
 model PaymentAttempt {
   id                String        @id @default(cuid())
-  subscriptionId    String
+  /// Nullable: a payment can be recorded before a subscription exists -- a
+  /// trial whose verification debit is taken first, for example. Requiring one
+  /// forced a junk subscription row to be created just to hold the attempt.
+  subscriptionId    String?
   method            PaymentMethod
   status            PaymentStatus @default(PENDING)
   amountMinor       Int
   currency          String
   idempotencyKey    String
+  /// What was agreed when the payment started. A zero-amount trial
+  /// verification cannot be told apart from a broken paid attempt without it.
+  arrangement       Arrangement @default(PAID)
+  /// The quote the customer consented to. A payment is only valid against the
+  /// terms it was quoted, so this is checked rather than trusted.
+  quoteId           String?
   providerReference String?
   confirmedAt       DateTime?
   createdAt         DateTime      @default(now())

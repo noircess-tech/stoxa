@@ -13,19 +13,32 @@ export const billingCycles = ['MONTHLY', 'ANNUAL']
 
 const phonePattern = /^\+?[\d ()-]+$/
 
+const quoteArrangements = ['PAID', 'ENTERPRISE_TRIAL']
+
+/**
+ * A quote request.
+ *
+ * `arrangement` is absent on the paid checkout that shipped first, so its
+ * absence means PAID rather than an error. That keeps an older client working
+ * against a newer API instead of failing it for a parameter it never sent.
+ */
 export function parseQuoteQuery(query) {
   const planCode = typeof query.planCode === 'string' ? query.planCode.trim().toUpperCase() : ''
   const billingCycle = typeof query.billingCycle === 'string' ? query.billingCycle.trim().toUpperCase() : ''
+  const arrangement = typeof query.arrangement === 'string' ? query.arrangement.trim().toUpperCase() : 'PAID'
+  const offerId = typeof query.offerId === 'string' ? query.offerId.trim() : ''
 
   const fields = {}
   if (!findPlan(planCode)) fields.planCode = 'Choose one of the available plans.'
   if (!billingCycles.includes(billingCycle)) fields.billingCycle = 'Choose monthly or annual billing.'
+  if (!quoteArrangements.includes(arrangement)) fields.arrangement = 'Choose a valid payment arrangement.'
+  if (arrangement === 'ENTERPRISE_TRIAL' && !offerId) fields.offerId = 'A trial quote needs the offer being accepted.'
 
   if (Object.keys(fields).length > 0) {
     throw new AppError('VALIDATION_FAILED', 'Check the highlighted fields.', 400, { details: fields })
   }
 
-  return { planCode, billingCycle }
+  return { planCode, billingCycle, arrangement, offerId: offerId || null }
 }
 
 /**

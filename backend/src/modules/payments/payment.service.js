@@ -11,6 +11,7 @@ import {
   submitChargeOtp,
 } from '../../integrations/card-payments/card.client.js'
 import { addBillingPeriod } from './billing-period.js'
+import { buildTrialQuote } from '../subscriptions/trial.catalogue.js'
 
 /**
  * How long a pending attempt stays payable.
@@ -85,7 +86,9 @@ export function quoteMethods() {
   })
 }
 
-export function quote({ planCode, billingCycle }) {
+export function quote({ planCode, billingCycle, arrangement = 'PAID', offerId = null }) {
+  if (arrangement === 'ENTERPRISE_TRIAL') return trialQuote({ planCode, billingCycle, offerId })
+
   const { plan, amountMinor } = amountFor(planCode, billingCycle)
 
   return {
@@ -94,8 +97,20 @@ export function quote({ planCode, billingCycle }) {
     billingCycle,
     amountMinor,
     currency: CSS,
+    arrangement: 'PAID',
     methods: quoteMethods(),
   }
+}
+
+/**
+ * The quote for an Enterprise trial.
+ *
+ * The rules live in the trial catalogue so they can be tested without pulling
+ * in the database; this only supplies the price that applies once it ends.
+ */
+function trialQuote({ planCode, billingCycle, offerId }) {
+  const { amountMinor } = amountFor(planCode, billingCycle)
+  return buildTrialQuote({ planCode, billingCycle, offerId, amountMinor, methods: quoteMethods() })
 }
 
 /**
@@ -428,9 +443,20 @@ async function reconcile(attempt) {
     const periodStart = confirmedAt
     const periodEnd = addBillingPeriod(periodStart, attempt.billingCycle)
 
-    await repository
-      .activateSubscription(attempt.subscriptionId, { periodStart, periodEnd })
-      .catch(() => {})
+    /**
+     * A confirmed attempt does not always own a subscription.
+     *
+     * Trial verification confirms a card before any subscription exists, and a
+     * subscription is nullable on the attempt for exactly that case. Activating
+     * an undefined id would throw inside the catch and leave the payment
+     * confirmed with nothing activated, which looks identical to a failed
+     * activation when someone reads the logs later.
+     */
+    if (attempt.subscriptionId) {
+      await repository
+        .activateSubscription(attempt.subscriptionId, { periodStart, periodEnd })
+        .catch(() => {})
+    }
 
     return present(confirmed)
   }
