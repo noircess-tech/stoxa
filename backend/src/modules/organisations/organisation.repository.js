@@ -140,7 +140,10 @@ function ensurePlan(tx, plan) {
  * cannot reset a subscription that is already active — the service refuses that
  * case before it gets here.
  */
-export function saveSubscriptionSelection(organisationId, plan, billingCycle) {
+export function saveSubscriptionSelection(organisationId, plan, billingCycle, selection = {}) {
+  const arrangement = selection.arrangement ?? 'PAID'
+  const trialOfferId = arrangement === 'ENTERPRISE_TRIAL' ? selection.offerId : null
+
   return prisma.$transaction(async (tx) => {
     const planRow = await ensurePlan(tx, plan)
 
@@ -151,9 +154,29 @@ export function saveSubscriptionSelection(organisationId, plan, billingCycle) {
         planId: planRow.id,
         billingCycle,
         status: 'PENDING_PAYMENT',
+        arrangement,
+        trialOfferId,
       },
-      update: { planId: planRow.id, billingCycle },
-      select: { billingCycle: true, status: true },
+      /**
+       * The arrangement is written on update as well as create.
+       *
+       * A returning customer who already saved a paid selection and then takes
+       * the trial would otherwise keep PAID, and the checkout would price the
+       * trial as a subscription. Clearing the trial columns on the way back to
+       * PAID matters for the same reason in reverse: a stale trialOfferId next
+       * to arrangement PAID describes an agreement that no longer exists.
+       */
+      update: {
+        planId: planRow.id,
+        billingCycle,
+        arrangement,
+        trialOfferId,
+        trialTermsVersion: arrangement === 'ENTERPRISE_TRIAL' ? selection.termsVersion ?? null : null,
+      },
+      select: {
+        billingCycle: true, status: true, arrangement: true, trialOfferId: true,
+        trialTermsVersion: true, trialEndsAt: true,
+      },
     })
 
     const onboarding = await tx.onboardingProgress.update({

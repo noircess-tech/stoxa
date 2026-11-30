@@ -107,14 +107,21 @@ export async function saveSubscriptionSelection(organisationId, planCode, billin
     throw new Error(unavailable, { cause })
   }
   const result = await response.json().catch(() => null)
-  const selection = parseSavedSelection(result)
-  if (!response.ok || result?.organisationId !== organisationId || !selection || selection.plan.code !== planCode ||
-      selection.billingCycle !== billingCycle || selection.arrangement !== (trialOffer ? arrangements.trial : arrangements.paid) ||
-      (trialOffer && selection.trialOffer?.offerId !== trialOffer.offerId)) {
+  /**
+   * The trial offer is taken from the response, not from the request.
+   *
+   * The server is the authority on which terms were stored, so it echoes them
+   * back. Reading the request's copy instead would only ever confirm that the
+   * client agreed with itself.
+   */
+  const saved = parseSavedSelection(result)
+  if (!response.ok || result?.organisationId !== organisationId || !saved || saved.plan.code !== planCode ||
+      saved.billingCycle !== billingCycle || saved.arrangement !== (trialOffer ? arrangements.trial : arrangements.paid) ||
+      (trialOffer && saved.trialOffer?.offerId !== trialOffer.offerId)) {
     if (response.status === 401 || response.status === 403) {
       throw new Error('Sign in again to save your subscription.')
     }
     throw new Error(unavailable)
   }
-  return selection
+  return saved
 }

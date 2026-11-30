@@ -1,7 +1,7 @@
 import { conflict, notFound } from '../../utils/AppError.js'
 import * as repository from './organisation.repository.js'
 import { findPlan, publicPlan, totalMinorFor } from './organisation.subscription.validation.js'
-import { TRIAL_PLAN_CODE, trialOffer } from '../subscriptions/trial.catalogue.js'
+import { TRIAL_PLAN_CODE, TRIAL_TERMS_VERSION, assertCurrentOffer, trialOffer } from '../subscriptions/trial.catalogue.js'
 
 /**
  * The plan and billing cycle chosen for an organisation.
@@ -61,15 +61,44 @@ export async function setSubscription(organisationId, selection) {
   }
 
   const plan = findPlan(selection.planCode)
+  const trial = selection.arrangement === 'ENTERPRISE_TRIAL'
+  if (trial) {
+    /**
+     * The offer id is re-checked against the catalogue, not trusted.
+     *
+     * Without this a client could store a trial against terms that were never
+     * offered -- an old offer id, or one from before the switch was turned off.
+     * assertCurrentOffer throws when the trial is not currently available, so a
+     * disabled trial cannot be saved by replaying a stale request.
+     */
+    assertCurrentOffer(selection.offerId)
+    if (plan.code !== TRIAL_PLAN_CODE) {
+      throw conflict('TRIAL_INELIGIBLE', 'The Enterprise trial is only offered on Enterprise.')
+    }
+  }
+
   const { subscription, onboarding } = await repository.saveSubscriptionSelection(
     organisationId,
     plan,
     selection.billingCycle,
+    trial
+      ? { arrangement: selection.arrangement, offerId: selection.offerId, termsVersion: TRIAL_TERMS_VERSION }
+      : { arrangement: 'PAID' },
   )
 
   return {
     organisationId,
     ...present(plan, subscription.billingCycle, subscription.status),
+    /**
+     * The arrangement is returned so the client can confirm what was stored.
+     *
+     * The client refuses a saved selection whose arrangement differs from the
+     * one it sent, and that check is only meaningful if the server echoes the
+     * field back. It previously omitted it, so a trial silently saved as PAID
+     * passed validation and the mismatch surfaced much later, as the wrong price.
+     */
+    arrangement: subscription.arrangement,
+    trialOffer: trial ? trialOffer() : null,
     onboarding: {
       nextStep: onboarding.nextStep,
       completedAt: onboarding.completedAt?.toISOString() ?? null,

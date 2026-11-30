@@ -134,6 +134,22 @@ describe('trial quote', () => {
     assert.throws(() => trialQuote({ planCode: 'STARTER' }), (error) => error.code === 'TRIAL_INELIGIBLE')
   })
 
+  it('shows the customer the same verification charge the server will take', async () => {
+    /**
+     * Two constants in two codebases: the plan card tells the customer what
+     * will be charged, the server decides what is charged. They drifted once --
+     * the card said KES 0.00 while the checkout charged three shillings -- so
+     * they are pinned together here rather than trusted to stay in step.
+     */
+    const lifecycle = await readFile(
+      new URL('../../../frontend/src/modules/subscriptions/services/subscriptionLifecycle.js', import.meta.url),
+      'utf8')
+    const match = lifecycle.match(/export const trialVerificationAmountMinor = (\d+)/)
+    assert.ok(match, 'the checkout must export the verification amount it displays')
+    assert.equal(Number(match[1]), TRIAL_VERIFICATION_AMOUNT_MINOR,
+      'the amount the customer is shown must equal the amount the server charges')
+  })
+
   it('offers only the card, even when other methods are configured', () => {
     if (!trialEnabled()) return
     // A trial verifies a card without moving money. Offering M-PESA or PesaLink

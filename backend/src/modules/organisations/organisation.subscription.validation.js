@@ -15,6 +15,15 @@ import { planCatalogue } from '../subscription/plan.catalog.js'
 const planCodes = planCatalogue.map((plan) => plan.code)
 const billingCycles = ['MONTHLY', 'ANNUAL']
 
+/**
+ * The arrangements a client may ask to be saved.
+ *
+ * COMPLIMENTARY is deliberately absent: complimentary access is granted by an
+ * administrator, so accepting it here would let any OWNER award themselves a
+ * free subscription by editing one string in a request body.
+ */
+const selectableArrangements = ['PAID', 'ENTERPRISE_TRIAL']
+
 export function findPlan(planCode) {
   return planCatalogue.find((plan) => plan.code === planCode) ?? null
 }
@@ -27,6 +36,18 @@ export function parsePlanSelection(body) {
   const planCode = typeof body.planCode === 'string' ? body.planCode.trim().toUpperCase() : ''
   const billingCycle = typeof body.billingCycle === 'string' ? body.billingCycle.trim().toUpperCase() : ''
 
+  /**
+   * The arrangement the client asked for, and the offer it was quoting.
+   *
+   * Both have to be read here. This function decides what survives into the
+   * saved selection, and it used to keep only planCode and billingCycle -- so a
+   * trial selection was accepted, silently rewritten to PAID, and came back to
+   * the client as a full-price subscription. The checkout then showed the
+   * annual Enterprise price instead of the three shillings it should charge.
+   */
+  const arrangement = typeof body.arrangement === 'string' ? body.arrangement.trim().toUpperCase() : 'PAID'
+  const offerId = typeof body.offerId === 'string' ? body.offerId.trim() : null
+
   const fields = {}
 
   if (!planCodes.includes(planCode)) {
@@ -35,12 +56,22 @@ export function parsePlanSelection(body) {
   if (!billingCycles.includes(billingCycle)) {
     fields.billingCycle = 'Choose monthly or annual billing.'
   }
+  if (!selectableArrangements.includes(arrangement)) {
+    fields.arrangement = 'Choose a supported subscription arrangement.'
+  }
+  if (arrangement === 'ENTERPRISE_TRIAL' && !offerId) {
+    // A trial without the offer it was quoted would be accepted at whatever the
+    // terms happen to be later. The offer id is the record of what was agreed.
+    fields.offerId = 'Start the trial again to confirm its terms.'
+  }
 
   if (Object.keys(fields).length > 0) {
     throw new AppError('VALIDATION_FAILED', 'Check the highlighted fields.', 400, { details: fields })
   }
 
-  return { planCode, billingCycle }
+  return arrangement === 'ENTERPRISE_TRIAL'
+    ? { planCode, billingCycle, arrangement, offerId }
+    : { planCode, billingCycle, arrangement }
 }
 
 /**
