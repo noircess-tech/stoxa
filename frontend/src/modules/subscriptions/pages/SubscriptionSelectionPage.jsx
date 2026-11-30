@@ -6,7 +6,7 @@ import Spinner from '../../../components/ui/Spinner.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import SubscriptionPlanCard from '../components/SubscriptionPlanCard.jsx'
 import { useSelectSubscription } from '../hooks/useSelectSubscription.js'
-import { enterprisePlanCode, trialMonths } from '../services/subscriptionLifecycle.js'
+import { enterprisePlanCode, trialMonths, trialVerificationAmountMinor } from '../services/subscriptionLifecycle.js'
 import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles, getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
@@ -15,6 +15,14 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
   const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, setChoice, submit, chooseTrial, trialCheck } =
     useSelectSubscription(preferredPlan, { autoStartTrial })
   const enterprise = chosenPlan?.code === enterprisePlanCode ? chosenPlan : null
+  /**
+   * The verification charge, not zero.
+   *
+   * Paystack's minimum card charge in Kenya is KES 3.00, so a trial cannot cost
+   * nothing to start. This card said "at KES 0.00" while the checkout went on to
+   * charge three shillings, which is a promise the payment screen then breaks.
+   */
+  const trialVerificationKes = formatKes(trialVerificationAmountMinor)
 
   return (
     <>
@@ -42,7 +50,8 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
           <Card as="section" surface="raised" aria-labelledby="enterprise-trial-title">
             <h2 id="enterprise-trial-title" className="font-bold text-heading">Enterprise Pack free trial</h2>
             <p className="mt-2 text-sm leading-relaxed">
-              Try all included Enterprise modules and seats for {trialMonths} calendar months at KES 0.00.
+              Try all included Enterprise modules and seats for {trialMonths} calendar months.
+              We charge {trialVerificationKes} to verify your card and refund it, so the trial itself costs nothing.
               One trial per eligible organisation. A verified payment method and recurring billing consent are required.
             </p>
             <p className="mt-2 text-sm">

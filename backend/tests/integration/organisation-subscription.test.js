@@ -18,7 +18,45 @@ describe('plan selection parsing', () => {
     assert.deepEqual(parsePlanSelection({ planCode: 'growth', billingCycle: 'annual' }), {
       planCode: 'GROWTH',
       billingCycle: 'ANNUAL',
+      arrangement: 'PAID',
     })
+  })
+
+  /**
+   * The trial used to be accepted and then quietly turned into a paid
+   * selection: this function kept only planCode and billingCycle, so the
+   * arrangement the client sent was dropped and the checkout priced five months
+   * of Enterprise as a subscription instead of the three shillings it charges to
+   * verify the card.
+   */
+  it('keeps the trial arrangement and the offer it was quoted', () => {
+    assert.deepEqual(
+      parsePlanSelection({ planCode: 'ENTERPRISE', billingCycle: 'ANNUAL', arrangement: 'enterprise_trial', offerId: 'enterprise-trial-2026-11' }),
+      { planCode: 'ENTERPRISE', billingCycle: 'ANNUAL', arrangement: 'ENTERPRISE_TRIAL', offerId: 'enterprise-trial-2026-11' },
+    )
+  })
+
+  it('rejects a trial that names no offer', () => {
+    assert.throws(
+      () => parsePlanSelection({ planCode: 'ENTERPRISE', billingCycle: 'MONTHLY', arrangement: 'ENTERPRISE_TRIAL' }),
+      (error) => error.status === 400 && 'offerId' in error.details,
+    )
+  })
+
+  it('refuses a complimentary arrangement from a customer', () => {
+    assert.throws(
+      () => parsePlanSelection({ planCode: 'ENTERPRISE', billingCycle: 'MONTHLY', arrangement: 'COMPLIMENTARY' }),
+      (error) => error.status === 400 && 'arrangement' in error.details,
+      'complimentary access is granted by an administrator, never requested by a client',
+    )
+  })
+
+  it('ignores an offer id on a paid selection', () => {
+    assert.deepEqual(
+      parsePlanSelection({ planCode: 'GROWTH', billingCycle: 'MONTHLY', arrangement: 'PAID', offerId: 'enterprise-trial-2026-11' }),
+      { planCode: 'GROWTH', billingCycle: 'MONTHLY', arrangement: 'PAID' },
+      'a stale offer on a paid plan must not be carried into the saved row',
+    )
   })
 
   it('rejects a plan code that is not in the catalogue', () => {

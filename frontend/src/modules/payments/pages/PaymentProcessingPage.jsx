@@ -31,10 +31,29 @@ export default function PaymentProcessingPage() {
   const failed = expired || payment?.status === paymentStatuses.failed || payment?.status === paymentStatuses.cancelled
   const confirmed = paymentVerified(payment)
   const owned = organisation?.organisationId === organisationId
-  const canRetry = owned && selectedPlan && billingCycle && !checking && !error && canRetryPayment(payment)
+  /**
+   * A trial retry restarts the trial, not a paid payment.
+   *
+   * The billing cycle of a trial is chosen on the trial's own checkout, and the
+   * arrangement is held in the client's draft. Requiring selectedPlan and
+   * billingCycle here disabled the only route back after an expired attempt,
+   * because a trial never saved a billing cycle -- so "Retry payment" was
+   * missing from exactly the page that needs it.
+   */
+  const canRetry = owned && !checking && !error && canRetryPayment(payment) &&
+    (trial ? Boolean(selectedPlan) : Boolean(selectedPlan && billingCycle))
 
   function retryPayment() {
-    navigate(registrationPaths.checkout)
+    /**
+     * A retry of a trial goes back to the plan page, not straight to checkout.
+     *
+     * The trial terms live in this tab's draft, and a direct reload of the
+     * checkout would put it back into its paid branch -- the same way the trial
+     * was lost the first time. The plan page re-asks the server for eligibility
+     * and rebuilds the draft from the offer the server is currently standing
+     * behind, so a retry cannot reuse terms that have since been withdrawn.
+     */
+    navigate(trial ? registrationPaths.plan : registrationPaths.checkout)
   }
 
   async function simulate(status) {
@@ -59,8 +78,10 @@ export default function PaymentProcessingPage() {
           {trial ? <TrialPaymentMilestones trial={trial} /> : <PaymentStatusIndicator status={payment.status} />}
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className="text-sm">{trial ? 'Subscription fee' : 'Amount'}</dt>
-              <dd className="font-semibold text-heading">{trial ? 'KES 0.00' : formatKes(payment.amountMinor)}</dd>
+              <dt className="text-sm">{trial ? 'Card verification charge' : 'Amount'}</dt>
+              <dd className="font-semibold text-heading">
+                {trial ? formatKes(trial.verificationAmountMinor) : formatKes(payment.amountMinor)}
+              </dd>
             </div>
             <div>
               <dt className="text-sm">Payment method</dt>
