@@ -135,6 +135,51 @@ export function findSubscriptionByOrganisation(organisationId) {
 }
 
 /**
+ * Grants the Enterprise trial a verified card payment paid for.
+ *
+ * Separate from activateSubscription because it is a different outcome, not a
+ * variant of one. A paid subscription becomes ACTIVE and runs until it is
+ * cancelled; a trial becomes ACTIVE_TRIAL, ends on a date fixed at this moment,
+ * and remembers the attempt that earned it. Folding the two together would have
+ * made a KES 3.00 verification indistinguishable from a 39,999 shilling sale in
+ * the one table billing reads.
+ *
+ * `trialEndsAt` is computed by the caller from the terms the customer accepted,
+ * not here: the number of months is a property of the offer, and reading it at
+ * the point of the write would silently extend an old trial onto new terms.
+ *
+ * Written as one transaction, and the onboarding step moves with it -- a granted
+ * trial whose onboarding still says COMPLETE_PAYMENT sends the customer back to
+ * a payment screen for access they already have.
+ */
+export function activateTrial(subscriptionId, { trialEndsAt, trialOfferId, trialTermsVersion, verificationPaymentId }) {
+  return prisma.$transaction(async (tx) => {
+    const subscription = await tx.subscription.update({
+      where: { id: subscriptionId },
+      data: {
+        arrangement: 'ENTERPRISE_TRIAL',
+        status: 'ACTIVE_TRIAL',
+        trialOfferId,
+        trialTermsVersion,
+        trialEndsAt,
+        verificationPaymentId,
+        currentPeriodStart: new Date(),
+        currentPeriodEnd: trialEndsAt,
+      },
+      select: { id: true, organisationId: true, status: true, arrangement: true, trialEndsAt: true },
+    })
+
+    await tx.onboardingProgress.update({
+      where: { organisationId: subscription.organisationId },
+      data: { nextStep: 'COMPLETE', completedAt: new Date() },
+      select: { nextStep: true },
+    })
+
+    return subscription
+  })
+}
+
+/**
  * Activation after a verified payment.
  *
  * One transaction: a subscription marked ACTIVE whose onboarding still sits at

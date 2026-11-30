@@ -45,8 +45,16 @@ function parseSavedSelection(selection) {
   if (!validPlanDetails(selection?.plan) || !Object.values(billingCycles).includes(selection.billingCycle)) return null
   const arrangement = selection.arrangement ?? arrangements.paid
   if (arrangement === arrangements.paid) return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement }
+  /**
+   * A saved trial selection comes back as TRIAL_PENDING, not ENTERPRISE_TRIAL.
+   *
+   * The server reserves ENTERPRISE_TRIAL for a trial that a verified charge has
+   * actually granted. Reading only that value here would reject every genuine
+   * saved selection and surface it as "we couldn't save your plan", on a save
+   * that succeeded.
+   */
   const trialOffer = parseTrialOffer(selection.trialOffer)
-  if (arrangement !== arrangements.trial || selection.plan.code !== enterprisePlanCode || !trialOffer) return null
+  if (arrangement !== arrangements.trialPending || selection.plan.code !== enterprisePlanCode || !trialOffer) return null
   return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement, trialOffer }
 }
 
@@ -101,6 +109,14 @@ export async function saveSubscriptionSelection(organisationId, planCode, billin
   let response
   try {
     const body = { planCode, billingCycle }
+    /**
+     * The intent sent is "a trial", not a specific stored value.
+     *
+     * The server maps that to TRIAL_PENDING on selection and promotes it to
+     * ENTERPRISE_TRIAL only on a verified charge. Sending the granted value here
+     * would ask the server to mark a trial as running before any card existed --
+     * the bug this whole change is undoing.
+     */
     if (trialOffer) Object.assign(body, { arrangement: arrangements.trial, offerId: trialOffer.offerId })
     response = await postJson(subscriptionPath(organisationId), body, { csrfToken, sessionRequired: true })
   } catch (cause) {
@@ -116,7 +132,8 @@ export async function saveSubscriptionSelection(organisationId, planCode, billin
    */
   const saved = parseSavedSelection(result)
   if (!response.ok || result?.organisationId !== organisationId || !saved || saved.plan.code !== planCode ||
-      saved.billingCycle !== billingCycle || saved.arrangement !== (trialOffer ? arrangements.trial : arrangements.paid) ||
+      saved.billingCycle !== billingCycle ||
+      saved.arrangement !== (trialOffer ? arrangements.trialPending : arrangements.paid) ||
       (trialOffer && saved.trialOffer?.offerId !== trialOffer.offerId)) {
     if (response.status === 401 || response.status === 403) {
       throw new Error('Sign in again to save your subscription.')

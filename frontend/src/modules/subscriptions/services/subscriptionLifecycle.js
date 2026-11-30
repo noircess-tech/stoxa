@@ -1,6 +1,15 @@
 export const arrangements = {
   paid: 'PAID',
   trial: 'ENTERPRISE_TRIAL',
+  /**
+   * The trial is chosen but no card has been verified yet.
+   *
+   * Distinct from `trial`, which means a trial is running. The server writes
+   * this on selection and promotes it to ENTERPRISE_TRIAL only when a charge
+   * confirms, so the two must not be treated as the same thing here: a saved
+   * selection is pending, and a granted trial is not.
+   */
+  trialPending: 'TRIAL_PENDING',
   complimentary: 'COMPLIMENTARY',
 }
 
