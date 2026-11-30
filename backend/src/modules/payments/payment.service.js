@@ -159,6 +159,8 @@ function present(attempt) {
   }
 
   if (attempt.arrangement === 'ENTERPRISE_TRIAL') view.trial = trialView(attempt)
+  // A failed verification does not consume the trial; pending/confirmed charges cannot be retried.
+  if (view.trial) view.retryAllowed = ['FAILED', 'CANCELLED', 'EXPIRED'].includes(attempt.status)
 
   return view
 }
@@ -206,8 +208,8 @@ function trialView(attempt) {
     verificationStatus,
     verificationMode: 'CHARGE_AND_REFUND',
     verificationAmountMinor: attempt.amountMinor,
-    activationStatus: status === 'CONFIRMED' && granted ? 'ACTIVE' : 'PENDING',
-    organisationStatus: granted ? 'ACTIVE' : 'PENDING',
+    activationStatus: granted ? 'ACTIVE' : status === 'CONFIRMED' ? 'PENDING' : 'NOT_STARTED',
+    organisationStatus: granted ? 'ACTIVE' : status === 'CONFIRMED' ? 'PENDING' : 'NOT_STARTED',
     refundStatus: null,
   }
 }
@@ -592,7 +594,10 @@ async function reconcile(attempt) {
    * and the expiry handles the case where the customer never returns.
    */
   if (['failed', 'reversed'].includes(providerStatus)) {
-    const failed = await repository.markAttemptFailed(attempt.id, providerStatus.toUpperCase())
+    // Support-only detail: never expose provider text verbatim in the browser.
+    const reason = [data?.gateway_response, data?.message]
+      .find(value => typeof value === 'string' && value.trim())?.trim() ?? providerStatus.toUpperCase()
+    const failed = await repository.markAttemptFailed(attempt.id, reason.slice(0, 200))
     return present(failed)
   }
 
