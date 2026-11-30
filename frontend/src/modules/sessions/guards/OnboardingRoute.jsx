@@ -4,10 +4,10 @@ import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { accountPaths, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, paymentStatusRoute, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
+import { accountPaths, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, organisationWorkspaceRoute, paymentStatusRoute, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
-import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
+import { isDirectWorkspacePreview, isOnboardingPreview, isSitePreview } from '../../onboarding-preview/previewConfig.js'
 import { getOnboardingResume } from '../../organisation-onboarding/services/onboardingResume.js'
 import SessionExpiryDialog from '../components/SessionExpiryDialog.jsx'
 import { useSession } from '../hooks/useSession.js'
@@ -17,7 +17,7 @@ import { sessionExpiredEvent } from '../services/sessionEvents.js'
 const protectedPaths = [
   registrationPaths.organisation, registrationPaths.organisationReview, registrationPaths.organisationSuccess,
   registrationPaths.plan, registrationPaths.billing, registrationPaths.planReview, registrationPaths.checkout,
-  paymentStatusRoute, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, accountPaths.sessions, accountPaths.subscription,
+  paymentStatusRoute, activationStatusRoute, complimentaryActivationRoute, organisationWorkspaceRoute, accountPaths.sessions, accountPaths.subscription,
 ]
 
 function isRegistrationEntry(pathname) {
@@ -31,9 +31,13 @@ function resumeDestination(path, returnTo) {
   if (returnTo?.pathname === accountPaths.subscription && matchPath(organisationDashboardRoute, path)) return accountPaths.subscription
   if (returnTo?.pathname === registrationPaths.planReview && path === registrationPaths.checkout) return registrationPaths.planReview
   if (returnTo?.pathname === registrationPaths.checkout && matchPath(paymentStatusRoute, path)) return registrationPaths.checkout
-  if (returnTo?.pathname !== path) return path
+  const requestedPath = returnTo?.pathname
+  const workspace = matchPath(organisationDashboardRoute, path)
+  const requestedWorkspace = typeof requestedPath === 'string' && matchPath(organisationWorkspaceRoute, requestedPath)
+  const sameWorkspace = workspace && requestedWorkspace && workspace.params.organisationId === requestedWorkspace.params.organisationId
+  if (requestedPath !== path && !sameWorkspace) return path
   return {
-    pathname: path,
+    pathname: requestedPath,
     search: typeof returnTo.search === 'string' && returnTo.search.startsWith('?') ? returnTo.search : '',
     hash: typeof returnTo.hash === 'string' && returnTo.hash.startsWith('#') ? returnTo.hash : '',
   }
@@ -101,7 +105,8 @@ export default function OnboardingRoute({ children }) {
   const signInPage = pathname === publicPaths.signIn
   const protectedPage = protectedPaths.some(path => matchPath(path, pathname))
   const registrationReview = isRegistrationEntry(pathname) && location.state?.registrationReview === true
-  const enabled = !isOnboardingPreview && (signInPage || protectedPage || registrationReview)
+  const enabled = (!isOnboardingPreview || isDirectWorkspacePreview || (isSitePreview && signInPage)) &&
+    (signInPage || protectedPage || registrationReview)
   const session = useSession(enabled)
   const [dismissedExpiry, setDismissedExpiry] = useState(null)
   const returnTo = useMemo(() => protectedPage || registrationReview ? {

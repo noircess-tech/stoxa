@@ -71,13 +71,19 @@ const icons = {
   ),
 }
 
+export function ModuleGlyph({ icon }) {
+  return (
+    <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {icons[icon]}
+    </svg>
+  )
+}
+
 export default function ModuleIcon({ icon }) {
   return (
     <span className="public-inset grid size-11 shrink-0 place-items-center rounded-control text-heading" aria-hidden="true">
-      <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
-        strokeLinecap="round" strokeLinejoin="round">
-        {icons[icon]}
-      </svg>
+      <ModuleGlyph icon={icon} />
     </span>
   )
 }

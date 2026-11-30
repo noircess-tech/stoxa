@@ -6,7 +6,8 @@ import process from 'node:process'
 const baseURL = 'http://127.0.0.1:5181'
 
 export default defineConfig({
-  testDir: './tests',
+  testDir: '.',
+  testMatch: ['**/tests/*.spec.js', '**/src/modules/workspace/tests/*.test.jsx'],
   outputDir: join(tmpdir(), 'stoxa-frontend-test-results'),
   workers: 2,
   timeout: 60_000,

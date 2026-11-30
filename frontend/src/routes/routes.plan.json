@@ -105,7 +105,7 @@
       },
       {
         "path": "/organisations/:organisationId/dashboard",
-        "page": "modules/organisation-dashboard/pages/OrganisationDashboard.jsx"
+        "page": "modules/workspace/pages/home/HomePage.jsx"
       }
     ],
     "account": [

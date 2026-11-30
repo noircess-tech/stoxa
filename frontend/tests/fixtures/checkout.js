@@ -3,6 +3,7 @@ import { URL } from 'node:url'
 import { previewPlans } from '../../../shared/onboarding/plans.mjs'
 
 export const organisationId = 'test-organisation'
+export const trialVerification = { mode: 'CHARGE_AND_REFUND', amountMinor: 300 }
 const plans = previewPlans.map(({ modules, ...plan }) => ({
   ...plan, currency: 'KES', annualDiscountBps: 2000,
   moduleCodes: modules.map(name => name.toUpperCase().replaceAll(' ', '_')),
@@ -91,13 +92,13 @@ export async function mockCheckout(page, options = {}) {
       const total = standardTotal(planCode, billingCycle)
       const trial = url.searchParams.get('arrangement') === 'ENTERPRISE_TRIAL'
       return json({
-        planCode, billingCycle, currency: 'KES', amountMinor: trial ? 0 : total,
+        planCode, billingCycle, currency: 'KES', amountMinor: trial ? trialVerification.amountMinor : total,
         methods: [{ method: 'CARD', available: !trial || state.verificationSupported }],
         ...(trial ? {
           arrangement: 'ENTERPRISE_TRIAL', quoteId: 'quoted-trial',
           trial: {
             offer, recurringAmountMinor: total, firstBillingAt: '2027-05-04T07:00:00.000Z',
-            verification: state.verificationSupported ? { mode: 'ZERO_AMOUNT', amountMinor: 0 } :
+            verification: state.verificationSupported ? trialVerification :
               { mode: 'UNAVAILABLE', amountMinor: null },
           },
         } : {}),
@@ -115,7 +116,7 @@ export async function mockCheckout(page, options = {}) {
           arrangement: 'ENTERPRISE_TRIAL', retryAllowed: false,
           trial: {
             verificationStatus: 'AWAITING_CHECKOUT', activationStatus: 'NOT_STARTED', organisationStatus: 'NOT_STARTED',
-            verificationMode: 'ZERO_AMOUNT', verificationAmountMinor: 0,
+            verificationMode: trialVerification.mode, verificationAmountMinor: trialVerification.amountMinor,
           },
         } : {}),
       }

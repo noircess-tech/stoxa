@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mockCheckout, offer, organisationId, savedSelection } from './fixtures/checkout.js'
+import { mockCheckout, offer, organisationId, savedSelection, trialVerification } from './fixtures/checkout.js'
 
 const checkoutPath = '/onboarding/checkout'
 const dashboardPath = '/organisations/' + organisationId + '/dashboard'
@@ -31,7 +31,8 @@ test('eligible Enterprise trial has an annual quote and requires explicit billin
   const api = await mockCheckout(page, { delayStart: 150 })
   await choosePlan(page, { trial: true, annual: true })
   await expect(page.getByText('5 calendar months', { exact: true })).toBeVisible()
-  await expect(page.getByText('KES 0.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('Card verification charge today', { exact: true })).toBeVisible()
+  await expect(page.getByText('KES 3', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 383,990.40', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('4 May 2027', { exact: true })).toBeVisible()
   const consent = page.getByRole('checkbox')
@@ -47,7 +48,7 @@ test('eligible Enterprise trial has an annual quote and requires explicit billin
   await expect(page.getByRole('heading', { name: 'Payment status', exact: true })).toBeVisible()
   expect(api.starts).toHaveLength(1)
   expect(api.starts[0]).toMatchObject({
-    arrangement: 'ENTERPRISE_TRIAL', expectedAmountMinor: 0, billingCycle: 'ANNUAL',
+    arrangement: 'ENTERPRISE_TRIAL', expectedAmountMinor: trialVerification.amountMinor, billingCycle: 'ANNUAL',
     consent: { accepted: true, termsVersion: offer.terms.version },
   })
   expect(api.starts[0].idempotencyKey).toBeTruthy()
@@ -154,9 +155,12 @@ test('interrupted trial checkout preserves the selected arrangement and refuses 
     step: 'COMPLETE_PAYMENT',
     selection: savedSelection('ENTERPRISE', 'ANNUAL', true),
     attempt: {
-      paymentId: 'saved-trial', method: 'CARD', status: 'PROCESSING', amountMinor: 0, currency: 'KES',
+      paymentId: 'saved-trial', method: 'CARD', status: 'PROCESSING', amountMinor: trialVerification.amountMinor, currency: 'KES',
       arrangement: 'ENTERPRISE_TRIAL', retryAllowed: false,
-      trial: { verificationStatus: 'PENDING', activationStatus: 'NOT_STARTED', organisationStatus: 'NOT_STARTED' },
+      trial: {
+        verificationStatus: 'PENDING', activationStatus: 'NOT_STARTED', organisationStatus: 'NOT_STARTED',
+        verificationMode: trialVerification.mode, verificationAmountMinor: trialVerification.amountMinor,
+      },
     },
   })
   await page.goto(checkoutPath)
@@ -290,9 +294,12 @@ test('failed trial verification and refund status are rendered without enabling 
   const api = await mockCheckout(page, {
     step: 'COMPLETE_PAYMENT', selection: savedSelection('ENTERPRISE', 'MONTHLY', true),
     attempt: {
-      paymentId: 'failed-trial', method: 'CARD', status: 'FAILED', amountMinor: 0, currency: 'KES',
+      paymentId: 'failed-trial', method: 'CARD', status: 'FAILED', amountMinor: trialVerification.amountMinor, currency: 'KES',
       arrangement: 'ENTERPRISE_TRIAL', retryAllowed: false,
-      trial: { verificationStatus: 'FAILED', activationStatus: 'NOT_STARTED', organisationStatus: 'NOT_STARTED', refundStatus: 'PENDING' },
+      trial: {
+        verificationStatus: 'FAILED', activationStatus: 'NOT_STARTED', organisationStatus: 'NOT_STARTED',
+        verificationMode: trialVerification.mode, verificationAmountMinor: trialVerification.amountMinor, refundStatus: 'PENDING',
+      },
     },
   })
   await page.goto('/onboarding/payment/' + organisationId + '/failed-trial')

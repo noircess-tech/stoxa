@@ -1,7 +1,6 @@
 import { getJson } from '../../../services/apiClient.js'
 import { getOrganisationOnboarding } from '../../organisation-onboarding/services/organisationApi.js'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
-
 import { arrangements, nonEmptyString, subscriptionStatusLabels } from '../../subscriptions/services/subscriptionLifecycle.js'
 
 const unavailable = 'We couldn’t load the workspace details. Try again in a moment.'

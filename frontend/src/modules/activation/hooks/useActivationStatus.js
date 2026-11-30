@@ -1,7 +1,7 @@
 import { useOnboardingProgress } from '../../organisation-onboarding/hooks/useOnboardingProgress.js'
 import { usePaymentStatus } from '../../payments/hooks/usePaymentStatus.js'
 import { paymentVerified } from '../../payments/services/paymentApi.js'
-import { useSubscriptionDetails } from '../../subscriptions/hooks/useSubscriptionDetails.js'
+import { useWorkspaceData } from '../../workspace/hooks/useWorkspaceData.js'
 
 const workspaceSteps = new Set(['ORGANISATION_PROFILE', 'BUSINESS_LOCATIONS', 'MODULE_CONFIGURATION', 'TEAM_INVITATIONS', 'REVIEW_SETUP'])
 
@@ -15,7 +15,7 @@ export function useActivationStatus(organisationId, paymentId) {
   const ready = step === 'COMPLETE' && (organisationStatus == null || organisationStatus === 'ACTIVE') &&
     (!trial || trial.activationStatus === 'ACTIVE')
   const preparing = workspaceSteps.has(step) || trial?.activationStatus === 'PENDING' || trial?.organisationStatus === 'PENDING'
-  const { workspace } = useSubscriptionDetails(ready ? organisationId : undefined)
+  const { workspace } = useWorkspaceData(ready ? organisationId : undefined)
 
   return { paymentStatus, confirmed, ready, preparing, completed: ready ? 3 : preparing ? 2 : 1,
     checking: onboarding.checking || paymentStatus.checking, unavailable: onboarding.unavailable, checkAgain: () => {
