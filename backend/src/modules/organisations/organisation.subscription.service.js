@@ -137,7 +137,19 @@ export async function getTrialOffer(organisationId) {
     return { eligible: false, reason: 'This organisation already has an active subscription.' }
   }
 
-  if (subscription?.arrangement === 'ENTERPRISE_TRIAL') {
+  /**
+   * "Already used" means a trial actually ran, not one that was chosen.
+   *
+   * The test is the granted arrangement, never TRIAL_PENDING. Reading the
+   * pending mark here is what turned Start Free Trial into a one-shot button:
+   * selecting the trial wrote the same value this check refused, so the first
+   * press disabled every later one.
+   *
+   * A running trial also has a trialEndsAt, which is set at activation and at
+   * no other time. Requiring it keeps a half-written row from permanently
+   * disqualifying an organisation that never got a trial.
+   */
+  if (subscription?.arrangement === 'ENTERPRISE_TRIAL' && subscription.trialEndsAt) {
     return { eligible: false, reason: 'This organisation has already used its Enterprise trial.' }
   }
 

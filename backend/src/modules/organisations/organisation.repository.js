@@ -141,8 +141,18 @@ function ensurePlan(tx, plan) {
  * case before it gets here.
  */
 export function saveSubscriptionSelection(organisationId, plan, billingCycle, selection = {}) {
-  const arrangement = selection.arrangement ?? 'PAID'
-  const trialOfferId = arrangement === 'ENTERPRISE_TRIAL' ? selection.offerId : null
+  /**
+   * Choosing a trial and being on one are different arrangements.
+   *
+   * The value written here is TRIAL_PENDING, never ENTERPRISE_TRIAL. Writing the
+   * latter meant a selection granted access that no card had paid for, and it
+   * made the eligibility check refuse the trial being started -- it read the
+   * same value as "this organisation has already used its trial". ENTERPRISE_TRIAL
+   * is now set only when a verified card charge activates the trial.
+   */
+  const arrangement = selection.arrangement === 'ENTERPRISE_TRIAL' ? 'TRIAL_PENDING' : (selection.arrangement ?? 'PAID')
+  const pendingTrial = arrangement === 'TRIAL_PENDING'
+  const trialOfferId = pendingTrial ? selection.offerId : null
 
   return prisma.$transaction(async (tx) => {
     const planRow = await ensurePlan(tx, plan)
@@ -171,7 +181,7 @@ export function saveSubscriptionSelection(organisationId, plan, billingCycle, se
         billingCycle,
         arrangement,
         trialOfferId,
-        trialTermsVersion: arrangement === 'ENTERPRISE_TRIAL' ? selection.termsVersion ?? null : null,
+        trialTermsVersion: pendingTrial ? selection.termsVersion ?? null : null,
       },
       select: {
         billingCycle: true, status: true, arrangement: true, trialOfferId: true,
