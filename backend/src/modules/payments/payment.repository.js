@@ -22,6 +22,14 @@ const paymentSelect = {
   bankNarration: true,
   failureReason: true,
   lastCheckedAt: true,
+  /**
+   * Whether the trial was actually granted.
+   *
+   * The status of a verification charge is not the same as the state of the
+   * trial it paid for: the charge can confirm while activation fails, and
+   * present() has to tell those apart or it reports access that does not exist.
+   */
+  subscription: { select: { arrangement: true, trialEndsAt: true } },
 }
 
 /**
