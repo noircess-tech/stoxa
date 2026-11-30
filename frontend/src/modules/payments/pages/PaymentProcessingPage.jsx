@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import FormActions from '../../../components/forms/FormActions.jsx'
+import BackButton from '../../../components/navigation/BackButton.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
@@ -11,10 +12,10 @@ import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisa
 import PaymentErrorMessage from '../components/PaymentErrorMessage.jsx'
 import PaymentReference from '../components/PaymentReference.jsx'
 import PaymentStatusIndicator from '../components/PaymentStatusIndicator.jsx'
+import TrialPaymentMilestones, { OrganisationPaymentMilestone } from '../components/TrialPaymentMilestones.jsx'
 import RetryPaymentButton from '../components/RetryPaymentButton.jsx'
-import { clearSavedPayment } from '../hooks/useCheckout.js'
 import { usePaymentStatus } from '../hooks/usePaymentStatus.js'
-import { paymentMethodLabels, paymentStatuses } from '../services/paymentApi.js'
+import { canRetryPayment, paymentInProgress, paymentMethodLabels, paymentStatuses, paymentVerified } from '../services/paymentApi.js'
 import PaymentFailedPage from './PaymentFailedPage.jsx'
 import PaymentPendingPage from './PaymentPendingPage.jsx'
 import PaymentSuccessPage from './PaymentSuccessPage.jsx'
@@ -25,15 +26,17 @@ export default function PaymentProcessingPage() {
   const { selectedPlan, billingCycle } = useSubscription()
   const { payment, checking, error, signInRequired, checkAgain } = usePaymentStatus(organisationId, paymentId)
   const navigate = useNavigate()
+  const trial = payment?.trial
   const pending = payment?.status === paymentStatuses.pending
   const expired = payment?.status === paymentStatuses.expired
-  const retryable = expired || payment?.status === paymentStatuses.failed
-  const confirmed = payment?.status === paymentStatuses.confirmed
-  const canRetry = organisation?.organisationId === organisationId && selectedPlan && billingCycle
+  const failed = expired || payment?.status === paymentStatuses.failed || payment?.status === paymentStatuses.cancelled
+  const confirmed = paymentVerified(payment)
+  const backTo = confirmed ? activationStatusPath(organisationId, paymentId) : registrationPaths.checkout
+  const owned = organisation?.organisationId === organisationId
+  const canRetry = owned && selectedPlan && billingCycle && !checking && !error && canRetryPayment(payment)
 
   function retryPayment() {
-    clearSavedPayment(organisationId, paymentId)
-    navigate(registrationPaths.checkout, { replace: true })
+    navigate(registrationPaths.checkout)
   }
 
   async function simulate(status) {
@@ -46,6 +49,9 @@ export default function PaymentProcessingPage() {
 
   return (
     <>
+      {owned && !signInRequired && <BackButton to={backTo} className="mb-4 inline-flex items-center gap-2">
+        <span aria-hidden="true">←</span> Back
+      </BackButton>}
       <h1 tabIndex={-1}>Payment status</h1>
       {checking && (
         <p className="mt-4 flex items-center gap-2 text-sm" role="status">
@@ -55,11 +61,11 @@ export default function PaymentProcessingPage() {
       <PaymentErrorMessage className="mt-4">{error}</PaymentErrorMessage>
       {payment && (
         <Card surface="inset" className="mt-6">
-          <PaymentStatusIndicator status={payment.status} />
+          {trial ? <TrialPaymentMilestones trial={trial} /> : <PaymentStatusIndicator status={payment.status} />}
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className="text-sm">Amount</dt>
-              <dd className="font-semibold text-heading">{formatKes(payment.amountMinor)}</dd>
+              <dt className="text-sm">{trial ? 'Subscription fee' : 'Amount'}</dt>
+              <dd className="font-semibold text-heading">{trial ? 'KES 0.00' : formatKes(payment.amountMinor)}</dd>
             </div>
             <div>
               <dt className="text-sm">Payment method</dt>
@@ -67,9 +73,15 @@ export default function PaymentProcessingPage() {
             </div>
             <PaymentReference paymentId={payment.paymentId} reference={payment.reference} />
           </dl>
-          {pending && <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} />}
-          {retryable && <PaymentFailedPage expired={expired} />}
-          {confirmed && <PaymentSuccessPage />}
+          {pending && (!trial || trial.verificationStatus === 'AWAITING_CHECKOUT') &&
+            <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} statusChecking={checking || Boolean(error)} />}
+          {!trial && failed && <PaymentFailedPage expired={expired} cancelled={payment.status === paymentStatuses.cancelled} />}
+          {!trial && payment.status === paymentStatuses.processing && (
+            <p role="status" className="mt-3 flex items-center gap-2 text-sm"><Spinner label={null} /> Waiting for Paystack to finish processing the payment.</p>
+          )}
+          {!trial && confirmed && (payment.organisationStatus ? <div className="mt-4">
+            <OrganisationPaymentMilestone status={payment.organisationStatus} />
+          </div> : <PaymentSuccessPage />)}
         </Card>
       )}
       <FormActions className="flex-wrap">
@@ -84,9 +96,9 @@ export default function PaymentProcessingPage() {
                 <Button variant="secondary" onClick={() => simulate(paymentStatuses.expired)}>Simulate expiry</Button>
               </>
             )}
-            {retryable && <RetryPaymentButton onRetry={retryPayment} canRetry={canRetry} />}
-            {(pending || error) && <Button variant="secondary" disabled={checking} onClick={checkAgain}>Check again</Button>}
-            {confirmed && <Button to={activationStatusPath(organisationId, paymentId)}>Continue to activation</Button>}
+            {canRetry && <RetryPaymentButton onRetry={retryPayment} canRetry />}
+            {(paymentInProgress(payment) || error || trial) && <Button variant="secondary" disabled={checking} onClick={checkAgain}>Check again</Button>}
+            {confirmed && !error && <Button to={activationStatusPath(organisationId, paymentId)}>Continue to activation</Button>}
           </>
         )}
       </FormActions>

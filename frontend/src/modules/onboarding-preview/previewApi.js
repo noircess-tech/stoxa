@@ -1,9 +1,13 @@
 import { annualDiscountPercent, previewPlans } from '../../../../shared/onboarding/plans.mjs'
 import { paymentMethods, paymentStatuses } from '../payments/services/paymentApi.js'
 import { billingCycles, getSubscriptionPrice } from '../subscriptions/utils/pricingFormatter.js'
-import { previewCode } from './previewConfig.js'
+import {
+  isDirectWorkspacePreview, isSitePreview, previewCode, sampleAccount, sampleOrganisation, sampleWorkspaceId,
+} from './previewConfig.js'
 
 const authPath = '/api/auth/organisation'
+const recoveryPath = authPath + '/password-reset/'
+const sampleOrganisationPath = '/api/organisations/' + sampleWorkspaceId
 const workspaceReadyAfterMs = 7000
 const plans = previewPlans.map(({ code, name, monthlyPriceMinor, includedUsers, modules }) => ({
   code,
@@ -16,6 +20,9 @@ const plans = previewPlans.map(({ code, name, monthlyPriceMinor, includedUsers, 
 }))
 
 let challenge
+let resetChallenge
+let resetToken
+let demoPassword = sampleAccount.password
 let organisationId
 let organisationDetails
 let subscription
@@ -43,16 +50,95 @@ function paymentQuote(planCode, billingCycle) {
   }
 }
 
+function newChallenge() {
+  return { id: crypto.randomUUID(), expiresAt: Date.now() + 10 * 60_000 }
+}
+
+function challengeResponse({ id, expiresAt }, fields = {}) {
+  return Response.json({ challengeId: id, expiresAt: new Date(expiresAt).toISOString(), ...fields }, { status: 202 })
+}
+
 function issueChallenge() {
-  challenge = { id: crypto.randomUUID(), expiresAt: Date.now() + 10 * 60_000 }
+  challenge = newChallenge()
+  return challengeResponse(challenge, { nextStep: 'VERIFY_EMAIL' })
+}
+
+function sampleSession() {
+  const { firstName, lastName, email, phoneNumber } = sampleAccount
   return Response.json({
-    challengeId: challenge.id,
-    expiresAt: new Date(challenge.expiresAt).toISOString(),
-    nextStep: 'VERIFY_EMAIL',
-  }, { status: 202 })
+    account: { firstName, lastName, email, phoneNumber },
+    emailVerified: true,
+    accountStatus: 'ACTIVE',
+    organisationId: sampleWorkspaceId,
+    organisationName: sampleOrganisation.name,
+    csrfToken: 'preview-session',
+  })
+}
+
+function readWorkspacePreview(path) {
+  if (path === authPath + '/session') return sampleSession()
+  if (path === sampleOrganisationPath + '/onboarding') {
+    return Response.json({ nextStep: 'COMPLETE', payment: null })
+  }
+  if (path === sampleOrganisationPath + '/workspace') {
+    const plan = plans.find(candidate => candidate.code === 'GROWTH')
+    return Response.json({
+      organisation: { id: sampleWorkspaceId, ...sampleOrganisation },
+      subscription: {
+        planName: plan.name,
+        status: 'ACTIVE',
+        billingCycle: billingCycles.monthly,
+        includedUsers: plan.includedUsers,
+        moduleCodes: plan.moduleCodes,
+      },
+    })
+  }
+  return Response.json({ message: 'This action is unavailable in the workspace preview.' }, { status: 404 })
+}
+
+function recoverPreviewPassword(action, data) {
+  if (action === 'request' || (action === 'resend' && resetChallenge?.id === data.challengeId)) {
+    resetChallenge = newChallenge()
+    resetToken = null
+    return challengeResponse(resetChallenge)
+  }
+  if (action === 'verify') {
+    if (!resetChallenge || resetChallenge.expiresAt <= Date.now()) return new Response(null, { status: 410 })
+    if (resetChallenge.id !== data.challengeId || data.code !== previewCode) return new Response(null, { status: 400 })
+    resetToken = newChallenge()
+    resetChallenge = null
+    return Response.json({ resetToken: resetToken.id, expiresAt: new Date(resetToken.expiresAt).toISOString() })
+  }
+  if (action === 'complete') {
+    if (!resetToken || resetToken.id !== data.resetToken || resetToken.expiresAt <= Date.now()) {
+      return new Response(null, { status: 410 })
+    }
+    demoPassword = data.password
+    resetToken = null
+    return new Response(null, { status: 204 })
+  }
+  return new Response(null, { status: 400 })
 }
 
 export async function previewRequest(method, path, data) {
+  if (isDirectWorkspacePreview && method === 'GET') return readWorkspacePreview(path)
+  if (isDirectWorkspacePreview) return Response.json({ message: 'The workspace preview uses a sample organisation.' }, { status: 405 })
+
+  if (isSitePreview) {
+    if (method === 'GET' && path.startsWith(sampleOrganisationPath + '/')) return readWorkspacePreview(path)
+    if (method === 'GET' && path === authPath + '/session') return new Response(null, { status: 401 })
+    if (method === 'POST' && path === authPath + '/login') {
+      return data.email.toLowerCase() === sampleAccount.email && data.password === demoPassword
+        ? sampleSession() : new Response(null, { status: 401 })
+    }
+    if (method === 'POST' && path.startsWith(recoveryPath)) {
+      return recoverPreviewPassword(path.slice(recoveryPath.length), data)
+    }
+    if (method === 'POST' && ['/api/public/contact', '/api/public/waitlist'].includes(path)) {
+      return Response.json({ status: 'received' }, { status: 202 })
+    }
+  }
+
   if (method === 'POST' && path === authPath + '/signup') {
     organisationId = undefined
     organisationDetails = undefined

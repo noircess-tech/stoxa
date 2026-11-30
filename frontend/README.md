@@ -81,11 +81,15 @@ Use the existing organisation HttpOnly cookie for the routes below. The web send
 - `GET /api/auth/organisation/sessions` returns `{ sessions: [...] }` scoped to the signed-in account. Each entry has `id` and `current` (true on exactly one entry), with optional `deviceName`, `createdAt`, `lastSeenAt`, and `expiresAt`. Timestamps use ISO 8601. Return public session identifiers and omit credentials and token hashes.
 - `POST /api/auth/organisation/sessions/{id}/revoke` ends another session owned by the signed-in account. Return `204` on success. Validate ownership on the server and use logout to end the current session.
 
-## Local onboarding preview
+## Local web preview
 
-Run `npm run dev` in the frontend directory from the VS Code terminal, then open `http://localhost:5173/preview/onboarding`. The sample walkthrough covers account registration, checkout, activation, and the organisation dashboard. Preview requests run in the browser and reset when you restart the walkthrough.
+Run `npm run dev:preview` from the frontend directory in the VS Code terminal. The browser opens `http://127.0.0.1:5173/preview`. If Vite is already running on that port, open the same link.
 
-Keep sample data and simulated requests behind Vite's `import.meta.env.DEV` guard. Production builds exclude the preview.
+- **Public website** opens the landing page, information pages, contact form and sample sign-in.
+- **Organisation onboarding** starts with sample details and walks through email verification, plan selection, simulated payment and activation.
+- **Organisation workspace** opens a sample Growth workspace directly. Use Apps to compare included and unavailable applications.
+
+Use **Preview menu** to switch views. The sample forms and sign-in use browser-only data. Refreshing an in-progress sample registration resets it. Workspace appearance and favourites persist in the browser. Production builds exclude the preview.
 
 ## Organisation dashboard integration
 

@@ -5,7 +5,7 @@ import PaymentErrorMessage from './PaymentErrorMessage.jsx'
 
 let popup
 
-export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate }) {
+export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate, verification = false, disabled = false }) {
   const [opening, setOpening] = useState(false)
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
   const [error, setError] = useState('')
@@ -18,7 +18,7 @@ export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate }) {
   }, [])
 
   async function openCheckout() {
-    if (launch.current || awaitingConfirmation || !accessCode) return
+    if (disabled || launch.current || awaitingConfirmation || !accessCode) return
     const attempt = {}
     launch.current = attempt
     setOpening(true)
@@ -60,12 +60,13 @@ export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate }) {
         <img src={import.meta.env.BASE_URL + 'logo.svg'} alt="STOXA" width={150} height={43} className="h-auto w-24" />
       </span>
       <div>
-        <h2 className="text-lg font-bold text-heading">Secure card payment</h2>
-        <p className="mt-1 text-sm leading-relaxed">Enter your card details in the secure popup. Your payment status will update here once it’s verified.</p>
+        <h2 className="text-lg font-bold text-heading">{verification ? 'Secure card verification' : 'Secure card payment'}</h2>
+        <p className="mt-1 text-sm leading-relaxed">{verification ? 'Use the secure Paystack popup to verify your card. STOXA will check the result with Paystack.' :
+          'Enter your card details in the secure popup. Your payment status will update here once it’s verified.'}</p>
       </div>
-      {awaitingConfirmation ? <p className="text-sm" role="status">Waiting for payment confirmation…</p> : accessCode && (
-        <Button disabled={opening} onClick={openCheckout}>
-          {opening ? 'Paystack checkout open…' : 'Pay by card'}
+      {awaitingConfirmation ? <p className="text-sm" role="status">Waiting for Paystack confirmation…</p> : accessCode && (
+        <Button disabled={disabled || opening} onClick={openCheckout}>
+          {opening ? 'Paystack checkout open…' : verification ? 'Open Paystack verification' : 'Pay by card'}
         </Button>
       )}
       <PaymentErrorMessage>{error}</PaymentErrorMessage>

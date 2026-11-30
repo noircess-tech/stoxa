@@ -1,8 +1,9 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  accountPaths, activationStatusRoute, legalPaths, organisationDashboardRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
+  accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
   registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import { AuthProvider } from './context/AuthContext.jsx'
@@ -15,6 +16,7 @@ import PasswordResetLayout from './layouts/PasswordResetLayout.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import RegistrationLayout from './layouts/RegistrationLayout.jsx'
 import OnboardingStatusPage from './modules/activation/pages/OnboardingStatusPage.jsx'
+import ComplimentaryActivationPage from './modules/activation/pages/ComplimentaryActivationPage.jsx'
 import ForgotPasswordPage from './modules/authentication/pages/ForgotPasswordPage.jsx'
 import LoginPage from './modules/authentication/pages/LoginPage.jsx'
 import PasswordResetSuccessPage from './modules/authentication/pages/PasswordResetSuccessPage.jsx'
@@ -30,8 +32,7 @@ import NotFoundPage from './modules/landing/pages/NotFoundPage.jsx'
 import PricingPage from './modules/landing/pages/PricingPage.jsx'
 import { legalDocuments } from './modules/legal/data/legalDocuments.js'
 import LegalDocumentPage from './modules/legal/pages/LegalDocumentPage.jsx'
-import { isOnboardingPreview, previewBase } from './modules/onboarding-preview/previewConfig.js'
-import OrganisationDashboard from './modules/organisation-dashboard/pages/OrganisationDashboard.jsx'
+import { isOnboardingPreview, isPreviewHub, isSitePreview, previewRouterBase } from './modules/onboarding-preview/previewConfig.js'
 import RegistrationStepper from './modules/organisation-onboarding/components/OnboardingStepper.jsx'
 import { useRegistration } from './modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
 import OrganisationRegistrationPage from './modules/organisation-onboarding/pages/OrganisationRegistrationPage.jsx'
@@ -45,7 +46,11 @@ import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSel
 import SubscriptionDetailsPage from './modules/subscriptions/pages/SubscriptionDetailsPage.jsx'
 import SubscriptionReviewPage from './modules/subscriptions/pages/SubscriptionReviewPage.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
+import WorkspaceLoading from './modules/workspace/components/WorkspaceLoading.jsx'
 import Unauthorized from './pages/Unauthorized.jsx'
+
+const OrganisationWorkspace = lazy(() => import('./modules/workspace/index.js'))
+const WebPreview = import.meta.env.DEV ? lazy(() => import('./modules/onboarding-preview/WebPreview.jsx')) : null
 
 const registrationScreens = {
   account: RegisterPage,
@@ -100,7 +105,7 @@ function RegistrationStep({ page }) {
 function AppRoutes() {
   return (
     <Routes>
-      {isOnboardingPreview ? (
+      {isOnboardingPreview && !isSitePreview ? (
         <Route path="*" element={<Navigate to={registrationPaths.account} replace />} />
       ) : <>
         <Route element={<PublicLayout />}>
@@ -134,11 +139,12 @@ function AppRoutes() {
         <Route path={activationStatusRoute} element={
           <OrganisationPreviewGuard><OnboardingStatusPage /></OrganisationPreviewGuard>
         } />
+        {!isOnboardingPreview && <Route path={complimentaryActivationRoute} element={<ComplimentaryActivationPage />} />}
       </Route>
+      <Route path={organisationWorkspaceRoute} element={
+        <Suspense fallback={<WorkspaceLoading />}><OrganisationWorkspace /></Suspense>
+      } />
       <Route element={<OrganisationLayout />}>
-        <Route path={organisationDashboardRoute} element={
-          <OrganisationPreviewGuard><OrganisationDashboard /></OrganisationPreviewGuard>
-        } />
         {!isOnboardingPreview && <Route path={accountPaths.sessions} element={<SessionsPage />} />}
         <Route path={accountPaths.subscription} element={<SubscriptionDetailsPage />} />
       </Route>
@@ -162,8 +168,13 @@ function OrganisationPreviewGuard({ children }) {
 }
 
 export default function App() {
+  if (import.meta.env.DEV && isPreviewHub) {
+    return <Suspense fallback={null}><WebPreview hub /></Suspense>
+  }
+
   return (
-    <BrowserRouter basename={isOnboardingPreview ? previewBase : import.meta.env.BASE_URL}>
+    <BrowserRouter basename={isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL}>
+      {import.meta.env.DEV && isOnboardingPreview && <Suspense fallback={null}><WebPreview /></Suspense>}
       <AuthProvider>
         <RegistrationProvider>
           <SubscriptionProvider>

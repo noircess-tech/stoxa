@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { getOrganisationWorkspace } from '../../organisation-dashboard/services/workspaceApi.js'
+import { getOrganisationWorkspace } from '../services/workspace.service.js'
 
-export function useSubscriptionDetails(organisationId) {
+export function useWorkspaceData(organisationId) {
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -10,17 +10,17 @@ export function useSubscriptionDetails(organisationId) {
     const controller = new AbortController()
     getOrganisationWorkspace(organisationId, controller.signal).then(
       workspace => {
-        if (!controller.signal.aborted) setResult({ organisationId, attempt, workspace,
+        if (!controller.signal.aborted) setResult({ organisationId, workspace, attempt,
           status: workspace ? 'ready' : 'activation-required' })
       },
       error => {
-        const status = error.status === 401 ? 'sign-in' : error.status === 403 ? 'forbidden' : 'unavailable'
-        if (!controller.signal.aborted) setResult({ organisationId, attempt, status })
+        const status = error.status === 401 ? 'sign-in' : [403, 404].includes(error.status) ? 'forbidden' : 'unavailable'
+        if (!controller.signal.aborted) setResult({ organisationId, status, attempt })
       },
     )
     return () => controller.abort()
   }, [organisationId, attempt])
 
-  const current = result?.organisationId === organisationId && result?.attempt === attempt ? result : null
+  const current = result && result.organisationId === organisationId && (result.attempt === attempt || result.workspace) ? result : null
   return { workspace: current?.workspace, status: current?.status, retry: () => setAttempt(previous => previous + 1) }
 }

@@ -1,4 +1,5 @@
 import { domAnimation, LazyMotion, useReducedMotion } from 'framer-motion'
+import { isSitePreview, previewCode } from '../../onboarding-preview/previewConfig.js'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useOutletContext } from 'react-router-dom'
 import FormError from '../../../components/forms/FormError.jsx'
@@ -84,7 +85,9 @@ export default function VerifyResetOTPPage() {
     <LazyMotion features={domAnimation}>
       <h1 id="password-reset-title" tabIndex={-1} className="section-heading">Check your email</h1>
       <p className="page-intro wrap-anywhere">
-        If a STOXA account uses <strong>{email}</strong>, you’ll receive a six-digit reset code.
+        {isSitePreview ? <>Sample reset code <strong>{previewCode}</strong></> : (
+          <>If a STOXA account uses <strong>{email}</strong>, you’ll receive a six-digit reset code.</>
+        )}
       </p>
       <form ref={form} className="registration-form" noValidate aria-busy={Boolean(pending)}
         onSubmit={event => { event.preventDefault(); void checkCode(code) }}>
@@ -104,7 +107,7 @@ export default function VerifyResetOTPPage() {
         <div className="mt-4">
           <OTPResendTimer seconds={resendIn} pending={Boolean(pending)} isResending={pending === 'resend'} onResend={useNewCode} />
           <FormError className="mt-2">{resendError?.error}</FormError>
-          {resent && <p className="mt-2 text-sm text-body" role="status">Check your email for a new reset code.</p>}
+          {resent && <p className="mt-2 text-sm text-body" role="status">{isSitePreview ? 'The sample reset code is ready to use again.' : 'Check your email for a new reset code.'}</p>}
         </div>
         <StepNavigation backTo={pending ? undefined : passwordResetPaths.request}>
           <Button type="submit" disabled={Boolean(pending) || !expiresIn || verifyIn > 0}>

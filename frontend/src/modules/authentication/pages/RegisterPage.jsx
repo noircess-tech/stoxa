@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { publicPaths } from '../../../constants/routePaths.js'
-import { isOnboardingPreview, previewBase } from '../../onboarding-preview/previewConfig.js'
+import { isOnboardingPreview, previewHubPath } from '../../onboarding-preview/previewConfig.js'
 import RegisterForm from '../components/RegisterForm.jsx'
 import { useRegister } from '../hooks/useRegister.js'
 
@@ -21,7 +21,7 @@ export default function CreateAccount({ preferredPlan }) {
             Already have an account?{' '}
             <Link to={publicPaths.signIn} className="underline underline-offset-2">Sign in</Link>
           </p>
-          {import.meta.env.DEV && <a href={previewBase} className="text-action">Preview onboarding locally</a>}
+          {import.meta.env.DEV && <a href={previewHubPath} className="text-action">Open web preview</a>}
         </div>
       )}
     </>

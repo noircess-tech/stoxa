@@ -1,6 +1,7 @@
 import { previewPlans } from '../../../../../shared/onboarding/plans.mjs'
 import { getJson, postJson } from '../../../services/apiClient.js'
 import { billingCycles } from '../utils/pricingFormatter.js'
+import { arrangements, billingActionLabels, enterprisePlanCode, parseTrialOffer } from './subscriptionLifecycle.js'
 
 const planCodes = new Set(previewPlans.map(plan => plan.code))
 const moduleLabels = new Map(previewPlans.flatMap(plan => (
@@ -41,9 +42,47 @@ function subscriptionPath(organisationId) {
 }
 
 function parseSavedSelection(selection) {
-  return validPlanDetails(selection?.plan) && Object.values(billingCycles).includes(selection.billingCycle) ? {
-    plan: selection.plan, billingCycle: selection.billingCycle,
-  } : null
+  if (!validPlanDetails(selection?.plan) || !Object.values(billingCycles).includes(selection.billingCycle)) return null
+  const arrangement = selection.arrangement ?? arrangements.paid
+  if (arrangement === arrangements.paid) return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement }
+  const trialOffer = parseTrialOffer(selection.trialOffer)
+  if (arrangement !== arrangements.trial || selection.plan.code !== enterprisePlanCode || !trialOffer) return null
+  return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement, trialOffer }
+}
+
+export async function getEnterpriseTrialOffer(organisationId, signal) {
+  const response = await getJson(subscriptionPath(organisationId) + '/trial', { signal, cache: 'no-store', sessionRequired: true })
+  const result = await response.json().catch(() => null)
+  if (response.ok && result?.eligible === false) {
+    return { eligible: false, reason: typeof result.reason === 'string' && result.reason.trim() ? result.reason :
+      'This organisation isn’t eligible for an Enterprise trial.' }
+  }
+  const offer = parseTrialOffer(result?.offer)
+  if (!response.ok || result?.eligible !== true || !offer) {
+    throw Object.assign(new Error('Enterprise trial eligibility is unavailable. You can still subscribe to Enterprise.'), { status: response.status })
+  }
+  return { eligible: true, offer }
+}
+
+export async function runBillingAction(organisationId, { action, idempotencyKey }, csrfToken) {
+  if (!csrfToken || !Object.hasOwn(billingActionLabels, action)) throw new Error('This billing action isn’t available.')
+  const response = await postJson(subscriptionPath(organisationId) + '/actions', { action, idempotencyKey },
+    { csrfToken, sessionRequired: true })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || !['ACCEPTED', 'PENDING'].includes(result?.status)) {
+    throw new Error(response.status === 401 ? 'Sign in again to manage billing.' : 'We couldn’t confirm this billing request. Try again.')
+  }
+  let managementUrl = null
+  if (typeof result.managementUrl === 'string') {
+    try {
+      const url = new URL(result.managementUrl)
+      if (url.protocol === 'https:' && ['paystack.com', 'checkout.paystack.com'].includes(url.hostname) &&
+          !url.username && !url.password && !url.port) managementUrl = url.href
+    } catch {
+      // Ignore unrecognised destinations.
+    }
+  }
+  return { status: result.status, managementUrl, next: action === 'PURCHASE_PAID' ? result.next : null }
 }
 
 export async function getSavedSubscription(organisationId, signal) {
@@ -57,18 +96,21 @@ export async function getSavedSubscription(organisationId, signal) {
   return selection
 }
 
-export async function saveSubscriptionSelection(organisationId, planCode, billingCycle, csrfToken) {
+export async function saveSubscriptionSelection(organisationId, planCode, billingCycle, csrfToken, trialOffer) {
   const unavailable = 'We couldn’t save your plan and billing cycle. Try again.'
   let response
   try {
-    response = await postJson(subscriptionPath(organisationId), { planCode, billingCycle }, { csrfToken, sessionRequired: true })
+    const body = { planCode, billingCycle }
+    if (trialOffer) Object.assign(body, { arrangement: arrangements.trial, offerId: trialOffer.offerId })
+    response = await postJson(subscriptionPath(organisationId), body, { csrfToken, sessionRequired: true })
   } catch (cause) {
     throw new Error(unavailable, { cause })
   }
   const result = await response.json().catch(() => null)
   const selection = parseSavedSelection(result)
   if (!response.ok || result?.organisationId !== organisationId || !selection || selection.plan.code !== planCode ||
-      selection.billingCycle !== billingCycle) {
+      selection.billingCycle !== billingCycle || selection.arrangement !== (trialOffer ? arrangements.trial : arrangements.paid) ||
+      (trialOffer && selection.trialOffer?.offerId !== trialOffer.offerId)) {
     if (response.status === 401 || response.status === 403) {
       throw new Error('Sign in again to save your subscription.')
     }

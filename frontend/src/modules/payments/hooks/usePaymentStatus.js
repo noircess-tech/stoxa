@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getPaymentStatus, PaymentRequestError, paymentStatuses } from '../services/paymentApi.js'
+import { getPaymentStatus, paymentInProgress, PaymentRequestError } from '../services/paymentApi.js'
 
 const pollIntervalMs = 5000
 
@@ -17,7 +17,7 @@ export function usePaymentStatus(organisationId, paymentId) {
         const payment = await getPaymentStatus(organisationId, paymentId, controller.signal)
         if (controller.signal.aborted) return
         setResult({ organisationId, paymentId, refresh, payment })
-        if (payment.status === paymentStatuses.pending) timer = window.setTimeout(check, pollIntervalMs)
+        if (paymentInProgress(payment)) timer = window.setTimeout(check, pollIntervalMs)
       } catch (error) {
         if (controller.signal.aborted) return
         const signInRequired = error.status === 401 || error.status === 403

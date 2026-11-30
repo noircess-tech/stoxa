@@ -1,0 +1,47 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { workspaceDestinations } from '../../config/navigation.config.js'
+import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
+import { useWorkspace } from '../../hooks/useWorkspace.js'
+import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
+
+export function useCommand() {
+  const [query, setQuery] = useState('')
+  const [selection, setSelection] = useState(0)
+  const { setPanel } = useWorkspace()
+  const navigate = useNavigate()
+  const path = useWorkspaceNavigation()
+  const applications = useApplicationAccess()
+  const entries = [
+    ...workspaceDestinations,
+    ...applications.filter(app => app.canOpen).map(app => ({ ...app, label: app.name })),
+  ]
+  const search = query.trim().toLowerCase()
+  const results = entries.filter(({ label, description }) => (label + ' ' + description).toLowerCase().includes(search))
+  const active = results.length ? Math.min(selection, results.length - 1) : -1
+
+  function updateQuery(value) {
+    setQuery(value)
+    setSelection(0)
+  }
+
+  function choose(entry) {
+    if (!entry) return
+    setPanel(null)
+    navigate(path(entry.path))
+  }
+
+  function onSearchKey(event) {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      choose(results[active])
+    }
+    if (results.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault()
+      const offset = event.key === 'ArrowDown' ? 1 : -1
+      setSelection((active + offset + results.length) % results.length)
+    }
+  }
+
+  return { query, updateQuery, results, active, choose, onSearchKey }
+}

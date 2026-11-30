@@ -1,4 +1,5 @@
 import { getJson, postJson } from '../../../services/apiClient.js'
+import { arrangements, enterprisePlanCode, minorAmount, nonEmptyString, parseTrialOffer, validDate, verificationModes } from '../../subscriptions/services/subscriptionLifecycle.js'
 
 export const paymentMethods = {
   mpesa: 'MPESA',
@@ -16,9 +17,20 @@ export const paymentMethodLabels = {
 
 export const paymentStatuses = {
   pending: 'PENDING',
+  processing: 'PROCESSING',
+  cancelled: 'CANCELLED',
   confirmed: 'CONFIRMED',
   failed: 'FAILED',
   expired: 'EXPIRED',
+}
+
+const activationStatuses = ['NOT_STARTED', 'PENDING', 'ACTIVE', 'FAILED']
+
+const trialRequestErrors = {
+  TRIAL_QUOTE_EXPIRED: 'This quote expired. Refresh the verification options and review the current terms.',
+  TRIAL_VERIFICATION_UNAVAILABLE: 'Card verification for the free trial is currently unavailable.',
+  CONSENT_TERMS_CHANGED: 'The recurring billing terms changed. Refresh the quote to review them.',
+  TRIAL_INELIGIBLE: 'This organisation is no longer eligible for an Enterprise trial.',
 }
 
 const unknownPayment = 'We couldn’t confirm that the payment request went through. Check the same request before trying another payment.'
@@ -40,10 +52,6 @@ function validAmount(amount) {
   return Number.isSafeInteger(amount) && amount > 0
 }
 
-function nonEmptyString(value) {
-  return typeof value === 'string' && Boolean(value.trim())
-}
-
 function bankTransferDetails(details) {
   if (!details || !['bankName', 'accountName', 'accountNumber', 'narration'].every(field => nonEmptyString(details[field])) ||
       !nonEmptyString(details.expiresAt) || !Number.isFinite(Date.parse(details.expiresAt))) return null
@@ -52,43 +60,117 @@ function bankTransferDetails(details) {
   return { bankName, accountName, accountNumber, narration, expiresAt }
 }
 
-function normalizePayment(payment) {
-  const pending = payment.status === paymentStatuses.pending
-  const card = pending && payment.method === paymentMethods.card
+function parseVerification(trial) {
+  if (!['AWAITING_CHECKOUT', 'PENDING', 'VERIFIED', 'FAILED', 'CANCELLED'].includes(trial?.verificationStatus) ||
+      !activationStatuses.includes(trial.activationStatus) ||
+      !activationStatuses.includes(trial.organisationStatus)) return null
   return {
-    ...payment,
-    accessCode: card && typeof payment.accessCode === 'string' && /^[\w-]{1,256}$/.test(payment.accessCode)
+    verificationStatus: trial.verificationStatus,
+    activationStatus: trial.activationStatus,
+    organisationStatus: trial.organisationStatus,
+    verificationMode: trial.verificationMode,
+    verificationAmountMinor: minorAmount(trial.verificationAmountMinor) ? trial.verificationAmountMinor : null,
+    refundStatus: ['PENDING', 'COMPLETED', 'FAILED'].includes(trial.refundStatus) ? trial.refundStatus : null,
+  }
+}
+
+export function parsePayment(payment) {
+  if (!nonEmptyString(payment?.paymentId) || !Object.values(paymentStatuses).includes(payment.status) ||
+      !Object.values(paymentMethods).includes(payment.method) || payment.currency !== 'KES') return null
+
+  const arrangement = payment.arrangement ?? arrangements.paid
+  const trial = arrangement === arrangements.trial ? parseVerification(payment.trial) : null
+  if (arrangement === arrangements.paid ? !validAmount(payment.amountMinor) :
+      !trial || payment.amountMinor !== 0 || payment.method !== paymentMethods.card) return null
+
+  const pending = payment.status === paymentStatuses.pending
+  const allowPopup = pending && payment.method === paymentMethods.card && (!trial ||
+    (trial.verificationMode === verificationModes.zeroAmount && trial.verificationAmountMinor === 0 &&
+     trial.verificationStatus === 'AWAITING_CHECKOUT'))
+  return {
+    paymentId: payment.paymentId,
+    method: payment.method,
+    status: payment.status,
+    currency: payment.currency,
+    amountMinor: payment.amountMinor,
+    reference: nonEmptyString(payment.reference) ? payment.reference : null,
+    arrangement,
+    trial,
+    organisationStatus: activationStatuses.includes(payment.organisationStatus) ? payment.organisationStatus : null,
+    retryAllowed: typeof payment.retryAllowed === 'boolean' ? payment.retryAllowed : null,
+    accessCode: allowPopup && typeof payment.accessCode === 'string' && /^[\w-]{1,256}$/.test(payment.accessCode)
       ? payment.accessCode : null,
     bankTransfer: pending && payment.method === paymentMethods.pesalink ? bankTransferDetails(payment.bankTransfer) : null,
   }
 }
 
-function validPayment(payment) {
-  return typeof payment?.paymentId === 'string' && Boolean(payment.paymentId.trim()) &&
-    Object.values(paymentStatuses).includes(payment.status) &&
-    Object.values(paymentMethods).includes(payment.method) &&
-    validAmount(payment.amountMinor) &&
-    payment.currency === 'KES'
+export function paymentVerified(payment) {
+  return payment?.status === paymentStatuses.confirmed &&
+    (!payment.trial || payment.trial.verificationStatus === 'VERIFIED')
 }
 
-export async function getPaymentQuote(organisationId, planCode, billingCycle, signal) {
+export function paymentInProgress(payment) {
+  const { trial, status } = payment ?? {}
+  if (!trial) return status === paymentStatuses.pending || status === paymentStatuses.processing ||
+    payment?.organisationStatus === 'PENDING'
+  return ['AWAITING_CHECKOUT', 'PENDING'].includes(trial.verificationStatus) ||
+    trial.activationStatus === 'PENDING' || trial.organisationStatus === 'PENDING' ||
+    trial.refundStatus === 'PENDING'
+}
+
+export function latestPaymentId(progress) {
+  if (progress?.payment === null) return null
+  const { paymentId, status } = progress?.payment ?? {}
+  return nonEmptyString(paymentId) && Object.values(paymentStatuses).includes(status) ? paymentId : undefined
+}
+
+export function canRetryPayment(payment) {
+  if (!payment || paymentVerified(payment) || paymentInProgress(payment) || payment.retryAllowed === false) return false
+  const terminal = [paymentStatuses.failed, paymentStatuses.cancelled, paymentStatuses.expired].includes(payment.status)
+  return terminal && (payment.retryAllowed === true ||
+    (payment.arrangement === arrangements.paid && payment.status !== paymentStatuses.cancelled))
+}
+
+export function canStartTrialVerification(quote) {
+  return quote?.arrangement === arrangements.trial && quote.trial?.verification?.mode === verificationModes.zeroAmount &&
+    quote.trial.verification.amountMinor === 0 &&
+    quote.methods?.some(method => method.method === paymentMethods.card && method.available) === true
+}
+
+function validTrialQuote(quote, offerId) {
+  const { offer, verification, recurringAmountMinor, startAt, expiresAt, firstBillingAt } = quote.trial ?? {}
+  return quote.planCode === enterprisePlanCode && quote.amountMinor === 0 && nonEmptyString(quote.quoteId) &&
+    parseTrialOffer(offer) && offer.offerId === offerId &&
+    validAmount(recurringAmountMinor) && [startAt, expiresAt, firstBillingAt].every(value => value == null || validDate(value)) &&
+    (verification?.mode === verificationModes.unavailable ||
+      (verification?.mode === verificationModes.zeroAmount && verification.amountMinor === 0)) &&
+    quote.methods.every(method => method.method === paymentMethods.card)
+}
+
+export async function getPaymentQuote(organisationId, planCode, billingCycle, signal, offerId) {
   const query = new URLSearchParams({ planCode, billingCycle })
+  const arrangement = offerId ? arrangements.trial : arrangements.paid
+  if (offerId) {
+    query.set('arrangement', arrangement)
+    query.set('offerId', offerId)
+  }
   const response = await getJson(`${paymentsPath(organisationId)}/quote?${query}`, { signal, cache: 'no-store', sessionRequired: true })
   if (response.status === 401 || response.status === 403) {
     throw new PaymentRequestError('Sign in again to continue to payment.', { status: response.status })
   }
   if (response.status === 404 || response.status === 501) {
-    throw new PaymentRequestError('Online payments aren’t available yet.', { status: response.status })
+    throw new PaymentRequestError(offerId ? 'Trial verification isn’t available yet.' : 'Online payments aren’t available yet.', { status: response.status })
   }
 
   const quote = await response.json().catch(() => null)
   if (!response.ok || quote?.currency !== 'KES' || quote.planCode !== planCode || quote.billingCycle !== billingCycle ||
-      !validAmount(quote.amountMinor) || !Array.isArray(quote.methods) ||
+      (quote.arrangement ?? arrangements.paid) !== arrangement || !Array.isArray(quote.methods) ||
       !quote.methods.every(method => Object.hasOwn(paymentMethodLabels, method?.method) && typeof method.available === 'boolean') ||
-      new Set(quote.methods.map(method => method.method)).size !== quote.methods.length) {
+      new Set(quote.methods.map(method => method.method)).size !== quote.methods.length ||
+      (offerId ? !validTrialQuote(quote, offerId) : !validAmount(quote.amountMinor))) {
     throw new PaymentRequestError('We couldn’t confirm the amount and available payment methods. Try again.')
   }
-  return quote
+  return { ...quote, arrangement }
 }
 
 export async function startPayment(organisationId, request, csrfToken) {
@@ -99,8 +181,9 @@ export async function startPayment(organisationId, request, csrfToken) {
     throw new PaymentRequestError(unknownPayment, { unconfirmed: true })
   }
 
-  const payment = await response.json().catch(() => null)
-  if (response.ok && validPayment(payment)) return normalizePayment(payment)
+  const result = await response.json().catch(() => null)
+  const payment = parsePayment(result)
+  if (response.ok && payment?.arrangement === (request.arrangement ?? arrangements.paid)) return payment
   const { status } = response
   if (status === 401 || status === 403) {
     throw new PaymentRequestError('Sign in again to start a payment.', { status, code: 'SIGN_IN_REQUIRED' })
@@ -108,13 +191,17 @@ export async function startPayment(organisationId, request, csrfToken) {
   if (status === 404 || status === 501) {
     throw new PaymentRequestError('Payments are temporarily unavailable. Try again later.', { status })
   }
-  if (status === 409 && payment?.code === 'PRICE_CHANGED') {
+  if (status === 409 && result?.code === 'PRICE_CHANGED') {
     throw new PaymentRequestError('The subscription price changed. Review the updated plan price before paying.',
-      { status, code: payment.code })
+      { status, code: result.code })
   }
-  if (payment?.code === 'PAYMENT_METHOD_UNAVAILABLE' && [400, 409, 422].includes(status)) {
+  if (result?.code === 'PAYMENT_METHOD_UNAVAILABLE' && [400, 409, 422].includes(status)) {
     throw new PaymentRequestError('This method is unavailable for the selected amount. Check the available methods again.',
-      { status, code: payment.code })
+      { status, code: result.code })
+  }
+  if (request.arrangement === arrangements.trial && [400, 409, 422].includes(status) &&
+      Object.hasOwn(trialRequestErrors, result?.code)) {
+    throw new PaymentRequestError(trialRequestErrors[result.code], { status, code: result.code })
   }
   if (status === 400 || status === 422) {
     throw new PaymentRequestError('Check your payment details and try again.', { status })
@@ -131,10 +218,10 @@ export async function getPaymentStatus(organisationId, paymentId, signal) {
   if (response.status === 401 || response.status === 403) {
     throw new PaymentRequestError('Sign in to view your payment status.', { status: response.status })
   }
-  const payment = await response.json().catch(() => null)
-  if (!response.ok || !validPayment(payment) || payment.paymentId !== paymentId) {
+  const payment = parsePayment(await response.json().catch(() => null))
+  if (!response.ok || !payment || payment.paymentId !== paymentId) {
     throw new PaymentRequestError('We couldn’t check this payment. Try checking its status again.')
   }
 
-  return normalizePayment(payment)
+  return payment
 }

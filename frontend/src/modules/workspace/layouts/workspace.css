@@ -1,0 +1,104 @@
+/* The organisation theme owns the palette; workspace surfaces add depth. */
+.workspace-shell {
+  color-scheme: light;
+}
+
+.workspace-shell[data-background="ivory"] {
+  --color-canvas: var(--color-stoxa-ivory);
+}
+
+.workspace-shell[data-background="lavender"] {
+  --color-canvas: #f7f4fc;
+}
+
+.workspace-ambient {
+  background:
+    radial-gradient(ellipse at 6% 24%, color-mix(in srgb, var(--color-stoxa-mist) 44%, transparent), transparent 48%),
+    radial-gradient(ellipse at 94% 72%, color-mix(in srgb, var(--color-stoxa-lavender) 17%, transparent), transparent 50%);
+}
+
+.workspace-frame {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent);
+  background: color-mix(in srgb, var(--color-canvas) 95%, var(--color-panel));
+  box-shadow: inset 0 1px 0 #fff, 0 7px 22px -22px var(--color-stoxa-indigo);
+}
+
+.workspace-welcome {
+  border: 1px solid color-mix(in srgb, var(--color-stoxa-violet) 18%, transparent);
+  background: linear-gradient(118deg, #fbfaff 0%, #f3effb 56%, #e9e1f8 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 16px 34px -32px var(--color-stoxa-violet);
+}
+
+.workspace-orbit {
+  opacity: .8;
+  background: repeating-radial-gradient(ellipse at 100% 48%, #fff0 0 21px, #fff 22px 23px, #fff0 24px 45px);
+  mask-image: linear-gradient(to right, transparent, black 45%);
+}
+
+.workspace-tile {
+  background: linear-gradient(146deg, #fff, #f2edf9 55%, #e8e0f4);
+  border: 1px solid color-mix(in srgb, var(--color-stoxa-violet) 15%, transparent);
+  box-shadow: inset 0 1px 1px #fff, 0 5px 9px -6px var(--color-stoxa-violet);
+}
+
+.workspace-section-title {
+  color: var(--color-heading);
+  font-size: 1.18rem;
+  font-weight: 650;
+  letter-spacing: -.024em;
+}
+
+.workspace-dock {
+  background: linear-gradient(145deg, #fff, #f8f5fc 70%, #efeaf7);
+  border: 1px solid color-mix(in srgb, var(--color-stoxa-violet) 18%, transparent);
+  box-shadow: inset 0 1px 0 #fff, 0 13px 40px -18px #291c54a6, 0 3px 7px #2a1e4d0b;
+}
+
+.workspace-dock-active {
+  background: linear-gradient(150deg, #f4effc, #e5dcf4);
+  box-shadow: inset 1px 2px 5px #5a3b8c15, inset -1px -1px 0 #fffc;
+}
+
+.workspace-button {
+  min-height: 2.75rem;
+  box-shadow: inset 0 1px 0 #fff3, 0 3px 5px -3px #2a1e4d60;
+}
+
+.workspace-button-primary {
+  background: linear-gradient(155deg, var(--color-stoxa-violet), var(--color-stoxa-indigo));
+  border-color: var(--color-stoxa-violet);
+  color: white;
+}
+
+.workspace-button-primary:hover {
+  background: var(--color-stoxa-indigo);
+}
+
+.workspace-button-secondary {
+  background: linear-gradient(170deg, #fff, #f2eef8);
+  border-color: #5a3b8c35;
+  color: var(--color-stoxa-indigo);
+}
+
+.workspace-button-secondary:hover {
+  background: #eeebf7;
+}
+
+.workspace-dialog {
+  border-color: #5a3b8c38;
+  background: linear-gradient(155deg, #fff, #f8f5fc);
+  box-shadow: 0 22px 70px #291c543b;
+}
+
+.workspace-dialog::backdrop {
+  background: #0e0b1d63;
+}
+
+@keyframes workspace-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.workspace-shell .workspace-search-input {
+  padding-inline-start: 2.55rem;
+}

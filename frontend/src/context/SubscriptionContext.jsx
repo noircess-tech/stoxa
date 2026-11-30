@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useState } from 'react'
 import { useRegistration } from '../modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { getOrganisationOnboarding } from '../modules/organisation-onboarding/services/organisationApi.js'
+import { canRetryPayment, getPaymentStatus, latestPaymentId } from '../modules/payments/services/paymentApi.js'
 import { useSubscriptionPlans } from '../modules/subscriptions/hooks/useSubscriptionPlans.js'
 import { saveSubscriptionSelection } from '../modules/subscriptions/services/subscriptionApi.js'
 import { billingCycles } from '../modules/subscriptions/utils/pricingFormatter.js'
 import { useAuth } from './AuthContext.jsx'
+import { arrangements, enterprisePlanCode } from '../modules/subscriptions/services/subscriptionLifecycle.js'
 
 export const SubscriptionContext = createContext(null)
 
@@ -22,16 +25,20 @@ export function SubscriptionProvider({ children }) {
   const activeDraft = draft?.account === account && draft.organisationId === organisationId ? draft : null
   const selectedPlan = activeDraft?.plan ?? catalogue.plans.find(plan => plan.code === activeDraft?.code) ?? null
   const billingCycle = activeDraft?.billingCycle ?? null
+  const arrangement = activeDraft?.arrangement ?? arrangements.paid
+  const trialOffer = activeDraft?.trialOffer ?? null
   const restoreSelection = useCallback(selection => {
     setDraft(selection ? { account, organisationId, code: selection.plan.code, ...selection } : null)
   }, [account, organisationId])
 
-  function choosePlan(code) {
-    if (!organisationId || !catalogue.plans.some(plan => plan.code === code)) return false
-
+  function choosePlan(code, offer = null) {
+    if (!organisationId || !catalogue.plans.some(plan => plan.code === code) ||
+        (offer && code !== enterprisePlanCode)) return false
+    const nextArrangement = offer ? arrangements.trial : arrangements.paid
     setDraft(current => {
-      if (current?.account === account && current.organisationId === organisationId && current.code === code) return current
-      return { account, organisationId, code, billingCycle: null }
+      if (current?.account === account && current.organisationId === organisationId && current.code === code &&
+          current.arrangement === nextArrangement && current.trialOffer?.offerId === offer?.offerId) return current
+      return { account, organisationId, code, billingCycle: null, arrangement: nextArrangement, trialOffer: offer }
     })
     return true
   }
@@ -42,12 +49,20 @@ export function SubscriptionProvider({ children }) {
     }
     if (!csrfToken) throw new Error('Sign in again to save your subscription.')
 
-    const selection = await saveSubscriptionSelection(organisationId, selectedPlan.code, cycle, csrfToken)
+    const progress = await getOrganisationOnboarding(organisationId)
+    const existing = latestPaymentId(progress)
+    if (existing === undefined || !['CHOOSE_PLAN', 'COMPLETE_PAYMENT'].includes(progress.nextStep)) {
+      throw new Error('We couldn’t confirm that you can change this subscription. Check your onboarding status.')
+    }
+    if (existing && !canRetryPayment(await getPaymentStatus(organisationId, existing))) {
+      throw Object.assign(new Error('Check your open payment before changing this subscription.'), { paymentId: existing })
+    }
+    const selection = await saveSubscriptionSelection(organisationId, selectedPlan.code, cycle, csrfToken, trialOffer)
     setDraft(current => current === activeDraft ? { ...current, ...selection } : current)
   }
 
   return (
-    <SubscriptionContext.Provider value={{ ...catalogue, selectedPlan, billingCycle, choosePlan, chooseBillingCycle, restoreSelection }}>
+    <SubscriptionContext.Provider value={{ ...catalogue, selectedPlan, billingCycle, arrangement, trialOffer, choosePlan, chooseBillingCycle, restoreSelection }}>
       {children}
     </SubscriptionContext.Provider>
   )

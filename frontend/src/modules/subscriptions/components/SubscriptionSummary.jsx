@@ -3,7 +3,7 @@ import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import Card from '../../../components/ui/Card.jsx'
 import { getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
-export default function SubscriptionSummary({ plan, cycle }) {
+export default function SubscriptionSummary({ plan, cycle, trial = false }) {
   const headingId = useId()
   const { cycleLabel, period, subtotalMinor, discountPercent, discountMinor, totalMinor } =
     getSubscriptionPrice(plan.monthlyPriceMinor, cycle, plan.annualDiscountBps)
@@ -33,7 +33,7 @@ export default function SubscriptionSummary({ plan, cycle }) {
           </>
         )}
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-accent/35 pt-3">
-          <dt className="font-semibold text-heading">Subscription total</dt>
+          <dt className="font-semibold text-heading">{trial ? 'Subscription price after trial' : 'Subscription total'}</dt>
           <dd aria-live="polite" aria-atomic="true" className="text-heading">
             <span className="text-xl font-bold tabular-nums">{formatKes(totalMinor)}</span> per {period}
           </dd>
