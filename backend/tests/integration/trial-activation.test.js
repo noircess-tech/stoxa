@@ -148,3 +148,70 @@ describe('the trial block the browser parses', () => {
       'an expired attempt has no popup left to wait for')
   })
 })
+
+// Execute the real response mapper and browser parser without booting Prisma or
+// making provider calls. This catches disagreements between their contracts.
+describe('trial retry response contract', () => {
+  async function contract() {
+    const { runInNewContext } = await import('node:vm')
+    const client = await readFile(new URL('../../../frontend/src/modules/payments/services/paymentApi.js', import.meta.url), 'utf8')
+    const lifecycle = await import('../../../frontend/src/modules/subscriptions/services/subscriptionLifecycle.js')
+    const mapper = payments.slice(payments.indexOf('function present(attempt) {'), payments.indexOf('export async function start('))
+    const browser = client.replace(/^import .*$/gm, '').replace(/\bexport /g, '')
+    return runInNewContext(`${mapper}\n${browser}\n({ present, parsePayment, paymentInProgress, canRetryPayment, paymentVerified })`, { ...lifecycle })
+  }
+
+  const attempt = (status, extra = {}) => ({
+    id: 'trial-attempt', method: 'CARD', arrangement: 'ENTERPRISE_TRIAL',
+    currency: 'KES', amountMinor: 300, status,
+    createdAt: new Date('2026-11-23T10:00:00Z'), ...extra,
+  })
+
+  for (const status of ['FAILED', 'CANCELLED', 'EXPIRED']) {
+    it(`allows a new trial after ${status} without pretending activation is running`, async () => {
+      const api = await contract()
+      const response = api.present(attempt(status))
+      const parsed = api.parsePayment(response)
+      assert.ok(parsed)
+      assert.equal(parsed.trial.activationStatus, 'NOT_STARTED')
+      assert.equal(parsed.trial.organisationStatus, 'NOT_STARTED')
+      assert.equal(api.paymentInProgress(parsed), false)
+      assert.equal(api.canRetryPayment(parsed), true)
+      assert.equal(api.paymentVerified(parsed), false)
+      assert.equal('accessCode' in response, false)
+      assert.equal('failureReason' in response, false)
+    })
+  }
+
+  for (const [status, extra] of [
+    ['PENDING', { accessCode: 'checkout-code' }],
+    ['CONFIRMED', {}],
+    ['CONFIRMED', { subscription: { arrangement: 'ENTERPRISE_TRIAL', trialEndsAt: new Date('2027-04-23') } }],
+  ]) {
+    it(`blocks duplicate checkout for ${status} ${extra.subscription ? 'granted' : 'ungranted'} trial`, async () => {
+      const api = await contract()
+      const parsed = api.parsePayment(api.present(attempt(status, extra)))
+      assert.ok(parsed)
+      assert.equal(api.canRetryPayment(parsed), false)
+      assert.equal(api.paymentVerified(parsed), Boolean(extra.subscription))
+    })
+  }
+
+  it('keeps a normal paid failure retryable', async () => {
+    const api = await contract()
+    const parsed = api.parsePayment(api.present(attempt('FAILED', { arrangement: 'PAID', amountMinor: 3999900 })))
+    assert.ok(parsed)
+    assert.equal(api.canRetryPayment(parsed), true)
+  })
+
+  it('shows failure details and allows trial retry without an in-memory plan', async () => {
+    const page = await readFile(new URL('../../../frontend/src/modules/payments/pages/PaymentProcessingPage.jsx', import.meta.url), 'utf8')
+    assert.match(page, /\{failed && <PaymentFailedPage/)
+    assert.match(page, /\(trial \|\| Boolean\(selectedPlan && billingCycle\)\)/)
+  })
+
+  it('stores the provider decline detail rather than only FAILED', () => {
+    assert.match(reconcile, /data\?\.gateway_response, data\?\.message/)
+    assert.match(reconcile, /markAttemptFailed\(attempt\.id, reason\.slice\(0, 200\)\)/)
+  })
+})

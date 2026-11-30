@@ -41,7 +41,7 @@ export default function PaymentProcessingPage() {
    * missing from exactly the page that needs it.
    */
   const canRetry = owned && !checking && !error && canRetryPayment(payment) &&
-    (trial ? Boolean(selectedPlan) : Boolean(selectedPlan && billingCycle))
+    (trial || Boolean(selectedPlan && billingCycle))
 
   function retryPayment() {
     /**
@@ -91,7 +91,7 @@ export default function PaymentProcessingPage() {
           </dl>
           {pending && (!trial || trial.verificationStatus === 'AWAITING_CHECKOUT') &&
             <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} statusChecking={checking || Boolean(error)} />}
-          {!trial && failed && <PaymentFailedPage expired={expired} cancelled={payment.status === paymentStatuses.cancelled} />}
+          {failed && <PaymentFailedPage expired={expired} cancelled={payment.status === paymentStatuses.cancelled} />}
           {!trial && payment.status === paymentStatuses.processing && (
             <p role="status" className="mt-3 flex items-center gap-2 text-sm"><Spinner label={null} /> Waiting for Paystack to finish processing the payment.</p>
           )}
