@@ -56,6 +56,21 @@ describe('trial eligibility', () => {
       'the grant is where a Starter or Growth selection is refused')
   })
 
+  /**
+   * Choosing a trial must not spend it.
+   *
+   * Selecting the trial wrote the same value this check refused as "already
+   * used", so the first press of Start Free Trial permanently disabled the
+   * button. The granted arrangement is what counts, and it is only written when
+   * a verified charge activates the trial.
+   */
+  it('does not count a chosen trial as a used one', () => {
+    assert.match(service, /arrangement === 'ENTERPRISE_TRIAL' && subscription\.trialEndsAt/,
+      'only a granted trial, which has an end date, counts as used')
+    assert.doesNotMatch(service, /subscription\?\.arrangement === 'ENTERPRISE_TRIAL'\)\s*\{\s*\n\s*return \{ eligible: false/,
+      'the pending mark must not refuse eligibility')
+  })
+
   it('answers ineligibility with a reason, not an error', () => {
     // A 4xx would surface in the checkout as a generic failure. "You already had
     // a trial" is an answer to a question the checkout asked.

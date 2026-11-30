@@ -11,7 +11,12 @@ import {
   submitChargeOtp,
 } from '../../integrations/card-payments/card.client.js'
 import { addBillingPeriod } from './billing-period.js'
-import { TRIAL_VERIFICATION_AMOUNT_MINOR, buildTrialQuote } from '../subscriptions/trial.catalogue.js'
+import {
+  TRIAL_VERIFICATION_AMOUNT_MINOR,
+  buildTrialQuote,
+  trialEndsAtFrom,
+  trialOffer,
+} from '../subscriptions/trial.catalogue.js'
 
 /**
  * How long a pending attempt stays payable.
@@ -481,6 +486,39 @@ async function reconcile(attempt) {
      * confirmed with nothing activated, which looks identical to a failed
      * activation when someone reads the logs later.
      */
+    /**
+     * A verified trial charge grants the trial; a verified sale activates the
+     * subscription.
+     *
+     * Until this branch existed, a trial that took KES 3.00 confirmed the
+     * payment and then granted nothing: the code only knew how to activate a
+     * paid subscription, so the customer paid, the attempt said CONFIRMED, and
+     * the workspace stayed closed. That is the one failure mode worth more than
+     * the money involved, so it is handled before anything else and its errors
+     * are not swallowed -- a charge that succeeded must not leave the trial
+     * silently un-granted.
+     */
+    if (attempt.subscriptionId && attempt.arrangement === 'ENTERPRISE_TRIAL') {
+      const offer = trialOffer()
+      /**
+       * Only grant what is still being offered. If the switch was turned off
+       * between the charge and the confirmation, the honest outcome is a
+       * confirmed payment and no trial, recorded as such, rather than a trial
+       * the product has withdrawn.
+       */
+      if (offer) {
+        await repository.activateTrial(attempt.subscriptionId, {
+          trialEndsAt: trialEndsAtFrom(confirmedAt),
+          trialOfferId: offer.offerId,
+          trialTermsVersion: offer.terms.version,
+          verificationPaymentId: attempt.id,
+        })
+      } else {
+        await repository.markAttemptFailed(attempt.id, 'TRIAL_WITHDRAWN').catch(() => {})
+      }
+      return present(await repository.findAttempt(attempt.id) ?? confirmed)
+    }
+
     if (attempt.subscriptionId) {
       await repository
         .activateSubscription(attempt.subscriptionId, { periodStart, periodEnd })
