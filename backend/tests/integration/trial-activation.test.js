@@ -95,3 +95,56 @@ describe('trial states are distinct', () => {
       'the one-trial-per-organisation rule must not have been dropped with the bug')
   })
 })
+
+describe('the trial block the browser parses', () => {
+  /**
+   * This is the gap that made every trial status poll fail.
+   *
+   * present() shaped the response for every payment and never emitted a `trial`
+   * block. The client refuses an ENTERPRISE_TRIAL attempt without one, so the
+   * server answered 200 and the page still said "we couldn't check this
+   * payment" -- on the billing screen, the status page, and the retry button.
+   * Nothing in the suite compared the two shapes, so the disagreement was
+   * invisible until a customer hit it.
+   */
+  it('is emitted for a trial attempt, and only for a trial', () => {
+    const present = payments.slice(payments.indexOf('function present'))
+    assert.match(present, /attempt\.arrangement === 'ENTERPRISE_TRIAL'\) view\.trial = trialView\(attempt\)/,
+      'a trial attempt must carry the block the client requires')
+  })
+
+  it('carries every field the client validates', async () => {
+    const client = await readFile(
+      new URL('../../../frontend/src/modules/payments/services/paymentApi.js', import.meta.url), 'utf8')
+    const required = ['verificationStatus', 'verificationMode', 'verificationAmountMinor',
+      'activationStatus', 'organisationStatus', 'refundStatus']
+    // Anchored on the declaration, not the first mention: the comment above the
+    // function names it, and slicing there would read the comment instead.
+    // The rest of the file: the function is the last one defined, so everything
+    // from its declaration onward is its body. Earlier attempts to trim this
+    // with indexOf cut the object literal off and asserted against a snippet.
+    const body = payments.slice(payments.indexOf('function trialView(attempt) {'))
+    for (const field of required) {
+      // Shorthand properties are still fields: `{ verificationStatus }` emits
+      // verificationStatus just as `verificationStatus: value` does, and
+      // requiring the colon form would fail on correct code.
+      assert.match(body, new RegExp('\\b' + field + '\\b'), 'trialView must emit ' + field)
+      assert.match(client, new RegExp('trial\\??\\.' + field),
+        'the client reads ' + field + ', so the server must send it')
+    }
+  })
+
+  it('reports VERIFIED only when the trial was actually granted', () => {
+    const view = payments.slice(payments.indexOf('function trialView'))
+    assert.match(view, /const granted = status === 'CONFIRMED' && attempt\.subscription\?\.arrangement === 'ENTERPRISE_TRIAL'/,
+      'a confirmed charge whose activation failed is not a verified trial')
+    assert.match(view, /trialEndsAt/,
+      'a trial with no end date was never granted')
+  })
+
+  it('does not report an expired verification as pending', () => {
+    const view = payments.slice(payments.indexOf('function trialView'))
+    assert.match(view, /'FAILED'/,
+      'an expired attempt has no popup left to wait for')
+  })
+})

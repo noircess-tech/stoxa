@@ -158,7 +158,58 @@ function present(attempt) {
     }
   }
 
+  if (attempt.arrangement === 'ENTERPRISE_TRIAL') view.trial = trialView(attempt)
+
   return view
+}
+
+/**
+ * The trial block the checkout parses.
+ *
+ * Without it, every trial payment was unreadable to the browser: the client
+ * refuses an ENTERPRISE_TRIAL attempt that carries no `trial`, so a trial status
+ * poll answered 200 and the page still said "we couldn't check this payment".
+ * The verification paragraph on the billing screen, the retry button and the
+ * status page were all unreachable for the same reason.
+ *
+ * Derived from the attempt rather than stored as four more columns. Each value
+ * is a restatement of the attempt's own status, so a second copy could only
+ * disagree with the row it describes -- and a disagreement here is the customer
+ * being told their card is verified when it is not.
+ */
+function trialView(attempt) {
+  const status = attempt.status
+
+  /**
+   * VERIFIED means confirmed *and* actually granted.
+   *
+   * A confirmed attempt whose subscription never activated is not a verified
+   * trial, and reporting it as one would show a customer five months of access
+   * that does not exist.
+   */
+  const granted = status === 'CONFIRMED' && attempt.subscription?.arrangement === 'ENTERPRISE_TRIAL' &&
+    Boolean(attempt.subscription?.trialEndsAt)
+
+  const verificationStatus = granted ? 'VERIFIED'
+    : status === 'CONFIRMED' ? 'PENDING'
+    : status === 'PENDING' && attempt.accessCode ? 'AWAITING_CHECKOUT'
+    : status === 'PENDING' ? 'PENDING'
+    : status === 'FAILED' ? 'FAILED'
+    : status === 'CANCELLED' ? 'CANCELLED'
+    // An expired attempt is a verification that never completed. The client has
+    // no terminal verification state of its own, so it is reported as failed
+    // rather than pending, or the page would wait forever for a popup that is
+    // already gone.
+    : 'FAILED'
+
+  return {
+    verificationStatus,
+    verificationMode: 'CHARGE_AND_REFUND',
+    verificationAmountMinor: attempt.amountMinor,
+    activationStatus: status === 'CONFIRMED' && granted ? 'ACTIVE' : 'PENDING',
+    organisationStatus: granted ? 'ACTIVE' : 'PENDING',
+    refundStatus: null,
+  }
 }
 
 /**
