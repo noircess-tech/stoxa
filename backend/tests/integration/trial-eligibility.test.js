@@ -37,9 +37,23 @@ describe('trial eligibility', () => {
     assert.match(service, /already used its Enterprise trial/)
   })
 
-  it('offers the trial only on Enterprise', () => {
-    assert.match(service, /subscription\.plan\.code !== TRIAL_PLAN_CODE/,
-      'a Starter or Growth selection must not reach the Enterprise trial')
+  /**
+   * A Starter or Growth selection must not reach the Enterprise trial -- but the
+   * place that enforces it is the grant, not the question.
+   *
+   * This assertion used to read `subscription.plan.code !== TRIAL_PLAN_CODE`
+   * against the organisation's saved row. That looked like the same rule and was
+   * not: it asked whether the customer had *already saved* Enterprise, which
+   * cannot happen on the plan page, because choosing a plan is only persisted on
+   * the billing step. Anyone whose onboarding had saved another plan was locked
+   * out of the trial with no way to satisfy the check.
+   */
+  it('grants the trial only on Enterprise', async () => {
+    const grants = await readFile(
+      new URL('../../src/modules/organisations/organisation.subscription.service.js', import.meta.url), 'utf8')
+    const setter = grants.slice(grants.indexOf('export async function setSubscription'))
+    assert.match(setter, /plan\.code !== TRIAL_PLAN_CODE/,
+      'the grant is where a Starter or Growth selection is refused')
   })
 
   it('answers ineligibility with a reason, not an error', () => {
@@ -68,6 +82,24 @@ describe('trial entry point', () => {
     // all, however correct the rest of the flow was.
     assert.match(routes, /'\/:organisationId\/subscription\/trial'/)
     assert.match(routes, /controller\.getTrialOffer/)
+  })
+
+  /**
+   * The saved plan is not the selected plan.
+   *
+   * Eligibility used to refuse whenever the stored subscription was not
+   * Enterprise, reading a plan saved during an earlier step instead of the one
+   * just clicked. A customer who had saved Starter was told "the trial is only
+   * available on Enterprise" while Enterprise was selected on screen.
+   */
+  it('does not consult the plan already saved against the organisation', () => {
+    assert.doesNotMatch(service, /subscription\.plan\.code !== TRIAL_PLAN_CODE/,
+      'a stale saved plan must not block a trial the customer is selecting now')
+  })
+
+  it('still refuses when Enterprise is missing from the catalogue', () => {
+    assert.match(service, /planCatalogue\.some\(\(plan\) => plan\.code === TRIAL_PLAN_CODE\)/,
+      'the trial must not be offered on a plan the catalogue does not carry')
   })
 
   it('is readable by any member, since it costs nothing to ask', async () => {

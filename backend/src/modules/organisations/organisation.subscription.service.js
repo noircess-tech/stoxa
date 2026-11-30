@@ -1,6 +1,7 @@
 import { conflict, notFound } from '../../utils/AppError.js'
 import * as repository from './organisation.repository.js'
 import { findPlan, publicPlan, totalMinorFor } from './organisation.subscription.validation.js'
+import { planCatalogue } from '../subscription/plan.catalog.js'
 import { TRIAL_PLAN_CODE, TRIAL_TERMS_VERSION, assertCurrentOffer, trialOffer } from '../subscriptions/trial.catalogue.js'
 
 /**
@@ -140,11 +141,21 @@ export async function getTrialOffer(organisationId) {
     return { eligible: false, reason: 'This organisation has already used its Enterprise trial.' }
   }
 
-  if (subscription && subscription.plan.code !== TRIAL_PLAN_CODE) {
-    return {
-      eligible: false,
-      reason: 'The Enterprise trial is only available on Enterprise. Choose Enterprise to continue.',
-    }
+  /**
+   * The saved plan does not decide this; the catalogue does.
+   *
+   * This used to refuse whenever the stored subscription was not Enterprise,
+   * which read the plan from an earlier onboarding step rather than the one the
+   * customer had just clicked. A visitor who had saved Starter once was told
+   * "the trial is only available on Enterprise" while Enterprise was the
+   * selected plan on screen, with no way to satisfy the check -- choosing
+   * Enterprise again only saves it later, on the billing step.
+   *
+   * Whether Enterprise is offered is a property of the catalogue, and a stale
+   * saved plan is replaced by the selection this trial saves.
+   */
+  if (!planCatalogue.some((plan) => plan.code === TRIAL_PLAN_CODE)) {
+    return { eligible: false, reason: 'Enterprise is not currently offered.' }
   }
 
   return { eligible: true, offer }
