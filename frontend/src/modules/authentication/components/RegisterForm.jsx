@@ -10,6 +10,9 @@ import TermsCheckbox from './TermsCheckbox.jsx'
 const controls = { email: EmailInput, phoneNumber: PhoneInput }
 const fields = [
   ...accountFields.filter(field => field.name !== 'password').map(field => ({ ...field, inputComponent: controls[field.name] })),
+  { name: 'username', label: 'Username', autoComplete: 'username', maxLength: 30,
+    hint: 'Use 3–30 letters, numbers, periods, underscores or hyphens. Start with a letter or number.',
+    inputProps: { autoCapitalize: 'none', spellCheck: false } },
   { name: 'password', label: 'Create password', autoComplete: 'new-password', maxLength: maximumPasswordLength * 2,
     inputComponent: PasswordInput, inputProps: { showStrength: true } },
   { name: 'confirmPassword', label: 'Confirm password', autoComplete: 'new-password', maxLength: maximumPasswordLength * 2,

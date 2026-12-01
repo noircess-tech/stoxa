@@ -19,6 +19,10 @@ export function validateOwnerRegistration(values) {
     errors.email = 'Enter a valid email address.'
   }
 
+  if (!/^[a-z\d][a-z\d._-]{2,29}$/i.test(values.username?.trim() ?? '')) {
+    errors.username = 'Enter a username with 3–30 characters that starts with a letter or number.'
+  }
+
   Object.assign(errors, validatePassword(values))
 
   if (!values.termsAccepted) errors.termsAccepted = 'Accept the Terms and Conditions to continue.'

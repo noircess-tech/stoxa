@@ -4,8 +4,10 @@ import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
   accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
-  registrationStepFor, webRegistrationSteps, withPreferredPlan,
+  expandedRegistrationSteps, registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
+import Button from './components/ui/Button.jsx'
+import Spinner from './components/ui/Spinner.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { RegistrationProvider } from './context/RegistrationContext.jsx'
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext.jsx'
@@ -43,6 +45,10 @@ import PaymentProcessingPage from './modules/payments/pages/PaymentProcessingPag
 import OnboardingRoute from './modules/sessions/guards/OnboardingRoute.jsx'
 import SessionsPage from './modules/sessions/pages/SessionsPage.jsx'
 import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSelection.jsx'
+import { SubscriptionConfigurationProvider } from './modules/subscriptions/context/SubscriptionConfigurationContext.jsx'
+import { useSubscriptionConfiguration } from './modules/subscriptions/hooks/useSubscriptionConfiguration.js'
+import SubscriptionConfigurationPage from './modules/subscriptions/pages/SubscriptionConfigurationPage.jsx'
+import ConfigurationReviewPage from './modules/subscriptions/pages/ConfigurationReviewPage.jsx'
 import SubscriptionDetailsPage from './modules/subscriptions/pages/SubscriptionDetailsPage.jsx'
 import SubscriptionReviewPage from './modules/subscriptions/pages/SubscriptionReviewPage.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
@@ -60,6 +66,7 @@ const registrationScreens = {
   organisationSuccess: OrganisationRegistrationSuccessPage,
   plan: SubscriptionSelectionPage,
   billing: BillingCycleSelection,
+  configuration: SubscriptionConfigurationPage,
   planReview: SubscriptionReviewPage,
   checkout: CheckoutPage,
 }
@@ -78,15 +85,17 @@ function organisationPageFor(page, state) {
 
 function RegistrationStep({ page }) {
   const { state } = useRegistration()
-  const { selectedPlan, billingCycle } = useSubscription()
+  const { selectedPlan, billingCycle, configurationStage } = useSubscription()
+  const { active: expanded, draft, catalogueLoading, retryCatalogue } = useSubscriptionConfiguration()
   const { search } = useLocation()
-  const preferredCode = new URLSearchParams(search).get('plan')
+  const preferredCode = new URLSearchParams(search).get('plan') ?? draft?.planCode
   const preferredPlan = previewPlans.find(plan => plan.code === preferredCode)
-  const step = registrationStepFor(page)
+  const step = registrationStepFor(page, expanded)
+  const steps = expanded ? expandedRegistrationSteps : webRegistrationSteps
   let allowedStep = firstAvailableStep(state)
   if (allowedStep === 'plan' && selectedPlan) allowedStep = billingCycle ? 'checkout' : 'billing'
-  const stepIndex = webRegistrationSteps.findIndex(({ id }) => id === step)
-  const allowedIndex = webRegistrationSteps.findIndex(({ id }) => id === allowedStep)
+  const stepIndex = steps.findIndex(({ id }) => id === step)
+  const allowedIndex = steps.findIndex(({ id }) => id === allowedStep)
 
   let destination = page
   if (stepIndex > allowedIndex) {
@@ -97,8 +106,26 @@ function RegistrationStep({ page }) {
   if (destination !== page) {
     return <Navigate to={withPreferredPlan(registrationPaths[destination], preferredPlan?.code)} replace />
   }
+  const subscriptionStep = ['plan', 'billing', 'configuration', 'planReview', 'checkout'].includes(page)
+  if (subscriptionStep && (catalogueLoading || configurationStage && !expanded)) {
+    return (
+      <>
+        <h1 tabIndex={-1}>Subscription pricing</h1>
+        {catalogueLoading ? <Spinner className="mt-5" label="Loading subscription pricing" /> : (
+          <>
+            <p className="page-intro">We couldn’t load the pricing for your saved configuration. Try again to resume.</p>
+            <Button className="mt-5" onClick={retryCatalogue}>Try again</Button>
+          </>
+        )}
+      </>
+    )
+  }
+  if (page === 'configuration' && !expanded) {
+    return <Navigate to={withPreferredPlan(registrationPaths.planReview, preferredPlan?.code)} replace />
+  }
 
-  const Screen = page === 'organisation' && state.organisation ? OrganisationRegistrationSuccessPage : registrationScreens[page]
+  const Screen = page === 'organisation' && state.organisation ? OrganisationRegistrationSuccessPage :
+    page === 'planReview' && expanded ? ConfigurationReviewPage : registrationScreens[page]
   /**
    * ?trial=1 starts the Enterprise trial on arrival.
    *
@@ -186,7 +213,9 @@ export default function App() {
       <AuthProvider>
         <RegistrationProvider>
           <SubscriptionProvider>
-            <OnboardingRoute><AppRoutes /></OnboardingRoute>
+            <SubscriptionConfigurationProvider>
+              <OnboardingRoute><AppRoutes /></OnboardingRoute>
+            </SubscriptionConfigurationProvider>
           </SubscriptionProvider>
         </RegistrationProvider>
       </AuthProvider>

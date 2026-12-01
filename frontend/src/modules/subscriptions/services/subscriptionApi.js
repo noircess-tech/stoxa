@@ -44,7 +44,8 @@ function subscriptionPath(organisationId) {
 function parseSavedSelection(selection) {
   if (!validPlanDetails(selection?.plan) || !Object.values(billingCycles).includes(selection.billingCycle)) return null
   const arrangement = selection.arrangement ?? arrangements.paid
-  if (arrangement === arrangements.paid) return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement }
+  const configurationStage = ['CONFIGURATION', 'REVIEW', 'PAYMENT'].includes(selection.configurationStage) ? selection.configurationStage : null
+  if (arrangement === arrangements.paid) return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement, configurationStage }
   /**
    * A saved trial selection comes back as TRIAL_PENDING, not ENTERPRISE_TRIAL.
    *
@@ -55,7 +56,7 @@ function parseSavedSelection(selection) {
    */
   const trialOffer = parseTrialOffer(selection.trialOffer)
   if (arrangement !== arrangements.trialPending || selection.plan.code !== enterprisePlanCode || !trialOffer) return null
-  return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement, trialOffer }
+  return { plan: selection.plan, billingCycle: selection.billingCycle, arrangement, trialOffer, configurationStage }
 }
 
 export async function getEnterpriseTrialOffer(organisationId, signal) {
@@ -104,11 +105,11 @@ export async function getSavedSubscription(organisationId, signal) {
   return selection
 }
 
-export async function saveSubscriptionSelection(organisationId, planCode, billingCycle, csrfToken, trialOffer) {
+export async function saveSubscriptionSelection(organisationId, planCode, billingCycle, csrfToken, trialOffer, configurationVersion) {
   const unavailable = 'We couldn’t save your plan and billing cycle. Try again.'
   let response
   try {
-    const body = { planCode, billingCycle }
+    const body = { planCode, billingCycle, ...(configurationVersion ? { configurationVersion } : {}) }
     /**
      * The intent sent is "a trial", not a specific stored value.
      *
@@ -133,6 +134,7 @@ export async function saveSubscriptionSelection(organisationId, planCode, billin
   const saved = parseSavedSelection(result)
   if (!response.ok || result?.organisationId !== organisationId || !saved || saved.plan.code !== planCode ||
       saved.billingCycle !== billingCycle ||
+      (configurationVersion && !saved.configurationStage) ||
       saved.arrangement !== (trialOffer ? arrangements.trialPending : arrangements.paid) ||
       (trialOffer && saved.trialOffer?.offerId !== trialOffer.offerId)) {
     if (response.status === 401 || response.status === 403) {

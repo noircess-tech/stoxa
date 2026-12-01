@@ -1,5 +1,5 @@
 import { AnimatePresence, domAnimation, LazyMotion, m, useReducedMotion } from 'framer-motion'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import StepNavigation from '../../../components/navigation/StepNavigation.jsx'
 import Button from '../../../components/ui/Button.jsx'
@@ -11,7 +11,11 @@ import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import { useOnboardingProgress } from '../../organisation-onboarding/hooks/useOnboardingProgress.js'
-import { parseComplimentaryActivation } from '../../subscriptions/services/subscriptionLifecycle.js'
+import ConfigurationTotals from '../../subscriptions/components/ConfigurationTotals.jsx'
+import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
+import { loadConfiguration, validConfigurationQuote } from '../../subscriptions/services/configurationApi.js'
+import { arrangements, parseComplimentaryActivation } from '../../subscriptions/services/subscriptionLifecycle.js'
+import { BillingIdentity, CheckoutHeading, PaystackSecurity } from '../components/CheckoutDetails.jsx'
 import MpesaPaymentForm, { normalizeMpesaPhone } from '../components/MpesaPaymentForm.jsx'
 import MpesaTillPaymentForm, { normalizeTillNumber } from '../components/MpesaTillPaymentForm.jsx'
 import PaymentErrorMessage from '../components/PaymentErrorMessage.jsx'
@@ -26,15 +30,16 @@ import { canRetryPayment, latestPaymentId, paymentMethods, paymentVerified } fro
 
 const submitLabels = {
   [paymentMethods.mpesa]: 'Pay with M-PESA',
-  [paymentMethods.till]: 'Pay from Till',
-  [paymentMethods.pesalink]: 'Get transfer details',
-  [paymentMethods.card]: 'Continue to card payment',
+  [paymentMethods.till]: 'Pay with M-PESA Till',
+  [paymentMethods.pesalink]: 'Pay with PesaLink',
+  [paymentMethods.card]: 'Continue with card',
 }
 
 export default function CheckoutPage({ preferredPlan }) {
   const { state: { organisation } } = useRegistration()
   const { state: { csrfToken } } = useAuth()
-  const { selectedPlan, billingCycle, trialOffer } = useSubscription()
+  const { selectedPlan, billingCycle, trialOffer, configurationStage } = useSubscription()
+  const { active, activeCatalogue, sample, confirmedQuote } = useSubscriptionConfiguration()
   const organisationId = organisation?.organisationId
   const { progress, checking, unavailable, checkAgain } = useOnboardingProgress(organisationId)
   const latest = latestPaymentId(progress)
@@ -90,31 +95,75 @@ export default function CheckoutPage({ preferredPlan }) {
   }
 
   const retry = safeRetry ? retryOf : undefined
-  return trialOffer ? <TrialCheckoutForm organisationId={organisationId} plan={selectedPlan} offer={trialOffer}
-    billingCycle={billingCycle} csrfToken={csrfToken} retryOf={retry} /> :
-    <PaidCheckoutForm organisationId={organisationId} selectedPlan={selectedPlan} billingCycle={billingCycle}
-      csrfToken={csrfToken} preferredPlan={preferredPlan} retryOf={retry} />
+  const details = { organisationId, selectedPlan, billingCycle, trialOffer, csrfToken, preferredPlan, retry }
+  return active || configurationStage ? <ConfiguredCheckout key={organisationId + ':' + selectedPlan.code + ':' + billingCycle}
+    details={details} catalogue={activeCatalogue} savedQuote={confirmedQuote} sample={sample} /> :
+    <CheckoutForm details={details} />
 }
 
-function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToken, preferredPlan, retryOf }) {
+function ConfiguredCheckout({ details, catalogue, savedQuote, sample }) {
+  const { organisationId, selectedPlan, billingCycle, trialOffer } = details
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    if (sample || savedQuote) return
+    const controller = new AbortController()
+    loadConfiguration(organisationId, controller.signal).then(
+      value => { if (!controller.signal.aborted) setResult({ value }) },
+      error => { if (!controller.signal.aborted) setResult({ error: error.message }) },
+    )
+    return () => controller.abort()
+  }, [organisationId, sample, savedQuote])
+
+  const quote = savedQuote ?? (result?.value?.stage === 'PAYMENT' ? result.value.quote : null)
+  const valid = !sample && catalogue && validConfigurationQuote(quote, { planCode: selectedPlan.code, billingCycle }) &&
+    quote.arrangement === (trialOffer ? arrangements.trial : arrangements.paid) &&
+    Number.isFinite(Date.parse(quote.consent?.confirmedAt))
+  if (valid) return <CheckoutForm details={details} configurationQuote={quote} catalogue={catalogue} />
+
+  return (
+    <>
+      <h1 tabIndex={-1}>Review your subscription before paying</h1>
+      {sample ? <p className="page-intro">Payment requires a backend-confirmed quote.</p> :
+        !savedQuote && !result ? <Spinner className="mt-4" label="Checking your confirmed subscription" /> :
+          <PaymentErrorMessage className="mt-4">{result?.error || 'Your subscription needs a current, confirmed quote.'}</PaymentErrorMessage>}
+      <StepNavigation><Button to={registrationPaths.planReview}>Review subscription</Button></StepNavigation>
+    </>
+  )
+}
+
+function CheckoutForm({ details, configurationQuote, catalogue }) {
+  const { organisationId, selectedPlan, billingCycle, trialOffer, csrfToken, preferredPlan, retry } = details
+  return trialOffer ? <TrialCheckoutForm organisationId={organisationId} plan={selectedPlan} offer={trialOffer}
+    billingCycle={billingCycle} csrfToken={csrfToken} retryOf={retry} configurationQuote={configurationQuote} /> :
+    <PaidCheckoutForm organisationId={organisationId} selectedPlan={selectedPlan} billingCycle={billingCycle}
+      csrfToken={csrfToken} preferredPlan={preferredPlan} retryOf={retry} configurationQuote={configurationQuote} catalogue={catalogue} />
+}
+
+function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToken, preferredPlan, retryOf, configurationQuote, catalogue }) {
   const { state: { account } } = useAuth()
-  const checkout = useCheckout(organisationId, selectedPlan.code, billingCycle, csrfToken, { retryOf })
+  const { state: { organisation } } = useRegistration()
+  const checkout = useCheckout(organisationId, selectedPlan.code, billingCycle, csrfToken, { retryOf, configurationQuote })
   const navigate = useNavigate()
   const reduceMotion = useReducedMotion()
-  const [selectedMethod, setSelectedMethod] = useState(null)
+  const methodKey = 'stoxa:payment-method:' + organisationId
+  const [selectedMethod, setSelectedMethod] = useState(() => {
+    try { return sessionStorage.getItem(methodKey) } catch { return null }
+  })
   const [phone, setPhone] = useState(account?.phoneNumber ?? '')
   const [till, setTill] = useState('')
   const [fieldError, setFieldError] = useState('')
   const { quote, loadingQuote, quoteError } = checkout
   const method = quote?.methods.some(option => option.method === selectedMethod && option.available) ? selectedMethod : null
+  const hosted = quote?.methods.find(option => option.method === method)?.checkoutExperience === 'HOSTED'
   const unavailable = quote && !quote.methods.some(option => option.available)
   const locked = checkout.submitting || checkout.unconfirmed
+  const needsReview = ['QUOTE_EXPIRED', 'QUOTE_CONFIRMATION_REQUIRED'].includes(checkout.code)
   const shouldRefresh = checkout.code === 'PRICE_CHANGED' || checkout.code === 'PAYMENT_METHOD_UNAVAILABLE'
   const signInRequired = checkout.signInRequired || checkout.code === 'SIGN_IN_REQUIRED'
 
   async function submit(event) {
     event.preventDefault()
-    if (!method || !quote || !csrfToken || checkout.submitting || shouldRefresh || signInRequired) return
+    if (!method || !quote || !csrfToken || checkout.submitting || needsReview || shouldRefresh || signInRequired) return
     const details = {
       planCode: quote.planCode,
       billingCycle: quote.billingCycle,
@@ -122,7 +171,7 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
       expectedAmountMinor: quote.amountMinor,
     }
 
-    if (method === paymentMethods.mpesa) {
+    if (!hosted && method === paymentMethods.mpesa) {
       details.phoneNumber = normalizeMpesaPhone(phone)
       if (!details.phoneNumber) {
         setFieldError('Enter a valid Kenyan mobile number.')
@@ -130,7 +179,7 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
         return
       }
     }
-    if (method === paymentMethods.till) {
+    if (!hosted && method === paymentMethods.till) {
       details.tillNumber = normalizeTillNumber(till)
       if (!details.tillNumber) {
         setFieldError('Enter the business Till number using digits only.')
@@ -141,37 +190,52 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
 
     const payment = await checkout.pay(details)
     if (!payment) return
+    if (hosted && payment.method === method && payment.checkoutUrl) {
+      window.location.assign(payment.checkoutUrl)
+      return
+    }
     navigate(paymentStatusPath(organisationId, payment.paymentId))
+  }
+
+  function chooseMethod(value) {
+    setSelectedMethod(value)
+    setFieldError('')
+    try { sessionStorage.setItem(methodKey, value) } catch { /* The selection still works without storage. */ }
   }
 
   return (
     <>
-      <h1 tabIndex={-1}>Payment</h1>
-      <p className="page-intro">Choose your payment method and review the total before paying.</p>
+      <CheckoutHeading />
       <form className="registration-form" onSubmit={submit} noValidate aria-busy={loadingQuote || checkout.submitting}>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <div className="grid min-w-0 gap-4">
+            <BillingIdentity organisation={organisation} email={quote?.billingEmail ?? organisation?.businessEmail ?? account?.email} />
             <PaymentMethodSelector value={method} methods={quote?.methods} disabled={locked || !quote || shouldRefresh}
-              onChange={value => { setSelectedMethod(value); setFieldError('') }} />
+              onChange={chooseMethod} />
             <LazyMotion features={domAnimation}>
               <AnimatePresence initial={false} mode="wait">
                 {method && (
                   <m.div key={method} initial={reduceMotion ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
                     exit={reduceMotion ? undefined : { opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.15 }}>
-                    {method === paymentMethods.mpesa && (
+                    {hosted && <p className="text-sm leading-relaxed text-body">
+                      {method === paymentMethods.card ? 'Paystack will securely collect your card details.' :
+                        method === paymentMethods.pesalink ? 'Paystack will provide the bank transfer instructions.' :
+                          'Select your payment provider on Paystack and follow its authorisation instructions.'}
+                    </p>}
+                    {!hosted && method === paymentMethods.mpesa && (
                       <MpesaPaymentForm value={phone} disabled={locked} error={fieldError}
                         onChange={value => { setPhone(value); setFieldError('') }} />
                     )}
-                    {method === paymentMethods.till && (
+                    {!hosted && method === paymentMethods.till && (
                       <MpesaTillPaymentForm value={till} disabled={locked} error={fieldError}
                         onChange={value => { setTill(value); setFieldError('') }} />
                     )}
-                    {method === paymentMethods.pesalink && (
+                    {!hosted && method === paymentMethods.pesalink && (
                       <p className="text-sm leading-relaxed text-body">
                         Get a temporary bank account number and narration. You’ll use both to make a PesaLink transfer in your banking app.
                       </p>
                     )}
-                    {method === paymentMethods.card && (
+                    {!hosted && method === paymentMethods.card && (
                       <p className="text-sm leading-relaxed text-body">
                         {isOnboardingPreview ? 'The local checkout simulates card approval.' :
                           'Paystack will collect your card details in a secure popup. STOXA will check your payment here.'}
@@ -183,17 +247,19 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
             </LazyMotion>
             {loadingQuote && <p className="flex items-center gap-2 text-sm" role="status"><Spinner label={null} /> Checking amount and payment methods…</p>}
             {unavailable && <p className="text-sm text-body">No payment methods are available for this amount.</p>}
+            {quote && selectedMethod && !method && !unavailable &&
+              <p role="status" className="text-sm">Your previous payment method is unavailable for this amount. Choose another method.</p>}
           </div>
-          <div className="grid gap-2">
-            <PaymentSummary plan={selectedPlan} billingCycle={billingCycle} quote={quote} />
-            {!locked && <Button variant="text" className="justify-self-start"
+          <div className="grid min-w-0 gap-3 lg:sticky lg:top-5">
+            {configurationQuote ? <ConfigurationTotals catalogue={catalogue} calculation={configurationQuote.breakdown} quote={configurationQuote} /> :
+              <PaymentSummary plan={selectedPlan} billingCycle={billingCycle} quote={quote} />}
+            {configurationQuote && !locked && <Button variant="text" className="justify-self-start"
               to={withPreferredPlan(registrationPaths.planReview, preferredPlan?.code)}>Review plan and billing</Button>}
-          </div>
-        </div>
-        <PaymentErrorMessage className="mt-4">{quoteError || checkout.error}</PaymentErrorMessage>
-        <StepNavigation>
+            <PaymentErrorMessage>{quoteError || checkout.error}</PaymentErrorMessage>
           {signInRequired ? (
             <Button to={publicPaths.signIn}>Sign in</Button>
+          ) : needsReview ? (
+            <Button to={registrationPaths.planReview}>Review subscription</Button>
           ) : quoteError || shouldRefresh || unavailable ? (
             <Button variant="secondary" onClick={checkout.refreshQuote}>Check payment options</Button>
           ) : (
@@ -203,7 +269,10 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
                 isOnboardingPreview && method ? 'Simulate payment' : submitLabels[method] ?? 'Choose a payment method'}
             </Button>
           )}
-        </StepNavigation>
+            <PaystackSecurity />
+          </div>
+        </div>
+        <StepNavigation backTo={locked ? undefined : withPreferredPlan(registrationPaths.billing, preferredPlan?.code)} />
       </form>
     </>
   )

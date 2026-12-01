@@ -8,6 +8,7 @@ import { activationStatusPath, publicPaths, registrationPaths } from '../../../c
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
 import PaymentErrorMessage from '../components/PaymentErrorMessage.jsx'
 import PaymentReference from '../components/PaymentReference.jsx'
 import PaymentStatusIndicator from '../components/PaymentStatusIndicator.jsx'
@@ -19,10 +20,14 @@ import PaymentFailedPage from './PaymentFailedPage.jsx'
 import PaymentPendingPage from './PaymentPendingPage.jsx'
 import PaymentSuccessPage from './PaymentSuccessPage.jsx'
 
+const paymentDate = new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' })
+
 export default function PaymentProcessingPage() {
   const { organisationId, paymentId } = useParams()
   const { state: { organisation } } = useRegistration()
-  const { selectedPlan, billingCycle } = useSubscription()
+  const { selectedPlan, billingCycle, configurationStage } = useSubscription()
+  const { active } = useSubscriptionConfiguration()
+  const configured = active || Boolean(configurationStage)
   const { payment, checking, error, signInRequired, checkAgain } = usePaymentStatus(organisationId, paymentId)
   const navigate = useNavigate()
   const trial = payment?.trial
@@ -77,6 +82,14 @@ export default function PaymentProcessingPage() {
         <Card surface="inset" className="mt-6">
           {trial ? <TrialPaymentMilestones trial={trial} /> : <PaymentStatusIndicator status={payment.status} />}
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            {owned && organisation.name && <div>
+              <dt className="text-sm">Organisation</dt>
+              <dd className="wrap-anywhere font-semibold text-heading">{organisation.name}</dd>
+            </div>}
+            {(payment.planName || owned && selectedPlan?.name) && <div>
+              <dt className="text-sm">Subscription plan</dt>
+              <dd className="font-semibold text-heading">{payment.planName ?? selectedPlan?.name}</dd>
+            </div>}
             <div>
               <dt className="text-sm">{trial ? 'Card verification charge' : 'Amount'}</dt>
               <dd className="font-semibold text-heading">
@@ -88,6 +101,10 @@ export default function PaymentProcessingPage() {
               <dd className="font-semibold text-heading">{paymentMethodLabels[payment.method]}</dd>
             </div>
             <PaymentReference paymentId={payment.paymentId} reference={payment.reference} />
+            {payment.createdAt && <div>
+              <dt className="text-sm">Transaction date</dt>
+              <dd className="font-semibold text-heading">{paymentDate.format(new Date(payment.createdAt))}</dd>
+            </div>}
           </dl>
           {pending && (!trial || trial.verificationStatus === 'AWAITING_CHECKOUT') &&
             <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} statusChecking={checking || Boolean(error)} />}
@@ -113,6 +130,12 @@ export default function PaymentProcessingPage() {
               </>
             )}
             {canRetry && <RetryPaymentButton onRetry={retryPayment} canRetry />}
+            {owned && failed && !checking && !error && selectedPlan && billingCycle && !paymentInProgress(payment) && (
+              <Button variant="secondary" to={registrationPaths.checkout}>Back to checkout</Button>
+            )}
+            {configured && owned && failed && !checking && !error && !paymentInProgress(payment) && (
+              <Button variant="secondary" to={registrationPaths.planReview}>Back to Review</Button>
+            )}
             {(paymentInProgress(payment) || error || trial) && <Button variant="secondary" disabled={checking} onClick={checkAgain}>Check again</Button>}
             {/**
               * An escape hatch, because an expired payment used to be a dead end.
