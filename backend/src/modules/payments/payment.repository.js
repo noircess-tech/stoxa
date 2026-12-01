@@ -149,7 +149,7 @@ export function findSubscriptionByOrganisation(organisationId) {
  * variant of one. A paid subscription becomes ACTIVE and runs until it is
  * cancelled; a trial becomes ACTIVE_TRIAL, ends on a date fixed at this moment,
  * and remembers the attempt that earned it. Folding the two together would have
- * made a KES 3.00 verification indistinguishable from a 39,999 shilling sale in
+ * made a KES 50.00 verification indistinguishable from a 39,999 shilling sale in
  * the one table billing reads.
  *
  * `trialEndsAt` is computed by the caller from the terms the customer accepted,

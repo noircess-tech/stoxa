@@ -17,14 +17,14 @@ export const enterprisePlanCode = 'ENTERPRISE'
 export const trialMonths = 5
 
 // Verification charge used by the revised pricing catalogue and local pricing preview.
-export const trialVerificationAmountMinor = 5_000
+export const trialVerificationAmountMinor = 5000
 export const trialDiscountBps = 10_000
 
 /**
  * How a card is verified before a trial starts.
  *
  * `chargeAndRefund` is the only mode that can work: Paystack's minimum card
- * charge in Kenya is KES 3.00, so a zero-amount charge is refused outright and
+ * charge in Kenya is KES 50.00, so a zero-amount charge is refused outright and
  * verifies nothing. `unavailable` is kept so the checkout can still render a
  * merchant that has no card channel at all.
  */

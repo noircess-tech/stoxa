@@ -16,13 +16,13 @@ import { AppError } from '../../utils/AppError.js'
 export const TRIAL_PLAN_CODE = 'ENTERPRISE'
 export const TRIAL_DURATION_MONTHS = 5
 export const TRIAL_DISCOUNT_BPS = 10_000
-export const TRIAL_TERMS_VERSION = '2026-11'
+export const TRIAL_TERMS_VERSION = '2026-11-kes50'
 
 /**
  * The amount charged to verify a card, in minor units.
  *
  * Not zero, and not a matter of taste: Paystack's minimum card charge in Kenya
- * is KES 3.00. A zero-amount card charge cannot be created at all, so a
+ * is KES 50.00. A zero-amount card charge cannot be created at all, so a
  * "verification" that charges nothing verifies nothing.
  *
  * The amount is refunded -- manually from the dashboard while trials are being
@@ -30,11 +30,11 @@ export const TRIAL_TERMS_VERSION = '2026-11'
  * assumed: a charge whose refund nobody tracked is money the customer no longer
  * has.
  */
-export const TRIAL_VERIFICATION_AMOUNT_MINOR = 300
+export const TRIAL_VERIFICATION_AMOUNT_MINOR = 5000
 
 const terms = {
   version: TRIAL_TERMS_VERSION,
-  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} months. We charge KES 3.00 to verify your card and refund it, so nothing is paid for the trial.`,
+  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} months. We charge KES 50.00 to verify your card and refund it, so nothing is paid for the trial.`,
   renewal: 'At the end of the trial, Enterprise continues at the current annual price unless cancelled first.',
   cancellation: 'Cancel before the trial ends and nothing is charged.',
 }

@@ -159,7 +159,7 @@ function validTrialQuote(quote, offerId) {
    * The quoted amount is the verification charge, not zero.
    *
    * A quote promising KES 0 would be rejected by Paystack outright, since
-   * KES 3.00 is the card minimum, so accepting one here would let a checkout
+   * KES 50.00 is the card minimum, so accepting one here would let a checkout
    * proceed into a charge that can never succeed.
    */
   return quote.planCode === enterprisePlanCode && nonEmptyString(quote.quoteId) &&

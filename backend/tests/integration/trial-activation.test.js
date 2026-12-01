@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 /**
  * A verified trial charge has to grant the trial.
  *
- * Before this existed, paying KES 3.00 confirmed the attempt and granted
+ * Before this existed, paying KES 50.00 confirmed the attempt and granted
  * nothing: reconciliation only knew how to activate a paid subscription, so the
  * customer was charged, the attempt said CONFIRMED, and the workspace stayed
  * closed. It is the one failure worth more than the money, so the rules are
@@ -163,7 +163,7 @@ describe('trial retry response contract', () => {
 
   const attempt = (status, extra = {}) => ({
     id: 'trial-attempt', method: 'CARD', arrangement: 'ENTERPRISE_TRIAL',
-    currency: 'KES', amountMinor: 300, status,
+    currency: 'KES', amountMinor: 5000, status,
     createdAt: new Date('2026-11-23T10:00:00Z'), ...extra,
   })
 
