@@ -18,7 +18,13 @@ async function choosePlan(page, { plan = 'Enterprise', trial = false, annual = f
   }).click()
   await expect(page.getByRole('heading', { name: 'Select billing cycle' })).toBeVisible()
   if (annual) await page.getByRole('radio', { name: /annual/i }).check()
-  await page.getByRole('button', { name: 'Continue to payment' }).click()
+  await reviewPublishedPlan(page)
+  await page.getByRole('link', { name: 'Continue to Payment', exact: true }).click()
+}
+
+async function reviewPublishedPlan(page) {
+  await page.getByRole('button', { name: 'Continue to Configuration' }).click()
+  await page.getByRole('link', { name: 'Continue to Review' }).click()
 }
 
 async function startPaidCard(page) {
@@ -64,11 +70,35 @@ test('missing eligibility and previously consumed trials retain paid Enterprise 
   await page.getByRole('button', { name: 'Start Free Trial' }).click()
   await expect(page.getByText('A trial was previously used.')).toBeVisible()
   await page.getByRole('button', { name: 'Subscribe Now' }).click()
-  await page.getByRole('button', { name: 'Continue to payment' }).click()
+  await reviewPublishedPlan(page)
+  await page.getByRole('link', { name: 'Continue to Payment', exact: true }).click()
   await expect(page.getByText('KES 39,999', { exact: true })).toBeVisible()
   await startPaidCard(page)
   expect(api.starts[0]).toMatchObject({ expectedAmountMinor: 3999900, billingCycle: 'MONTHLY', method: 'CARD' })
   expect(api.starts[0].arrangement).toBeUndefined()
+})
+
+test('configuration and quote review work with the published catalogue and no add-on API', async ({ page }) => {
+  const api = await mockCheckout(page)
+  await page.goto('/choose-plan')
+  await page.getByRole('radio', { name: 'Growth', exact: true }).check()
+  await page.getByRole('button', { name: 'Continue to billing' }).click()
+  await page.getByRole('radio', { name: /annual/i }).check()
+  await page.getByRole('button', { name: 'Continue to Configuration' }).click()
+  await expect(page.getByRole('heading', { name: 'Configure your subscription' })).toBeVisible()
+  await expect(page.getByText(/Module and capacity add-ons are currently unavailable/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Included modules' }).getByRole('listitem')).toHaveCount(6)
+  await page.getByRole('link', { name: 'Continue to Review' }).click()
+  await expect(page.getByRole('heading', { name: 'Review your subscription.' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Payment summary' }).getByText('KES 76,790.40', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Review your subscription.' })).toBeVisible()
+  await page.getByRole('link', { name: 'Edit subscription', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Configure your subscription' })).toBeVisible()
+  await page.getByRole('link', { name: 'Continue to Review' }).click()
+  await page.getByRole('link', { name: 'Continue to Payment', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Complete your subscription', exact: true })).toBeVisible()
+  expect(api.starts).toHaveLength(0)
 })
 
 test('unsupported trial verification is unavailable and sends no payment request', async ({ page }) => {

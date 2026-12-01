@@ -14,6 +14,7 @@ import { ModuleGlyph } from '../../landing/components/ModuleIcon.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.jsx'
 import ConfigurationTotals from '../components/ConfigurationTotals.jsx'
+import IncludedModulesCard from '../components/IncludedModulesCard.jsx'
 import { calculateConfiguration, emptyConfiguration, reconcileConfiguration } from '../data/subscriptionConfiguration.js'
 import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfiguration.js'
 import { loadConfiguration, requestConfiguration, validConfigurationQuote } from '../services/configurationApi.js'
@@ -104,19 +105,7 @@ export default function ConfigurationReviewPage() {
                   ))}
               </dl>
             </Card>
-            <Card as="section" surface="inset" aria-labelledby="review-modules">
-              <h2 id="review-modules" className="text-lg font-bold tracking-tight text-heading">Included modules</h2>
-              <ul className="mt-3 grid gap-2 min-[380px]:grid-cols-2">
-                {includedModules.map(module => (
-                  <li key={module.code} className="flex min-w-0 items-center gap-2 rounded-lg border border-accent/20 bg-panel/45 px-2 py-2.5 sm:gap-3 sm:px-3">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-heading">
-                      <ModuleGlyph icon={module.icon} />
-                    </span>
-                    <span className="min-w-0 text-sm leading-snug font-semibold text-heading">{module.name}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+            <IncludedModulesCard includedModules={includedModules} />
             {selectedAddons.length > 0 && (
               <Card as="section" surface="inset" aria-labelledby="review-addons">
                 <h2 id="review-addons" className="text-lg font-bold tracking-tight text-heading">Selected add-ons</h2>

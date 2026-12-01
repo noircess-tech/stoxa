@@ -4,7 +4,7 @@ import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
   accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
-  expandedRegistrationSteps, registrationStepFor, webRegistrationSteps, withPreferredPlan,
+  registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import Button from './components/ui/Button.jsx'
 import Spinner from './components/ui/Spinner.jsx'
@@ -86,16 +86,15 @@ function organisationPageFor(page, state) {
 function RegistrationStep({ page }) {
   const { state } = useRegistration()
   const { selectedPlan, billingCycle, configurationStage } = useSubscription()
-  const { active: expanded, draft, catalogueLoading, retryCatalogue } = useSubscriptionConfiguration()
+  const { active: hasApprovedConfiguration, draft, catalogueLoading, retryCatalogue } = useSubscriptionConfiguration()
   const { search } = useLocation()
   const preferredCode = new URLSearchParams(search).get('plan') ?? draft?.planCode
   const preferredPlan = previewPlans.find(plan => plan.code === preferredCode)
-  const step = registrationStepFor(page, expanded)
-  const steps = expanded ? expandedRegistrationSteps : webRegistrationSteps
+  const step = registrationStepFor(page)
   let allowedStep = firstAvailableStep(state)
   if (allowedStep === 'plan' && selectedPlan) allowedStep = billingCycle ? 'checkout' : 'billing'
-  const stepIndex = steps.findIndex(({ id }) => id === step)
-  const allowedIndex = steps.findIndex(({ id }) => id === allowedStep)
+  const stepIndex = webRegistrationSteps.findIndex(({ id }) => id === step)
+  const allowedIndex = webRegistrationSteps.findIndex(({ id }) => id === allowedStep)
 
   let destination = page
   if (stepIndex > allowedIndex) {
@@ -107,7 +106,7 @@ function RegistrationStep({ page }) {
     return <Navigate to={withPreferredPlan(registrationPaths[destination], preferredPlan?.code)} replace />
   }
   const subscriptionStep = ['plan', 'billing', 'configuration', 'planReview', 'checkout'].includes(page)
-  if (subscriptionStep && (catalogueLoading || configurationStage && !expanded)) {
+  if (subscriptionStep && (catalogueLoading || configurationStage && !hasApprovedConfiguration)) {
     return (
       <>
         <h1 tabIndex={-1}>Subscription pricing</h1>
@@ -120,12 +119,8 @@ function RegistrationStep({ page }) {
       </>
     )
   }
-  if (page === 'configuration' && !expanded) {
-    return <Navigate to={withPreferredPlan(registrationPaths.planReview, preferredPlan?.code)} replace />
-  }
-
   const Screen = page === 'organisation' && state.organisation ? OrganisationRegistrationSuccessPage :
-    page === 'planReview' && expanded ? ConfigurationReviewPage : registrationScreens[page]
+    page === 'planReview' && hasApprovedConfiguration ? ConfigurationReviewPage : registrationScreens[page]
   /**
    * ?trial=1 starts the Enterprise trial on arrival.
    *

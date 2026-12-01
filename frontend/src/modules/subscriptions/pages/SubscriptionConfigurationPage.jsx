@@ -3,19 +3,51 @@ import { useNavigate } from 'react-router-dom'
 import FormError from '../../../components/forms/FormError.jsx'
 import StepNavigation from '../../../components/navigation/StepNavigation.jsx'
 import Button from '../../../components/ui/Button.jsx'
+import Card from '../../../components/ui/Card.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { registrationPaths } from '../../../constants/routePaths.js'
+import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import ConfigurationControls from '../components/ConfigurationControls.jsx'
 import ConfigurationTotals from '../components/ConfigurationTotals.jsx'
+import IncludedModulesCard, { usePublishedPlanModules } from '../components/IncludedModulesCard.jsx'
 import { calculateConfiguration, emptyConfiguration, reconcileConfiguration } from '../data/subscriptionConfiguration.js'
 import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfiguration.js'
 import { loadConfiguration, requestConfiguration } from '../services/configurationApi.js'
 
-export default function SubscriptionConfigurationPage() {
+export default function SubscriptionConfigurationPage({ preferredPlan }) {
+  const { activeCatalogue } = useSubscriptionConfiguration()
+  return activeCatalogue ? <ConfiguredSubscription /> : <PublishedSubscription preferredPlan={preferredPlan} />
+}
+
+function PublishedSubscription({ preferredPlan }) {
+  const { selectedPlan } = useSubscription()
+  const includedModules = usePublishedPlanModules()
+
+  return (
+    <>
+      <h1 tabIndex={-1}>Configure your subscription</h1>
+      <p className="page-intro">Review the capacity and modules included with {selectedPlan.name}.</p>
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
+        <IncludedModulesCard includedModules={includedModules} />
+        <Card as="section" surface="inset" className="space-y-4" aria-labelledby="available-add-ons">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="available-add-ons" className="text-lg font-bold text-heading">Add-ons</h2>
+            <span className="text-sm tabular-nums">{selectedPlan.includedUsers} users included</span>
+          </div>
+          <p className="text-sm leading-relaxed">Module and capacity add-ons are currently unavailable. You can continue with your selected plan.</p>
+        </Card>
+      </div>
+      <StepNavigation backTo={withPreferredPlan(registrationPaths.billing, preferredPlan?.code)}>
+        <Button to={withPreferredPlan(registrationPaths.planReview, preferredPlan?.code)}>Continue to Review</Button>
+      </StepNavigation>
+    </>
+  )
+}
+
+function ConfiguredSubscription() {
   const { activeCatalogue, draft, saveDraft, sample, stageReview } = useSubscriptionConfiguration()
   const { selectedPlan, billingCycle, trialOffer } = useSubscription()
   const { state: { organisation } } = useRegistration()

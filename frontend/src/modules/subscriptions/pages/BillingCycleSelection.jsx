@@ -38,7 +38,7 @@ export default function BillingCycleSelection({ preferredPlan }) {
           { ...(draft ?? emptyConfiguration(selectedPlan.code)), billingCycle: cycle }, selectedPlan.code)
         saveDraft(configuration)
       }
-      navigate(withPreferredPlan(active ? registrationPaths.configuration : registrationPaths.checkout, preferredPlan?.code))
+      navigate(withPreferredPlan(registrationPaths.configuration, preferredPlan?.code))
     } catch (failure) {
       if (failure.paymentId) {
         navigate(paymentStatusPath(organisation.organisationId, failure.paymentId))
@@ -65,7 +65,7 @@ export default function BillingCycleSelection({ preferredPlan }) {
         </fieldset>
         <FormError>{error}</FormError>
         <StepNavigation backTo={active && !submitting ? registrationPaths.plan : undefined}>
-          <Button type="submit" disabled={submitting}>{submitting ? 'Saving billing cycle…' : active ? 'Continue to Configuration' : 'Continue to payment'}</Button>
+          <Button type="submit" disabled={submitting}>{submitting ? 'Saving billing cycle…' : 'Continue to Configuration'}</Button>
         </StepNavigation>
       </form>
     </>

@@ -38,20 +38,14 @@ export const registrationPaths = {
 export const webRegistrationSteps = [
   ...registrationSteps,
   { id: 'billing', label: 'Billing cycle' },
+  { id: 'configuration', label: 'Subscription configuration' },
+  { id: 'planReview', label: 'Subscription review' },
   { id: 'checkout', label: 'Payment' },
   { id: 'paymentStatus', label: 'Payment status' },
   { id: 'activation', label: 'Activation' },
 ]
 
-export const expandedRegistrationSteps = [
-  ...webRegistrationSteps.slice(0, 5),
-  { id: 'configuration', label: 'Subscription configuration' },
-  { id: 'planReview', label: 'Subscription review' },
-  ...webRegistrationSteps.slice(5),
-]
-
-export function registrationStepFor(page, expanded = false) {
-  if (page === 'planReview' && !expanded) return 'checkout'
+export function registrationStepFor(page) {
   return page === 'organisationReview' || page === 'organisationSuccess' ? 'organisation' : page
 }
 
