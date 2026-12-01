@@ -38,7 +38,9 @@ function clearPendingRequest(organisationId, previousPaymentId) {
   }
 }
 
-export function useCheckout(organisationId, planCode, billingCycle, csrfToken, { offerId, retryOf } = {}) {
+export function useCheckout(organisationId, planCode, billingCycle, csrfToken, { offerId, retryOf, configurationQuote } = {}) {
+  const configurationQuoteId = configurationQuote?.id
+  const configuredAmount = configurationQuote?.amountDueMinor
   const [state, setState] = useState(initialState)
   const [quoteResult, setQuoteResult] = useState(null)
   const [refresh, setRefresh] = useState(0)
@@ -47,13 +49,14 @@ export function useCheckout(organisationId, planCode, billingCycle, csrfToken, {
   const unresolvedRequest = useRef(null)
   const currentQuote = quoteResult?.organisationId === organisationId && quoteResult?.planCode === planCode &&
     quoteResult?.billingCycle === billingCycle && quoteResult?.offerId === offerId &&
+    quoteResult?.configurationQuoteId === configurationQuoteId && quoteResult?.configuredAmount === configuredAmount &&
     quoteResult?.refresh === refresh ? quoteResult : null
 
   useEffect(() => {
     if (!organisationId || !planCode || !billingCycle) return
     const controller = new AbortController()
-    const key = { organisationId, planCode, billingCycle, offerId, refresh }
-    getPaymentQuote(organisationId, planCode, billingCycle, controller.signal, offerId).then(
+    const key = { organisationId, planCode, billingCycle, offerId, configurationQuoteId, configuredAmount, refresh }
+    getPaymentQuote(organisationId, planCode, billingCycle, controller.signal, offerId, configurationQuoteId, configuredAmount).then(
       quote => {
         if (!controller.signal.aborted) setQuoteResult({ ...key, quote })
       },
@@ -66,7 +69,7 @@ export function useCheckout(organisationId, planCode, billingCycle, csrfToken, {
       },
     )
     return () => controller.abort()
-  }, [organisationId, planCode, billingCycle, offerId, refresh])
+  }, [organisationId, planCode, billingCycle, offerId, configurationQuoteId, configuredAmount, refresh])
 
   useEffect(() => {
     mounted.current = true
@@ -80,6 +83,10 @@ export function useCheckout(organisationId, planCode, billingCycle, csrfToken, {
 
   async function pay(details) {
     if (inFlight.current || !csrfToken) return null
+    if (configurationQuote && Date.parse(configurationQuote.expiresAt) <= Date.now() && !unresolvedRequest.current) {
+      setState({ ...initialState, error: 'Your subscription quote expired. Review the subscription again.', code: 'QUOTE_EXPIRED' })
+      return null
+    }
 
     const retrying = Boolean(unresolvedRequest.current)
     inFlight.current = true
@@ -104,6 +111,7 @@ export function useCheckout(organisationId, planCode, billingCycle, csrfToken, {
       const request = unresolvedRequest.current ?? {
         ...details, idempotencyKey: pendingRequest(organisationId, retryOf),
         ...(retryOf ? { retryOfPaymentId: retryOf } : {}),
+        ...(configurationQuoteId ? { configurationQuoteId } : {}),
       }
       unresolvedRequest.current = request
       const payment = await startPayment(organisationId, request, csrfToken)

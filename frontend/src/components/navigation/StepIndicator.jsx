@@ -8,7 +8,7 @@ export default function StepIndicator({ label, number, current, complete, to, st
       {to ? (
         <Link className="step-number" to={to} state={state} aria-label={label + ' (completed)'}>{mark}</Link>
       ) : <span className="step-number" aria-hidden="true">{mark}</span>}
-      <span aria-hidden={to ? true : undefined}>
+      <span className="step-label" aria-hidden={to ? true : undefined}>
         {label}{complete && !to && <span className="sr-only"> (completed)</span>}
       </span>
     </li>

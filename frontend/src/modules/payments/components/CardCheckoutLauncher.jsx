@@ -56,9 +56,6 @@ export default function CardCheckoutLauncher({ accessCode, onPaymentUpdate, veri
 
   return (
     <Card surface="raised" className="mt-4 grid justify-items-start gap-4">
-      <span className="public-logo-plate">
-        <img src={import.meta.env.BASE_URL + 'logo.svg'} alt="STOXA" width={150} height={43} className="h-auto w-24" />
-      </span>
       <div>
         <h2 className="text-lg font-bold text-heading">{verification ? 'Secure card verification' : 'Secure card payment'}</h2>
         <p className="mt-1 text-sm leading-relaxed">{verification ? 'Use the secure Paystack popup to verify your card. STOXA will check the result with Paystack.' :

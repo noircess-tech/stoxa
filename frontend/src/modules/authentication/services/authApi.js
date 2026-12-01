@@ -77,6 +77,7 @@ function readSignedInAccount(result, unavailable, offset) {
   return {
     account: {
       email: account.email,
+      ...(typeof account.username === 'string' && account.username.trim() ? { username: account.username } : {}),
       firstName: typeof account.firstName === 'string' ? account.firstName : '',
       lastName: typeof account.lastName === 'string' ? account.lastName : '',
       phoneNumber: typeof account.phoneNumber === 'string' ? account.phoneNumber : '',

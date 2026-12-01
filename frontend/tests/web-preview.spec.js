@@ -52,6 +52,7 @@ test('sample onboarding starts with prefilled details and shows the verification
   await page.getByRole('link', { name: 'Start sample onboarding' }).click()
   await expect(page).toHaveURL('/preview/onboarding/create-account')
   await expect(page.getByLabel('First name')).toHaveValue('Amani')
+  await expect(page.getByLabel('Username')).toHaveValue('amani.mwangi')
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Create Account', exact: true }).click()
   await expect(page).toHaveURL('/preview/onboarding/verify-email')

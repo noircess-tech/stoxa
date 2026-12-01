@@ -30,6 +30,7 @@ export const registrationPaths = {
   organisationSuccess: '/onboarding/organisation/success',
   plan: '/choose-plan',
   billing: '/onboarding/subscription/billing',
+  configuration: '/onboarding/subscription/configuration',
   planReview: '/onboarding/subscription/review',
   checkout: '/onboarding/checkout',
 }
@@ -42,8 +43,15 @@ export const webRegistrationSteps = [
   { id: 'activation', label: 'Activation' },
 ]
 
-export function registrationStepFor(page) {
-  if (page === 'planReview') return 'checkout'
+export const expandedRegistrationSteps = [
+  ...webRegistrationSteps.slice(0, 5),
+  { id: 'configuration', label: 'Subscription configuration' },
+  { id: 'planReview', label: 'Subscription review' },
+  ...webRegistrationSteps.slice(5),
+]
+
+export function registrationStepFor(page, expanded = false) {
+  if (page === 'planReview' && !expanded) return 'checkout'
   return page === 'organisationReview' || page === 'organisationSuccess' ? 'organisation' : page
 }
 

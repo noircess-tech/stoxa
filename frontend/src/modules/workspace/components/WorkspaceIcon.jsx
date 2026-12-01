@@ -14,6 +14,7 @@ const paths = {
   subscription: 'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm-2 4h20M6 14h4',
   settings: 'M4 6h16M4 12h16M4 18h16M9 4v4m6 2v4m-6 2v4',
   plus: 'M12 5v14M5 12h14',
+  check: 'm5 12 4 4L19 6',
   star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z',
   arrow: 'M4 12h15m-6-6 6 6-6 6',
   lock: 'M6 10h12a1 1 0 0 1 1 1v9H5v-9a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 8 0v3m-4 4v2',

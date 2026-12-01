@@ -46,6 +46,7 @@ export function AuthProvider({ children }) {
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
       email: values.email.trim(),
+      username: values.username.trim().toLowerCase(),
       phoneNumber: values.phoneNumber.trim(),
     }
 
@@ -55,6 +56,9 @@ export function AuthProvider({ children }) {
       setState({ ...initialAuth, account, accountKey: account, challenge })
       return {}
     } catch (error) {
+      if (['USERNAME_ALREADY_REGISTERED', 'USERNAME_TAKEN'].includes(error.code)) {
+        return { username: 'This username is already taken. Choose a different one.' }
+      }
       if (error.status === 409 || error.code === 'EMAIL_ALREADY_REGISTERED') {
         return { email: 'This email is already registered. Sign in to continue.' }
       }

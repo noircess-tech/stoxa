@@ -3,7 +3,7 @@ import Card from '../../../components/ui/Card.jsx'
 import { getSubscriptionPrice } from '../../subscriptions/utils/pricingFormatter.js'
 
 export default function PaymentSummary({ plan, billingCycle, quote }) {
-  const { totalMinor, cycleLabel } = getSubscriptionPrice(plan.monthlyPriceMinor, billingCycle, plan.annualDiscountBps)
+  const { cycleLabel } = getSubscriptionPrice(plan.monthlyPriceMinor, billingCycle, plan.annualDiscountBps)
 
   return (
     <Card as="section" surface="raised" aria-labelledby="payment-summary-title">
@@ -16,9 +16,9 @@ export default function PaymentSummary({ plan, billingCycle, quote }) {
           <dt>Billing cycle</dt><dd className="font-semibold text-heading">{cycleLabel}</dd>
         </div>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-accent/35 pt-3">
-          <dt className="font-semibold text-heading">{quote ? 'Amount due' : 'Estimated total'}</dt>
+          <dt className="font-semibold text-heading">Total payable today</dt>
           <dd aria-live="polite" className="text-xl font-bold tabular-nums text-heading">
-            {formatKes(quote?.amountMinor ?? totalMinor)}
+            {quote ? formatKes(quote.amountMinor) : 'Awaiting quote'}
           </dd>
         </div>
       </dl>
