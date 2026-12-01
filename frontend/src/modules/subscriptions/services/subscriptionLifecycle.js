@@ -19,19 +19,19 @@ export const trialMonths = 5
 /**
  * Charged to verify a card, then refunded, in minor units.
  *
- * Mirrors TRIAL_VERIFICATION_AMOUNT_MINOR on the server. KES 3.00 is Paystack's
+ * Mirrors TRIAL_VERIFICATION_AMOUNT_MINOR on the server. KES 50.00 is Paystack's
  * minimum card charge in Kenya, so a trial cannot verify a card for nothing.
  * The two must agree: the checkout refuses a quote whose amount differs from
  * it, and a stale figure here would show a charge the server will not make.
  */
-export const trialVerificationAmountMinor = 300
+export const trialVerificationAmountMinor = 5000
 export const trialDiscountBps = 10_000
 
 /**
  * How a card is verified before a trial starts.
  *
  * `chargeAndRefund` is the only mode that can work: Paystack's minimum card
- * charge in Kenya is KES 3.00, so a zero-amount charge is refused outright and
+ * charge in Kenya is KES 50.00, so a zero-amount charge is refused outright and
  * verifies nothing. `unavailable` is kept so the checkout can still render a
  * merchant that has no card channel at all.
  */

@@ -135,7 +135,7 @@ function present(attempt) {
     status: attempt.status,
     // The browser refuses a trial payment it cannot recognise, so the
     // arrangement has to be in the response rather than inferred from the
-    // amount -- KES 3 is indistinguishable from a small sale.
+    // amount -- KES 50 is indistinguishable from a small sale.
     arrangement: attempt.arrangement ?? 'PAID',
     reference: attempt.providerReference ?? attempt.id,
     createdAt: attempt.createdAt.toISOString(),
@@ -229,9 +229,9 @@ export async function start(organisationId, accountEmail, input) {
   /**
    * A trial charges the verification amount, not the subscription price.
    *
-   * KES 3.00 is charged to prove the card exists and can be billed, and
+   * KES 50.00 is charged to prove the card exists and can be billed, and
    * refunded afterwards. Pricing a trial from the plan would take a full year
-   * of Enterprise from someone who agreed to three shillings.
+   * of Enterprise from someone who agreed to fifty shillings.
    */
   const amountMinor = arrangement === 'ENTERPRISE_TRIAL'
     ? TRIAL_VERIFICATION_AMOUNT_MINOR
@@ -280,7 +280,7 @@ export async function start(organisationId, accountEmail, input) {
   const attempt = await repository.createAttempt({
     subscriptionId: subscription.id,
     method: input.method,
-    // Recorded on the attempt, not inferred later. A zero-sum or KES 3 charge
+    // Recorded on the attempt, not inferred later. A zero-sum or KES 50 charge
     // is indistinguishable from a broken paid attempt without it, and support
     // cannot tell a verification from a sale by looking at the amount alone.
     arrangement,
@@ -543,7 +543,7 @@ async function reconcile(attempt) {
      * A verified trial charge grants the trial; a verified sale activates the
      * subscription.
      *
-     * Until this branch existed, a trial that took KES 3.00 confirmed the
+     * Until this branch existed, a trial that took KES 50.00 confirmed the
      * payment and then granted nothing: the code only knew how to activate a
      * paid subscription, so the customer paid, the attempt said CONFIRMED, and
      * the workspace stayed closed. That is the one failure mode worth more than

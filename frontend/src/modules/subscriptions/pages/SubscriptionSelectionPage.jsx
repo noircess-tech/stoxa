@@ -18,9 +18,9 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
   /**
    * The verification charge, not zero.
    *
-   * Paystack's minimum card charge in Kenya is KES 3.00, so a trial cannot cost
+   * Paystack's minimum card charge in Kenya is KES 50.00, so a trial cannot cost
    * nothing to start. This card said "at KES 0.00" while the checkout went on to
-   * charge three shillings, which is a promise the payment screen then breaks.
+   * charge fifty shillings, which is a promise the payment screen then breaks.
    */
   const trialVerificationKes = formatKes(trialVerificationAmountMinor)
 

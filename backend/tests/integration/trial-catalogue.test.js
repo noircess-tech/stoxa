@@ -109,14 +109,14 @@ describe('trial quote', () => {
   /**
    * The verification amount is not a preference.
    *
-   * Paystack's minimum card charge in Kenya is KES 3.00. A zero-amount charge
+   * Paystack's minimum card charge in Kenya is KES 50.00. A zero-amount charge
    * cannot be created, so anything below this either fails at the provider or
    * silently verifies nothing.
    */
   it("never quotes a verification below Paystack's Kenya card minimum", () => {
-    assert.equal(TRIAL_VERIFICATION_AMOUNT_MINOR, 300, 'KES 3.00 is the floor')
+    assert.equal(TRIAL_VERIFICATION_AMOUNT_MINOR, 5000, 'KES 50.00 is the floor')
     if (!trialEnabled()) return
-    assert.equal(trialQuote().amountMinor, 300,
+    assert.equal(trialQuote().amountMinor, 5000,
       'the amount charged must be the verification amount, not the subscription price')
   })
 
@@ -138,7 +138,7 @@ describe('trial quote', () => {
     /**
      * Two constants in two codebases: the plan card tells the customer what
      * will be charged, the server decides what is charged. They drifted once --
-     * the card said KES 0.00 while the checkout charged three shillings -- so
+     * the card said KES 0.00 while the checkout charged fifty shillings -- so
      * they are pinned together here rather than trusted to stay in step.
      */
     const lifecycle = await readFile(
@@ -164,3 +164,9 @@ function trialOfferSource() {
     'subscriptionAmountMinor:', 'terms:', 'version:', 'trial:', 'renewal:', 'cancellation:',
   ].join(' ')
 }
+
+it('rejects the earlier KES 3 offer instead of silently increasing its charge', () => {
+  if (!trialEnabled()) return
+  assert.throws(() => assertCurrentOffer('enterprise-trial-2026-11'))
+  assert.match(trialOffer().terms.trial, /KES 50\.00/)
+})

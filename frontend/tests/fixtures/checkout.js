@@ -3,7 +3,7 @@ import { URL } from 'node:url'
 import { previewPlans } from '../../../shared/onboarding/plans.mjs'
 
 export const organisationId = 'test-organisation'
-export const trialVerification = { mode: 'CHARGE_AND_REFUND', amountMinor: 300 }
+export const trialVerification = { mode: 'CHARGE_AND_REFUND', amountMinor: 5000 }
 const plans = previewPlans.map(({ modules, ...plan }) => ({
   ...plan, currency: 'KES', annualDiscountBps: 2000,
   moduleCodes: modules.map(name => name.toUpperCase().replaceAll(' ', '_')),

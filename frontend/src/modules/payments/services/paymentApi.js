@@ -83,7 +83,7 @@ export function parsePayment(payment) {
   /**
    * A trial payment is not free.
    *
-   * KES 3.00 is charged to verify the card and refunded afterwards, so the
+   * KES 50.00 is charged to verify the card and refunded afterwards, so the
    * amount is positive and must equal the verification amount exactly. Treating
    * a non-zero trial payment as invalid discarded the record of a real charge,
    * leaving the customer on a status page that showed nothing.
@@ -153,7 +153,7 @@ function validTrialQuote(quote, offerId) {
    * The quoted amount is the verification charge, not zero.
    *
    * A quote promising KES 0 would be rejected by Paystack outright, since
-   * KES 3.00 is the card minimum, so accepting one here would let a checkout
+   * KES 50.00 is the card minimum, so accepting one here would let a checkout
    * proceed into a charge that can never succeed.
    */
   return quote.planCode === enterprisePlanCode && nonEmptyString(quote.quoteId) &&

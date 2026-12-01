@@ -76,7 +76,7 @@ export function parseStartPayment(body) {
   /**
    * A positive integer of minor units.
    *
-   * Not `> 0`: a trial charges KES 3.00 to verify a card, which is positive but
+   * Not `> 0`: a trial charges KES 50.00 to verify a card, which is positive but
    * far below any subscription price, and its agreement is the quote rather
    * than the plan. The amount is checked against the server total in the
    * service, which is where a mismatch becomes a visible 409.

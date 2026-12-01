@@ -32,7 +32,7 @@ test('eligible Enterprise trial has an annual quote and requires explicit billin
   await choosePlan(page, { trial: true, annual: true })
   await expect(page.getByText('5 calendar months', { exact: true })).toBeVisible()
   await expect(page.getByText('Card verification charge today', { exact: true })).toBeVisible()
-  await expect(page.getByText('KES 3', { exact: true })).toBeVisible()
+  await expect(page.getByText('KES 50', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 383,990.40', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('4 May 2027', { exact: true })).toBeVisible()
   const consent = page.getByRole('checkbox')
