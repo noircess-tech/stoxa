@@ -29,6 +29,7 @@ export const sampleAccount = {
   firstName: 'Amani',
   lastName: 'Mwangi',
   email: 'amani@example.com',
+  username: 'amani.mwangi',
   phoneNumber: '+254710000000',
   password: 'StoxaPreview1!',
   confirmPassword: 'StoxaPreview1!',

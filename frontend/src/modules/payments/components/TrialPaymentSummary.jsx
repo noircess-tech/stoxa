@@ -10,25 +10,24 @@ function trialDate(value) {
   return validDate(value) ? dateFormat.format(new Date(value)) : null
 }
 
-export default function TrialPaymentSummary({ plan, billingCycle, offer, quote }) {
+export default function TrialPaymentSummary({ plan, billingCycle, offer, quote, verificationAvailable }) {
   const dates = quote?.trial
   const terms = dates?.offer.terms ?? offer.terms
   const recurring = dates ? formatKes(dates.recurringAmountMinor) : 'Awaiting confirmed pricing'
-  const verification = validAmount(dates?.verification?.amountMinor) ? dates.verification.amountMinor : null
+  const verification = verificationAvailable && validAmount(dates?.verification?.amountMinor) ? dates.verification.amountMinor : null
   const details = [
     ['Plan', plan.name],
     ['Billing cycle', billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'],
-    ['Standard subscription price', recurring],
     ['Trial duration', `${offer.durationMonths} calendar months`],
-    ['Trial discount', `${offer.discountBps / 100}%`],
+    ['Trial subscription price', formatKes(offer.subscriptionAmountMinor)],
     // The verification charge is real money, so it is listed rather than hidden
     // behind "KES 0.00". The summary must state what leaves the customer's card.
     ['Card verification charge today', verification ? formatKes(verification) : 'Awaiting confirmed pricing'],
-    ['Refunded after verification', 'Full amount'],
     ...(trialDate(dates?.startAt) ? [['Trial starts', trialDate(dates.startAt)]] : []),
     ...(trialDate(dates?.expiresAt) ? [['Trial expires', trialDate(dates.expiresAt)]] : []),
     ['First scheduled billing date', trialDate(dates?.firstBillingAt) ?? 'Confirmed after activation'],
     ['Amount after the trial', recurring],
+    ['Total payable today', verification ? formatKes(verification) + (verification % 100 === 0 ? '.00' : '') : 'Awaiting confirmed pricing'],
   ]
 
   return (
@@ -43,7 +42,6 @@ export default function TrialPaymentSummary({ plan, billingCycle, offer, quote }
       </dl>
       <div className="mt-4 space-y-2 border-t border-accent/35 pt-4 text-sm">
         <p>A payment method must be verified before the trial starts.</p>
-        <p>{terms.trial}</p>
         <p>{terms.renewal}</p>
         <p>{terms.cancellation}</p>
       </div>

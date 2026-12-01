@@ -3,14 +3,24 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { previewPlans } from '../../../../../shared/onboarding/plans.mjs'
 import { registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
-import PlanComparisonTable from '../../subscriptions/components/PlanComparisonTable.jsx'
+import PlanComparisonTable, { comparisonPlanLink } from '../../subscriptions/components/PlanComparisonTable.jsx'
 import BillingToggle from '../components/BillingToggle.jsx'
 import PricingCard from '../components/PricingCard.jsx'
+import PricingJumpLink from '../components/PricingJumpLink.jsx'
 import { modules } from '../data/modules.js'
+import { draftCatalogue } from '../../subscriptions/context/SubscriptionConfigurationContext.jsx'
+import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
+import ConfiguredPricingPage from './ConfiguredPricingPage.jsx'
 
 const moduleNames = modules.map(module => module.name)
 
 export default function PricingPage() {
+  const { catalogue } = useSubscriptionConfiguration()
+  const expansion = catalogue ?? draftCatalogue
+  return expansion ? <ConfiguredPricingPage catalogue={expansion} /> : <PublishedPricingPage />
+}
+
+function PublishedPricingPage() {
   const [annual, setAnnual] = useState(false)
   const reduceMotion = useReducedMotion()
 
@@ -28,8 +38,11 @@ export default function PricingPage() {
         <p className="sr-only" role="status">{annual ? 'Showing annual totals.' : 'Showing monthly prices.'}</p>
       </header>
 
-      <section className="mt-8" aria-labelledby="plans-title">
-        <h2 id="plans-title" className="text-xl font-bold text-heading">Subscription plans</h2>
+      <section id="subscription-plans" className="mt-8 scroll-mt-8 focus:outline-none" aria-labelledby="plans-title" tabIndex={-1}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="plans-title" className="text-xl font-bold text-heading">Subscription plans</h2>
+          <PricingJumpLink to="#platform-comparison">Compare plans</PricingJumpLink>
+        </div>
         <LazyMotion features={domAnimation}>
           <m.ul
             className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
@@ -50,11 +63,19 @@ export default function PricingPage() {
         </LazyMotion>
       </section>
 
-      <section className="section-spacing" aria-labelledby="comparison-title">
-        <h2 id="comparison-title" className="section-heading">Compare plan inclusions</h2>
-        <div className="mt-5">
-          <PlanComparisonTable plans={previewPlans} moduleNames={moduleNames} />
+      <section id="platform-comparison" className="section-spacing scroll-mt-8 focus:outline-none"
+        aria-labelledby="comparison-title" tabIndex={-1}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="comparison-title" className="section-heading">Compare plan inclusions</h2>
+          <PricingJumpLink to="#subscription-plans" back>Back to plans</PricingJumpLink>
         </div>
+        <PlanComparisonTable plans={previewPlans} moduleNames={moduleNames} annual={annual}
+          renderStart={plan => (
+            <Link to={withPreferredPlan(registrationPaths.account, plan.code)} className={comparisonPlanLink}
+              aria-label={'Choose ' + plan.name}>
+              Choose<span className="hidden lg:inline">{plan.name}</span>
+            </Link>
+          )} />
       </section>
     </>
   )

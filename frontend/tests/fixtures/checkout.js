@@ -3,7 +3,7 @@ import { URL } from 'node:url'
 import { previewPlans } from '../../../shared/onboarding/plans.mjs'
 
 export const organisationId = 'test-organisation'
-export const trialVerification = { mode: 'CHARGE_AND_REFUND', amountMinor: 300 }
+export const trialVerification = { mode: 'CHARGE_AND_REFUND', amountMinor: 5_000 }
 const plans = previewPlans.map(({ modules, ...plan }) => ({
   ...plan, currency: 'KES', annualDiscountBps: 2000,
   moduleCodes: modules.map(name => name.toUpperCase().replaceAll(' ', '_')),
@@ -32,14 +32,14 @@ export function savedSelection(planCode = 'ENTERPRISE', billingCycle = 'MONTHLY'
   return {
     plan: plans.find(plan => plan.code === planCode),
     billingCycle,
-    arrangement: trial ? 'ENTERPRISE_TRIAL' : 'PAID',
+    arrangement: trial ? 'TRIAL_PENDING' : 'PAID',
     ...(trial ? { trialOffer: offer } : {}),
   }
 }
 
 export async function mockCheckout(page, options = {}) {
   const state = {
-    eligible: true, verificationSupported: true, signedOut: false, step: 'CHOOSE_PLAN', selection: null,
+    eligible: true, verificationSupported: true, verification: trialVerification, signedOut: false, step: 'CHOOSE_PLAN', selection: null,
     attempt: null, activation: null, subscription: null, starts: [], actions: [], statusReads: 0,
     delayStart: 0, immediateStatusReads: 0, rejectStart: false, ...options,
   }
@@ -92,13 +92,13 @@ export async function mockCheckout(page, options = {}) {
       const total = standardTotal(planCode, billingCycle)
       const trial = url.searchParams.get('arrangement') === 'ENTERPRISE_TRIAL'
       return json({
-        planCode, billingCycle, currency: 'KES', amountMinor: trial ? trialVerification.amountMinor : total,
-        methods: [{ method: 'CARD', available: !trial || state.verificationSupported }],
+        planCode, billingCycle, currency: 'KES', amountMinor: trial ? state.verification.amountMinor : total,
+        methods: !trial && state.paidMethods ? state.paidMethods : [{ method: 'CARD', available: !trial || state.verificationSupported }],
         ...(trial ? {
           arrangement: 'ENTERPRISE_TRIAL', quoteId: 'quoted-trial',
           trial: {
             offer, recurringAmountMinor: total, firstBillingAt: '2027-05-04T07:00:00.000Z',
-            verification: state.verificationSupported ? trialVerification :
+            verification: state.verificationSupported ? state.verification :
               { mode: 'UNAVAILABLE', amountMinor: null },
           },
         } : {}),
@@ -111,7 +111,9 @@ export async function mockCheckout(page, options = {}) {
       const trial = payload.arrangement === 'ENTERPRISE_TRIAL'
       state.attempt = {
         paymentId: 'attempt-' + state.starts.length, amountMinor: payload.expectedAmountMinor,
-        currency: 'KES', status: 'PENDING', method: 'CARD', accessCode: 'local-inline-checkout-code',
+        currency: 'KES', status: 'PENDING', method: payload.method,
+        accessCode: payload.method === 'CARD' ? 'local-inline-checkout-code' : null,
+        checkoutUrl: state.hostedCheckoutUrl,
         ...(trial ? {
           arrangement: 'ENTERPRISE_TRIAL', retryAllowed: false,
           trial: {

@@ -46,6 +46,7 @@ export default function AccountDetailsPanel({ onUseDifferentEmail }) {
         <>
           <dl className="grid gap-3 text-sm">
             {name && <div><dt>Name</dt><dd className="font-semibold text-heading">{name}</dd></div>}
+            {account.username && <div><dt>Username</dt><dd className="wrap-anywhere font-semibold text-heading">{account.username}</dd></div>}
             <div><dt>Email</dt><dd className="wrap-anywhere font-semibold text-heading">{account.email}</dd></div>
             {account.phoneNumber && <div><dt>Phone</dt><dd className="font-semibold text-heading">{account.phoneNumber}</dd></div>}
           </dl>

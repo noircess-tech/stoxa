@@ -64,9 +64,9 @@ function issueChallenge() {
 }
 
 function sampleSession() {
-  const { firstName, lastName, email, phoneNumber } = sampleAccount
+  const { firstName, lastName, email, username, phoneNumber } = sampleAccount
   return Response.json({
-    account: { firstName, lastName, email, phoneNumber },
+    account: { firstName, lastName, email, username, phoneNumber },
     emailVerified: true,
     accountStatus: 'ACTIVE',
     organisationId: sampleWorkspaceId,

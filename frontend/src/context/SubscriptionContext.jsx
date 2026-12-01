@@ -27,6 +27,7 @@ export function SubscriptionProvider({ children }) {
   const billingCycle = activeDraft?.billingCycle ?? null
   const arrangement = activeDraft?.arrangement ?? arrangements.paid
   const trialOffer = activeDraft?.trialOffer ?? null
+  const configurationStage = activeDraft?.configurationStage ?? null
   const restoreSelection = useCallback(selection => {
     setDraft(selection ? { accountKey, organisationId, code: selection.plan.code, ...selection } : null)
   }, [accountKey, organisationId])
@@ -43,7 +44,7 @@ export function SubscriptionProvider({ children }) {
     return true
   }
 
-  async function chooseBillingCycle(cycle) {
+  async function chooseBillingCycle(cycle, configurationVersion) {
     if (!organisationId || !selectedPlan || !Object.values(billingCycles).includes(cycle)) {
       throw new Error('Choose a plan and billing cycle to continue.')
     }
@@ -57,12 +58,12 @@ export function SubscriptionProvider({ children }) {
     if (existing && !canRetryPayment(await getPaymentStatus(organisationId, existing))) {
       throw Object.assign(new Error('Check your open payment before changing this subscription.'), { paymentId: existing })
     }
-    const selection = await saveSubscriptionSelection(organisationId, selectedPlan.code, cycle, csrfToken, trialOffer)
+    const selection = await saveSubscriptionSelection(organisationId, selectedPlan.code, cycle, csrfToken, trialOffer, configurationVersion)
     setDraft(current => current === activeDraft ? { ...current, ...selection } : current)
   }
 
   return (
-    <SubscriptionContext.Provider value={{ ...catalogue, selectedPlan, billingCycle, arrangement, trialOffer, choosePlan, chooseBillingCycle, restoreSelection }}>
+    <SubscriptionContext.Provider value={{ ...catalogue, selectedPlan, billingCycle, arrangement, trialOffer, configurationStage, choosePlan, chooseBillingCycle, restoreSelection }}>
       {children}
     </SubscriptionContext.Provider>
   )

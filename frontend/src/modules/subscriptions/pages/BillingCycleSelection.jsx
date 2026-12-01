@@ -8,12 +8,18 @@ import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisa
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import BillingCycleToggle from '../components/BillingCycleToggle.jsx'
 import SubscriptionSummary from '../components/SubscriptionSummary.jsx'
+import ConfigurationBillingCycle from '../components/ConfigurationBillingCycle.jsx'
+import { emptyConfiguration, priceFor, reconcileConfiguration } from '../data/subscriptionConfiguration.js'
+import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfiguration.js'
+import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles } from '../utils/pricingFormatter.js'
 
 export default function BillingCycleSelection({ preferredPlan }) {
   const { selectedPlan, billingCycle, trialOffer, chooseBillingCycle } = useSubscription()
   const { state: { organisation } } = useRegistration()
-  const [cycle, setCycle] = useState(billingCycle ?? billingCycles.monthly)
+  const { active, activeCatalogue, catalogue, draft, saveDraft } = useSubscriptionConfiguration()
+  const [cycle, setCycle] = useState(billingCycle ?? draft?.billingCycle ?? billingCycles.monthly)
+  const configuredPlan = activeCatalogue?.plans.find(plan => plan.code === selectedPlan.code)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef(false)
@@ -26,8 +32,13 @@ export default function BillingCycleSelection({ preferredPlan }) {
     setSubmitting(true)
     setError('')
     try {
-      await chooseBillingCycle(cycle)
-      navigate(withPreferredPlan(registrationPaths.checkout, preferredPlan?.code))
+      await chooseBillingCycle(cycle, catalogue?.version)
+      if (active) {
+        const configuration = reconcileConfiguration(activeCatalogue,
+          { ...(draft ?? emptyConfiguration(selectedPlan.code)), billingCycle: cycle }, selectedPlan.code)
+        saveDraft(configuration)
+      }
+      navigate(withPreferredPlan(active ? registrationPaths.configuration : registrationPaths.checkout, preferredPlan?.code))
     } catch (failure) {
       if (failure.paymentId) {
         navigate(paymentStatusPath(organisation.organisationId, failure.paymentId))
@@ -42,17 +53,19 @@ export default function BillingCycleSelection({ preferredPlan }) {
 
   return (
     <>
-      <h1 tabIndex={-1}>Select billing cycle</h1>
+      <h1 tabIndex={-1}>{active ? 'Choose how you want to pay.' : 'Select billing cycle'}</h1>
       <p className="page-intro">Choose how often to pay for your <strong>{selectedPlan.name}</strong> plan{trialOffer ? ' after your free trial' : ''}.</p>
       <form className="registration-form" onSubmit={submit} aria-busy={submitting}>
         <fieldset className="grid gap-4" disabled={submitting}>
-          <BillingCycleToggle value={cycle} onChange={setCycle} annualDiscountBps={selectedPlan.annualDiscountBps} />
+          {active ? <ConfigurationBillingCycle value={cycle} onChange={setCycle} /> :
+            <BillingCycleToggle value={cycle} onChange={setCycle} annualDiscountBps={selectedPlan.annualDiscountBps} />}
+          {configuredPlan && <p className="text-sm">{formatKes(priceFor(configuredPlan, cycle))} base price. All add-ons follow this billing cycle.</p>}
           <SubscriptionSummary plan={selectedPlan} cycle={cycle} trial={Boolean(trialOffer)} />
-          {trialOffer && <p className="text-sm">{trialOffer.terms.trial}</p>}
+          {trialOffer && <p className="text-sm">The trial lasts {trialOffer.durationMonths} calendar months after activation.</p>}
         </fieldset>
         <FormError>{error}</FormError>
-        <StepNavigation>
-          <Button type="submit" disabled={submitting}>{submitting ? 'Saving billing cycle…' : 'Continue to payment'}</Button>
+        <StepNavigation backTo={active && !submitting ? registrationPaths.plan : undefined}>
+          <Button type="submit" disabled={submitting}>{submitting ? 'Saving billing cycle…' : active ? 'Continue to Configuration' : 'Continue to payment'}</Button>
         </StepNavigation>
       </form>
     </>

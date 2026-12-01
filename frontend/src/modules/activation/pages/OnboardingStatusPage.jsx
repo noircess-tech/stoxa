@@ -6,6 +6,7 @@ import Spinner from '../../../components/ui/Spinner.jsx'
 import { paymentStatusPath } from '../../../constants/routePaths.js'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
 import RenewalDateCard from '../../subscriptions/components/RenewalDateCard.jsx'
 import TrialPaymentMilestones, { OrganisationPaymentMilestone } from '../../payments/components/TrialPaymentMilestones.jsx'
 import EntitlementsSummary from '../components/EntitlementsSummary.jsx'
@@ -19,6 +20,7 @@ export default function OnboardingStatusPage() {
   const { organisationId, paymentId } = useParams()
   const { state: { organisation } } = useRegistration()
   const { selectedPlan, billingCycle } = useSubscription()
+  const { active } = useSubscriptionConfiguration()
   const { paymentStatus, confirmed, ready, preparing, completed, checking, unavailable, checkAgain, subscription } =
     useActivationStatus(organisationId, paymentId)
   const currentOrganisation = organisation?.organisationId === organisationId ? organisation : null
@@ -45,7 +47,9 @@ export default function OnboardingStatusPage() {
 
   return (
     <>
-      <h1 tabIndex={-1}>Organisation activation</h1>
+      <h1 tabIndex={-1}>{active && !failed
+        ? ready ? 'Welcome to STOXA.' : 'Setting up your workspace.'
+        : 'Organisation activation'}</h1>
       <p className="page-intro">{currentOrganisation?.name ?
         <>Track activation for <strong className="text-heading">{currentOrganisation.name}</strong>.</> :
         'Track your subscription activation and workspace setup.'}</p>
@@ -65,7 +69,8 @@ export default function OnboardingStatusPage() {
       <EntitlementsSummary subscription={subscription} />
       <FormActions className="flex-wrap">
         <Button variant="secondary" to={paymentPath}>View payment</Button>
-        <NextActionButton organisationId={organisationId} ready={ready} checking={checking} checkAgain={checkAgain} />
+        <NextActionButton organisationId={organisationId} ready={ready} checking={checking} checkAgain={checkAgain}
+          label={active ? "Enter Your Workspace" : undefined} />
       </FormActions>
     </>
   )

@@ -16,15 +16,8 @@ export const arrangements = {
 export const enterprisePlanCode = 'ENTERPRISE'
 export const trialMonths = 5
 
-/**
- * Charged to verify a card, then refunded, in minor units.
- *
- * Mirrors TRIAL_VERIFICATION_AMOUNT_MINOR on the server. KES 3.00 is Paystack's
- * minimum card charge in Kenya, so a trial cannot verify a card for nothing.
- * The two must agree: the checkout refuses a quote whose amount differs from
- * it, and a stale figure here would show a charge the server will not make.
- */
-export const trialVerificationAmountMinor = 300
+// Verification charge used by the revised pricing catalogue and local pricing preview.
+export const trialVerificationAmountMinor = 5_000
 export const trialDiscountBps = 10_000
 
 /**
@@ -36,6 +29,7 @@ export const trialDiscountBps = 10_000
  * merchant that has no card channel at all.
  */
 export const verificationModes = {
+  charge: 'CHARGE',
   chargeAndRefund: 'CHARGE_AND_REFUND',
   zeroAmount: 'ZERO_AMOUNT',
   unavailable: 'UNAVAILABLE',

@@ -1,5 +1,5 @@
 import { getJson, postJson } from '../../../services/apiClient.js'
-import { arrangements, enterprisePlanCode, minorAmount, nonEmptyString, parseTrialOffer, validDate, verificationModes } from '../../subscriptions/services/subscriptionLifecycle.js'
+import { arrangements, enterprisePlanCode, minorAmount, nonEmptyString, parseTrialOffer, trialVerificationAmountMinor, validDate, verificationModes } from '../../subscriptions/services/subscriptionLifecycle.js'
 
 export const paymentMethods = {
   mpesa: 'MPESA',
@@ -25,6 +25,7 @@ export const paymentStatuses = {
 }
 
 const activationStatuses = ['NOT_STARTED', 'PENDING', 'ACTIVE', 'FAILED']
+const chargedVerificationModes = [verificationModes.charge, verificationModes.chargeAndRefund]
 
 const trialRequestErrors = {
   TRIAL_QUOTE_EXPIRED: 'This quote expired. Refresh the verification options and review the current terms.',
@@ -50,6 +51,16 @@ function paymentsPath(organisationId) {
 
 export function validAmount(amount) {
   return Number.isSafeInteger(amount) && amount > 0
+}
+
+function hostedPaystackUrl(value) {
+  if (!nonEmptyString(value)) return null
+  try {
+    const url = new URL(value)
+    return url.origin === 'https://checkout.paystack.com' && !url.username && !url.password ? url.href : null
+  } catch {
+    return null
+  }
 }
 
 function bankTransferDetails(details) {
@@ -80,22 +91,14 @@ export function parsePayment(payment) {
 
   const arrangement = payment.arrangement ?? arrangements.paid
   const trial = arrangement === arrangements.trial ? parseVerification(payment.trial) : null
-  /**
-   * A trial payment is not free.
-   *
-   * KES 3.00 is charged to verify the card and refunded afterwards, so the
-   * amount is positive and must equal the verification amount exactly. Treating
-   * a non-zero trial payment as invalid discarded the record of a real charge,
-   * leaving the customer on a status page that showed nothing.
-   */
+  // Existing attempts keep the verification amount recorded when they were created.
   if (arrangement === arrangements.paid ? !validAmount(payment.amountMinor) :
-      !trial || trial.verificationMode !== verificationModes.chargeAndRefund ||
+      !trial || !chargedVerificationModes.includes(trial.verificationMode) || !validAmount(payment.amountMinor) ||
       payment.amountMinor !== trial.verificationAmountMinor || payment.method !== paymentMethods.card) return null
 
   const pending = payment.status === paymentStatuses.pending
-  const allowPopup = pending && payment.method === paymentMethods.card && (!trial ||
-    (trial.verificationMode === verificationModes.chargeAndRefund &&
-     trial.verificationStatus === 'AWAITING_CHECKOUT'))
+  const canOpenCheckout = pending && (!trial || trial.verificationStatus === 'AWAITING_CHECKOUT')
+  const allowPopup = canOpenCheckout && payment.method === paymentMethods.card
   return {
     paymentId: payment.paymentId,
     method: payment.method,
@@ -103,6 +106,9 @@ export function parsePayment(payment) {
     currency: payment.currency,
     amountMinor: payment.amountMinor,
     reference: nonEmptyString(payment.reference) ? payment.reference : null,
+    createdAt: validDate(payment.createdAt) ? payment.createdAt : null,
+    planName: nonEmptyString(payment.planName) ? payment.planName : null,
+    checkoutUrl: canOpenCheckout ? hostedPaystackUrl(payment.checkoutUrl) : null,
     arrangement,
     trial,
     organisationStatus: activationStatuses.includes(payment.organisationStatus) ? payment.organisationStatus : null,
@@ -142,8 +148,8 @@ export function canRetryPayment(payment) {
 
 export function canStartTrialVerification(quote) {
   const verification = quote?.trial?.verification
-  return quote?.arrangement === arrangements.trial && verification?.mode === verificationModes.chargeAndRefund &&
-    validAmount(verification.amountMinor) &&
+  return quote?.arrangement === arrangements.trial && chargedVerificationModes.includes(verification?.mode) &&
+    verification.amountMinor === trialVerificationAmountMinor &&
     quote.methods?.some(method => method.method === paymentMethods.card && method.available) === true
 }
 
@@ -160,13 +166,14 @@ function validTrialQuote(quote, offerId) {
     parseTrialOffer(offer) && offer.offerId === offerId &&
     validAmount(recurringAmountMinor) && [startAt, expiresAt, firstBillingAt].every(value => value == null || validDate(value)) &&
     (verification?.mode === verificationModes.unavailable ||
-      (verification?.mode === verificationModes.chargeAndRefund && validAmount(verification.amountMinor) &&
+      (chargedVerificationModes.includes(verification?.mode) && validAmount(verification.amountMinor) &&
         quote.amountMinor === verification.amountMinor)) &&
     quote.methods.every(method => method.method === paymentMethods.card)
 }
 
-export async function getPaymentQuote(organisationId, planCode, billingCycle, signal, offerId) {
+export async function getPaymentQuote(organisationId, planCode, billingCycle, signal, offerId, configurationQuoteId, configuredAmount) {
   const query = new URLSearchParams({ planCode, billingCycle })
+  if (configurationQuoteId) query.set('configurationQuoteId', configurationQuoteId)
   const arrangement = offerId ? arrangements.trial : arrangements.paid
   if (offerId) {
     query.set('arrangement', arrangement)
@@ -182,13 +189,14 @@ export async function getPaymentQuote(organisationId, planCode, billingCycle, si
 
   const quote = await response.json().catch(() => null)
   if (!response.ok || quote?.currency !== 'KES' || quote.planCode !== planCode || quote.billingCycle !== billingCycle ||
+      (configurationQuoteId && (quote.configurationQuoteId !== configurationQuoteId || quote.amountMinor !== configuredAmount)) ||
       (quote.arrangement ?? arrangements.paid) !== arrangement || !Array.isArray(quote.methods) ||
       !quote.methods.every(method => Object.hasOwn(paymentMethodLabels, method?.method) && typeof method.available === 'boolean') ||
       new Set(quote.methods.map(method => method.method)).size !== quote.methods.length ||
       (offerId ? !validTrialQuote(quote, offerId) : !validAmount(quote.amountMinor))) {
     throw new PaymentRequestError('We couldn’t confirm the amount and available payment methods. Try again.')
   }
-  return { ...quote, arrangement }
+  return { ...quote, arrangement, billingEmail: nonEmptyString(quote.billingEmail) ? quote.billingEmail : null }
 }
 
 export async function startPayment(organisationId, request, csrfToken) {
@@ -201,13 +209,16 @@ export async function startPayment(organisationId, request, csrfToken) {
 
   const result = await response.json().catch(() => null)
   const payment = parsePayment(result)
-  if (response.ok && payment?.arrangement === (request.arrangement ?? arrangements.paid)) return payment
+  if (response.ok && payment?.arrangement === (request.arrangement ?? arrangements.paid) && payment.method === request.method) return payment
   const { status } = response
   if (status === 401 || status === 403) {
     throw new PaymentRequestError('Sign in again to start a payment.', { status, code: 'SIGN_IN_REQUIRED' })
   }
   if (status === 404 || status === 501) {
     throw new PaymentRequestError('Payments are temporarily unavailable. Try again later.', { status })
+  }
+  if (status === 409 && ['QUOTE_EXPIRED', 'QUOTE_CONFIRMATION_REQUIRED'].includes(result?.code)) {
+    throw new PaymentRequestError('Review and confirm your subscription again before paying.', { status, code: result.code })
   }
   if (status === 409 && result?.code === 'PRICE_CHANGED') {
     throw new PaymentRequestError('The subscription price changed. Review the updated plan price before paying.',

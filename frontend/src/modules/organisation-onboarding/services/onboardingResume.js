@@ -27,5 +27,6 @@ export async function getOnboardingResume(organisationId, signal) {
     return { path: activationStatusPath(organisationId, payment.paymentId), selection }
   }
   if (payment) return { path: paymentStatusPath(organisationId, payment.paymentId), selection }
-  return { path: registrationPaths.checkout, selection }
+  return { path: selection.configurationStage === 'CONFIGURATION' ? registrationPaths.configuration :
+    selection.configurationStage === 'REVIEW' ? registrationPaths.planReview : registrationPaths.checkout, selection }
 }

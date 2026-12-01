@@ -4,6 +4,8 @@ import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import ConfiguredPlanDetails from '../components/ConfiguredPlanDetails.jsx'
+import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfiguration.js'
 import SubscriptionPlanCard from '../components/SubscriptionPlanCard.jsx'
 import { useSelectSubscription } from '../hooks/useSelectSubscription.js'
 import { enterprisePlanCode, trialMonths, trialVerificationAmountMinor } from '../services/subscriptionLifecycle.js'
@@ -12,21 +14,17 @@ import { billingCycles, getSubscriptionPrice } from '../utils/pricingFormatter.j
 
 export default function PlanSelection({ preferredPlan, autoStartTrial = false }) {
   const { state } = useRegistration()
+  const { activeCatalogue } = useSubscriptionConfiguration()
   const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, setChoice, submit, chooseTrial, trialCheck } =
     useSelectSubscription(preferredPlan, { autoStartTrial })
   const enterprise = chosenPlan?.code === enterprisePlanCode ? chosenPlan : null
-  /**
-   * The verification charge, not zero.
-   *
-   * Paystack's minimum card charge in Kenya is KES 3.00, so a trial cannot cost
-   * nothing to start. This card said "at KES 0.00" while the checkout went on to
-   * charge three shillings, which is a promise the payment screen then breaks.
-   */
-  const trialVerificationKes = formatKes(trialVerificationAmountMinor)
+  const trialVerificationKes = activeCatalogue?.trialVerificationAmountMinor === trialVerificationAmountMinor
+    ? formatKes(trialVerificationAmountMinor) : null
+  const configuredPlan = activeCatalogue?.plans.find(plan => plan.code === choice)
 
   return (
     <>
-      <h1 tabIndex={-1}>Choose a plan</h1>
+      <h1 tabIndex={-1}>{activeCatalogue ? "Choose your subscription." : "Choose a plan"}</h1>
       <p className="page-intro">Compare the plans for <strong>{state.organisation.name || 'your organisation'}</strong>.</p>
       {loadingPlans && (
         <p className="mt-6 flex items-center gap-2 text-sm" role="status">
@@ -41,17 +39,29 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
         {plans.length > 0 && (
           <fieldset className="plan-grid" disabled={trialCheck.checking}>
             <legend className="sr-only">Subscription plans</legend>
-            {plans.map(plan => (
-              <SubscriptionPlanCard key={plan.code} plan={plan} selected={plan.code === choice} onSelect={setChoice} />
-            ))}
+            {plans.map(plan => {
+              const configured = activeCatalogue?.plans.find(item => item.code === plan.code)
+              const displayPlan = configured ? {
+                ...plan, ...configured, includedUsers: configured.capacity.users,
+                modules: activeCatalogue.modules.filter(module => configured.moduleCodes.includes(module.code))
+                  .map(module => module.released ? module.name : module.name + ' · Forthcoming'),
+              } : plan
+              return <SubscriptionPlanCard key={plan.code} plan={displayPlan} selected={plan.code === choice} onSelect={setChoice} />
+            })}
           </fieldset>
         )}
+        {configuredPlan && <Card as="section" surface="inset" className="space-y-3" aria-labelledby="capacity-heading">
+          <h2 id="capacity-heading" className="font-bold text-heading">{configuredPlan.name} at a glance</h2>
+          <ConfiguredPlanDetails catalogue={activeCatalogue} plan={configuredPlan} expandable={false} />
+        </Card>}
         {enterprise && (
           <Card as="section" surface="raised" aria-labelledby="enterprise-trial-title">
             <h2 id="enterprise-trial-title" className="font-bold text-heading">Enterprise Pack free trial</h2>
             <p className="mt-2 text-sm leading-relaxed">
               Try all included Enterprise modules and seats for {trialMonths} calendar months.
-              We charge {trialVerificationKes} to verify your card and refund it, so the trial itself costs nothing.
+              {trialVerificationKes
+                ? ' Card verification costs ' + trialVerificationKes + '.'
+                : ' Checkout shows the card verification charge.'}
               One trial per eligible organisation. A verified payment method and recurring billing consent are required.
             </p>
             <p className="mt-2 text-sm">
