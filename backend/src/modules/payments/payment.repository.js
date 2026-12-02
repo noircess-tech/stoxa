@@ -207,7 +207,7 @@ export function activateTrial(subscriptionId, { trialEndsAt, trialOfferId, trial
         trialTermsVersion,
         trialEndsAt,
         verificationPaymentId,
-        ...purchasedEntitlements(configurationSnapshot),
+        ...await purchasedEntitlements(configurationSnapshot, tx, current, verificationPaymentId),
         currentPeriodStart: new Date(),
         currentPeriodEnd: trialEndsAt,
       },
@@ -245,7 +245,7 @@ export function activateSubscription(subscriptionId, { periodStart, periodEnd, p
       data: {
         status: 'ACTIVE',
         activationPaymentId: paymentId,
-        ...purchasedEntitlements(configurationSnapshot),
+        ...await purchasedEntitlements(configurationSnapshot, tx, current, paymentId),
         currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
       },
@@ -323,8 +323,13 @@ export function attachBankTransferMaterial(paymentId, material) {
   })
 }
 
-function purchasedEntitlements(snapshot) {
-  if (!snapshot) return {}
+async function purchasedEntitlements(snapshot, tx, _current, paymentId) {
+  if (!snapshot) {
+    const payment = await tx.paymentAttempt.findUnique({ where: { id: paymentId } })
+    // Old trial attempts lack an immutable post-trial price. Never invent one.
+    const recurringAmountMinor = payment?.agreedRecurringMinor ?? (payment?.arrangement === 'PAID' ? payment.amountMinor : null)
+    return recurringAmountMinor ? { recurringAmountMinor } : {}
+  }
   return {
     effectiveEntitlements: { moduleCodes: snapshot.breakdown.moduleCodes, capacity: snapshot.breakdown.capacity },
     recurringAmountMinor: snapshot.breakdown.totalMinor,

@@ -144,3 +144,10 @@ export function chargeBankTransfer({ email, amountMinor, currency, reference, me
       bank_transfer: { account_expires_at: null } },
   })
 }
+
+// Called only by the explicitly enabled, consent-gated billing collector.
+export function chargeAuthorization({ email, amountMinor, currency, reference, metadata, authorizationCode }) {
+  return call('/transaction/charge_authorization', { method: 'POST', body: {
+    email, amount: amountMinor, currency, reference, metadata, authorization_code: authorizationCode,
+  } })
+}

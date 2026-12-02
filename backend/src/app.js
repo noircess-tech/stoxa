@@ -1,3 +1,4 @@
+import billingOperationsRoutes from './modules/subscriptions/billing-operations.routes.js'
 import cookieParser from 'cookie-parser'
 import express from 'express'
 import { corsMiddleware } from './config/cors.js'
@@ -47,6 +48,7 @@ app.get('/api/health', async (_request, response) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/billing-operations', billingOperationsRoutes)
 app.use('/api/organisations', organisationRoutes)
 app.use('/api/subscription', subscriptionRoutes)
 app.use('/api/public', publicRoutes)

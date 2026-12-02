@@ -410,6 +410,7 @@ model Subscription {
 }
 
 model PaymentAttempt {
+  agreedRecurringMinor Int?
   consent Json?
   configurationSnapshot Json?
   configurationQuoteId String?
@@ -573,6 +574,7 @@ model SubscriptionAction {
 
 /// Durable billing timeline and notification outbox. No refund automation.
 model BillingEvent {
+  leaseUntil DateTime?
   id String @id @default(cuid())
   key String @unique
   organisationId String
@@ -584,4 +586,66 @@ model BillingEvent {
   nextAttemptAt DateTime?
   @@index([organisationId, at])
   @@index([deliveryStatus, nextAttemptAt])
+}
+
+model BillingInvoice {
+  id String @id @default(cuid())
+  key String @unique
+  organisationId String
+  subscriptionId String
+  purpose String
+  status String @default("OPEN")
+  amountMinor Int
+  currency String @default("KES")
+  periodStart DateTime
+  periodEnd DateTime
+  dueAt DateTime
+  paidAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([organisationId, createdAt])
+  @@index([status, dueAt])
+}
+
+model BillingCollection {
+  automatic Boolean @default(false)
+  id String @id @default(cuid())
+  invoiceId String
+  organisationId String
+  key String @unique
+  method String
+  reference String @unique
+  status String @default("PENDING")
+  material Json?
+  createdAt DateTime @default(now())
+  settledAt DateTime?
+  @@index([invoiceId, createdAt])
+}
+
+model BillingAuthorization {
+  organisationId String @id
+  encryptedCode String
+  email String
+  sourcePaymentId String
+  termsVersion String
+  consentedAt DateTime
+  revokedAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+model ComplimentaryGrant {
+  organisationId String @id
+  approvedByAccountId String
+  reason String
+  planId String
+  approvedAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+}
+
+model PosRegister {
+  id String @id @default(cuid())
+  organisationId String
+  name String
+  createdAt DateTime @default(now())
+  @@index([organisationId])
 }

@@ -100,3 +100,24 @@ describe('serverless entry point', () => {
     assert.ok(!/\.listen\(/.test(entry), 'the function must not open a listening socket')
   })
 })
+
+describe('production migration ordering', () => {
+  it('applies migrations before generating the client, without running migrations in previews', async () => {
+    const config = json('vercel.json')
+    assert.ok(config.installCommand.indexOf('scripts/deploy-database.mjs') < config.installCommand.indexOf('prisma generate'))
+    const script = read('backend/scripts/deploy-database.mjs')
+    assert.match(script, /VERCEL_ENV === 'production'/)
+    const { spawnSync } = await import('node:child_process')
+    const run = spawnSync(process.execPath, ['scripts/deploy-database.mjs'], {
+      cwd: `${root}backend`, encoding: 'utf8', env: { PATH: process.env.PATH, VERCEL_ENV: 'preview', DATABASE_URL: 'invalid-must-not-be-used' },
+    })
+    assert.equal(run.status, 0)
+    assert.match(run.stdout, /skipped/)
+    const missing = spawnSync(process.execPath, ['scripts/deploy-database.mjs'], {
+      cwd: `${root}backend`, encoding: 'utf8', env: { PATH: process.env.PATH, VERCEL_ENV: 'production' },
+    })
+    assert.notEqual(missing.status, 0)
+    assert.match(missing.stderr, /DATABASE_URL is required/)
+    assert.deepEqual(config.crons, [{ path: '/api/billing-operations/run', schedule: '0 6 * * *' }])
+  })
+})

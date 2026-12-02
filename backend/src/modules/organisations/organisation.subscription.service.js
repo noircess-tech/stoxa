@@ -1,3 +1,4 @@
+import { prisma } from '../../config/database.js'
 import { billingHistory } from '../subscriptions/billing-history.service.js'
 import { subscriptionView } from '../subscriptions/subscription-view.js'
 import { getConfiguration } from '../subscriptions/configuration.service.js'
@@ -51,7 +52,7 @@ export async function getSubscription(organisationId, { owner = false } = {}) {
 
   return { subscription: {
     ...present(plan, subscription.billingCycle, subscription.status),
-    lifecycle: subscriptionView((await repository.findWorkspace(organisationId))?.subscription, { owner }),
+    lifecycle: await billingProjection(organisationId, (await repository.findWorkspace(organisationId))?.subscription, owner),
     ...(owner ? { billing: await billingHistory(organisationId) } : {}),
     arrangement: subscription.arrangement,
     configurationStage: subscription.configurationVersion ? (await getConfiguration(organisationId)).configuration.stage : null,
@@ -104,7 +105,7 @@ export async function setSubscription(organisationId, selection) {
   return {
     organisationId,
     ...present(plan, subscription.billingCycle, subscription.status),
-    lifecycle: subscriptionView((await repository.findWorkspace(organisationId))?.subscription, { owner }),
+    lifecycle: await billingProjection(organisationId, (await repository.findWorkspace(organisationId))?.subscription, owner),
     ...(owner ? { billing: await billingHistory(organisationId) } : {}),
     /**
      * The arrangement is returned so the client can confirm what was stored.
@@ -217,7 +218,26 @@ export async function getWorkspace(organisationId, role) {
       businessEmail: workspace.businessEmail,
       businessPhone: workspace.businessPhone,
     },
-    subscription: subscriptionView(subscription, { owner: role === 'OWNER' }),
+    subscription: await billingProjection(organisationId, subscription, role === 'OWNER'),
     onboarding: { nextStep: workspace.onboarding?.nextStep ?? null },
   }
+}
+
+async function billingProjection(organisationId, subscription, owner) {
+  const authorization = await prisma.billingAuthorization.findUnique({ where: { organisationId } })
+  const autoRenewal = process.env.BILLING_AUTOMATIC_COLLECTION_ENABLED === 'true' && Boolean(authorization && !authorization.revokedAt)
+  let view = subscriptionView(subscription, { owner, autoRenewal })
+  if (subscription?.arrangement === 'COMPLIMENTARY') {
+    const grant = await prisma.complimentaryGrant.findUnique({ where: { organisationId } })
+    if (!grant || grant.revokedAt || grant.expiresAt <= new Date()) {
+      view = { ...view, status: grant?.revokedAt ? 'CANCELLED' : 'EXPIRED', accessGranted: false, moduleCodes: [], capacity: null }
+    }
+  }
+  if (view && owner) {
+    const history = await billingHistory(organisationId)
+    view.notices = history.events.map(({ id, type, at }) => ({ id, type, at }))
+    view.billingHistory = history.payments.map(p => ({ id: p.id, at: p.confirmedAt ?? p.createdAt,
+      amountMinor: p.amountMinor, currency: p.currency, status: p.status === 'CONFIRMED' ? 'PAID' : p.status === 'FAILED' ? 'FAILED' : 'PENDING' }))
+  }
+  return view
 }

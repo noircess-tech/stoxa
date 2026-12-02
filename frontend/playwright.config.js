@@ -15,6 +15,9 @@ export default defineConfig({
   use: {
     baseURL,
     channel: process.env.STOXA_TEST_BROWSER || undefined,
+    launchOptions: process.env.STOXA_TEST_BROWSER_EXECUTABLE ? {
+      executablePath: process.env.STOXA_TEST_BROWSER_EXECUTABLE, args: ['--no-sandbox', '--disable-dev-shm-usage'],
+    } : undefined,
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
   },

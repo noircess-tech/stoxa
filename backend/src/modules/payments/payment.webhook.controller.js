@@ -1,3 +1,4 @@
+import { reconcileInvoiceReference } from '../subscriptions/billing-lifecycle.service.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { env } from '../../config/env.js'
 import * as service from './payment.service.js'
@@ -48,7 +49,8 @@ export async function handle(request, response) {
   if (event?.event === 'charge.success' && typeof reference === 'string') {
     // Answered 200 even when the lookup finds nothing: the provider retries on
     // failure, and an unknown reference will never become known.
-    await service.handleWebhook(reference)
+    if (reference.startsWith('stoxa-bill-')) await reconcileInvoiceReference(reference)
+    else await service.handleWebhook(reference)
   }
 
   return response.status(200).json({ status: 'ok' })

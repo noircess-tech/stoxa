@@ -1,3 +1,4 @@
+import RenewalInvoices from './RenewalInvoices.jsx'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Button from '../../../components/ui/Button.jsx'
@@ -69,7 +70,7 @@ export default function BillingDetails({ subscription, csrfToken, organisationId
   ) : []
   const managed = subscription.arrangement === arrangements.trial || subscription.arrangement === arrangements.complimentary
 
-  if (!rows.length && !actions.length && !history && !notices.length && !managed) return null
+  if (!subscription.billingManagement && !rows.length && !actions.length && !history && !notices.length && !managed) return null
 
   async function confirm() {
     if (!action || !csrfToken || pending) return
@@ -103,6 +104,7 @@ export default function BillingDetails({ subscription, csrfToken, organisationId
   return (
     <section aria-labelledby="billing-details-heading" className="mt-8 grid gap-4">
       <h2 id="billing-details-heading" className="text-xl font-bold text-heading">Billing details</h2>
+      {subscription.billingManagement && <RenewalInvoices key={organisationId} organisationId={organisationId} csrfToken={csrfToken} refresh={refresh} />}
       {rows.length > 0 && (
         <Card surface="raised">
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
