@@ -26,9 +26,9 @@ export default function RegistrationStepper({ activeStep }) {
   }
 
   return (
-    <nav className="registration-progress public-glass" data-expanded={!complimentary} aria-label="Registration progress">
-      {!complimentary && <p className="mx-2 mb-2 text-xs font-semibold text-heading" role="status">
-        Stage {currentIndex + 1} of {steps.length} · {steps[currentIndex].label}
+    <nav className="registration-progress stoxa-original-theme public-glass" data-expanded={!complimentary} aria-label="Registration progress">
+      {!complimentary && <p className="mx-2 mb-2 text-xs font-semibold text-heading min-[761px]:hidden">
+        {steps[currentIndex].label}
       </p>}
       <ol>
         {steps.map((step, index) => {

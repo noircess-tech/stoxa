@@ -68,13 +68,13 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
           <div className="flex items-center gap-3 rounded-control border border-accent bg-panel/75 p-3">
             <PaymentMethodIcon method={paymentMethods.card} />
             <div className="text-sm"><strong className="text-heading">Debit or credit card</strong>
-              <p>Paystack verifies the card for automatic renewal.</p>
+              <p>Paystack verifies your card for the trial and eligible renewals.</p>
             </div>
           </div>
           <label className="flex items-start gap-3 rounded-control border border-accent/30 p-4 text-sm">
             <Checkbox className="mt-1" checked={accepted} disabled={locked}
               onChange={event => setConsent(event.target.checked ? consentKey : null)} />
-            <span>I authorize STOXA to charge my verified payment method for the selected subscription when my free trial ends,
+            <span>If automatic renewal is enabled, I authorize STOXA to charge my verified payment method for the selected subscription when my free trial ends,
               unless I cancel before the trial expiry date. <strong>{formatKes(quote.trial.recurringAmountMinor)} per {billingCycle === 'ANNUAL' ? 'year' : 'month'}.</strong></span>
           </label>
           </>

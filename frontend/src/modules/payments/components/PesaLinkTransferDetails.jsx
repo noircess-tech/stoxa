@@ -52,8 +52,8 @@ export default function PesaLinkTransferDetails({ details, amountMinor }) {
         </p>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div><dt className="text-sm">Bank</dt><dd className="wrap-anywhere font-semibold text-heading">{details.bankName}</dd></div>
-        <div><dt className="text-sm">Account name</dt><dd className="wrap-anywhere font-semibold text-heading">{details.accountName}</dd></div>
+        {details.bankName && <div><dt className="text-sm">Bank</dt><dd className="wrap-anywhere font-semibold text-heading">{details.bankName}</dd></div>}
+        {details.accountName && <div><dt className="text-sm">Account name</dt><dd className="wrap-anywhere font-semibold text-heading">{details.accountName}</dd></div>}
         {[
           ['Account number', details.accountNumber],
           ['Narration', details.narration],

@@ -57,7 +57,7 @@ export function SubscriptionConfigurationProvider({ children }) {
     pathname === '/register-organisation' || pathname === '/choose-plan' || pathname.startsWith('/onboarding/')
 
   const catalogueLoading = catalogueRelevant && !isOnboardingPreview && catalogue === undefined
-  const confirmedQuote = confirmation?.organisationId === organisationId && confirmation?.identity === identity ? confirmation.quote : null
+  const confirmedConfiguration = confirmation?.organisationId === organisationId && confirmation?.identity === identity ? confirmation.value : null
   const stagedReview = review?.organisationId === organisationId && review?.identity === identity ? review.value : null
 
   useEffect(() => {
@@ -110,15 +110,15 @@ export function SubscriptionConfigurationProvider({ children }) {
     setReview({ organisationId, identity, value })
   }, [identity, organisationId])
 
-  const confirmQuote = useCallback(quote => {
-    setConfirmation({ organisationId, identity, quote })
+  const confirmQuote = useCallback(value => {
+    setConfirmation({ organisationId, identity, value })
   }, [identity, organisationId])
 
   return (
     <SubscriptionConfigurationContext.Provider value={{
       catalogue, publicCatalogue, activeCatalogue, active, catalogueLoading, retryCatalogue, sample,
       draft, billingCycle, setBillingCycle, saveDraft, changePlan, resetCapacity,
-      stagedReview, stageReview, confirmedQuote, confirmQuote,
+      stagedReview, stageReview, confirmedConfiguration, confirmQuote,
     }}>
       {children}
     </SubscriptionConfigurationContext.Provider>

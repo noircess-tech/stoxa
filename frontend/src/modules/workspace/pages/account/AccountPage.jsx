@@ -14,7 +14,7 @@ export default function AccountPage() {
   const { account, demo } = useWorkspace()
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
-  const details = [['Name', accountName(account)], ['Sign-in email', account?.email], ['Phone', account?.phoneNumber]]
+  const details = [['Name', accountName(account)], ['Username', account?.username], ['Sign-in email', account?.email], ['Phone', account?.phoneNumber]]
     .filter(([, value]) => value)
   const assignment = [['Organisation', membership.organisation], ['Role', membership.role],
     ['Department', membership.department], ['Branch', membership.branch]].filter(([, value]) => typeof value === 'string' && value.trim())
