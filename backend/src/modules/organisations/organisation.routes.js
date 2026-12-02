@@ -4,12 +4,15 @@ import { csrfProtection } from '../../middleware/csrf.js'
 import { requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './organisation.controller.js'
+import { asyncHandler } from '../../utils/asyncHandler.js'
+import { subscriptionAction } from '../subscriptions/subscription-actions.service.js'
+import { getConfiguration, saveConfiguration } from '../subscriptions/configuration.service.js'
 import paymentRoutes from '../payments/payment.routes.js'
 
 const router = Router()
 
 // Registration happens once per account, so the limit can be tight.
-const registerLimiter = createRateLimiter({
+const registerLimiter = createRateLimiter({ scope: 'organisations:registerLimiter',
   windowMs: 60 * 60 * 1000,
   max: 10,
   code: 'ORGANISATION_RATE_LIMITED',
@@ -95,6 +98,14 @@ router.get(
   requireOrganisation(),
   controller.getWorkspace,
 )
+
+router.get('/:organisationId/subscription/configuration', authenticate, requireOrganisation(), requireRole('OWNER'),
+  asyncHandler(async (request, response) => response.json(await getConfiguration(request.organisation.id))))
+router.post('/:organisationId/subscription/configuration', authenticate, csrfProtection, requireOrganisation(), requireRole('OWNER'),
+  asyncHandler(async (request, response) => response.json(await saveConfiguration(request.organisation.id, request.body))))
+
+router.post('/:organisationId/subscription/actions', authenticate, csrfProtection, requireOrganisation(), requireRole('OWNER'),
+  asyncHandler(async (request, response) => response.json(await subscriptionAction(request.organisation.id, request.account.id, request.body))))
 
 router.use('/:organisationId/payments', paymentRoutes)
 

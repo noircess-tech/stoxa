@@ -16,6 +16,13 @@ export function assertSettlement(attempt, data) {
   }
 }
 
+export function assertReusableAuthorization(attempt, data) {
+  if (attempt.arrangement === 'ENTERPRISE_TRIAL' && (attempt.consent?.accepted !== true || !attempt.consent.termsVersion || data.authorization?.reusable !== true ||
+      typeof data.authorization.authorization_code !== 'string' || !data.authorization.authorization_code)) {
+    throw conflict('REUSABLE_AUTHORIZATION_REQUIRED', 'Payment was received but reusable card verification needs support review. Do not pay again.')
+  }
+}
+
 export function bankTransferMaterial(data, reference) {
   const expiresAt = new Date(data?.account_expires_at)
   if (data?.reference !== reference || typeof data?.account_number !== 'string' || !data.account_number ||

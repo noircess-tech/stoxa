@@ -1,3 +1,4 @@
+import { conflict } from '../../utils/AppError.js'
 import { prisma } from '../../config/database.js'
 
 /**
@@ -11,6 +12,16 @@ import { prisma } from '../../config/database.js'
  */
 export async function createOrganisationWithOwner(accountId, details, audit) {
   return prisma.$transaction(async (tx) => {
+    // Serialize registration per verified account, including concurrent double submission.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${accountId}, 0))::text`
+    const owned = await tx.organisationMembership.findFirst({
+      where: { accountId, role: 'OWNER', status: 'ACTIVE' },
+      select: { role: true, status: true, organisation: { select: { id: true, name: true, onboarding: true } } },
+    })
+    if (owned) {
+      if (owned.organisation.name !== details.name) throw conflict('ORGANISATION_ALREADY_EXISTS', 'Resume your existing organisation.')
+      return { organisation: { id: owned.organisation.id }, membership: owned, onboarding: owned.organisation.onboarding }
+    }
     const organisation = await tx.organisation.create({
       data: {
         name: details.name,
@@ -86,6 +97,7 @@ export function findSubscription(organisationId) {
     where: { organisationId },
     select: {
       billingCycle: true,
+      configurationVersion: true,
       status: true,
       // Needed to answer trial eligibility: a subscription that is already a
       // trial means the organisation has had one, and an active one means it is
@@ -155,6 +167,16 @@ export function saveSubscriptionSelection(organisationId, plan, billingCycle, se
   const trialOfferId = pendingTrial ? selection.offerId : null
 
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${organisationId}, 0))::text`
+    const current = await tx.subscription.findUnique({ where: { organisationId }, select: { id: true, status: true, billingCycle: true, arrangement: true, configurationVersion: true, plan: { select: { code: true } } } })
+    if (current) {
+      const payment = await tx.paymentAttempt.findFirst({ where: { subscriptionId: current.id, status: { in: ['PENDING', 'CONFIRMED'] } }, select: { id: true } })
+      if (current.status !== 'PENDING_PAYMENT' || payment) throw conflict('SUBSCRIPTION_LOCKED', 'Check the saved payment before changing the subscription.')
+    }
+    if (current && (current.plan.code !== plan.code || current.billingCycle !== billingCycle ||
+        current.arrangement !== arrangement || current.configurationVersion !== (selection.configurationVersion ?? null))) {
+      await tx.subscriptionConfiguration.deleteMany({ where: { organisationId } })
+    }
     const planRow = await ensurePlan(tx, plan)
 
     const subscription = await tx.subscription.upsert({
@@ -163,6 +185,7 @@ export function saveSubscriptionSelection(organisationId, plan, billingCycle, se
         organisationId,
         planId: planRow.id,
         billingCycle,
+        configurationVersion: selection.configurationVersion ?? null,
         status: 'PENDING_PAYMENT',
         arrangement,
         trialOfferId,
@@ -179,6 +202,7 @@ export function saveSubscriptionSelection(organisationId, plan, billingCycle, se
       update: {
         planId: planRow.id,
         billingCycle,
+        configurationVersion: selection.configurationVersion ?? null,
         arrangement,
         trialOfferId,
         trialTermsVersion: pendingTrial ? selection.termsVersion ?? null : null,
@@ -233,6 +257,14 @@ export function findWorkspace(organisationId) {
       subscription: {
         select: {
           status: true,
+          effectiveEntitlements: true,
+          recurringAmountMinor: true,
+          arrangement: true,
+          trialEndsAt: true,
+          trialCancelledAt: true,
+          renewalCancelledAt: true,
+          currentPeriodStart: true,
+          currentPeriodEnd: true,
           billingCycle: true,
           plan: {
             select: {

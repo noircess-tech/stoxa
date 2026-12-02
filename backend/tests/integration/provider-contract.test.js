@@ -1,6 +1,6 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { assertSettlement, bankTransferMaterial } from '../../src/modules/payments/provider-contract.js'
+import { assertSettlement, assertReusableAuthorization, bankTransferMaterial } from '../../src/modules/payments/provider-contract.js'
 
 const attempt = { id: 'payment-1', providerReference: 'reference-1', currency: 'KES', amountMinor: 5000,
   method: 'CARD', subscription: { organisationId: 'org-1' } }
@@ -81,4 +81,11 @@ it('never confirms or activates on incomplete settlement evidence', async () => 
   const { reconcile, calls } = await reconciler({ provider: { ...settled, amount: undefined } })
   await assert.rejects(reconcile(attempt), { code: 'PAYMENT_VERIFICATION_MISMATCH' })
   assert.deepEqual(calls, [])
+})
+
+it('requires a reusable authorisation before granting an automatic-renewal trial', () => {
+  const trial = { ...attempt, arrangement: 'ENTERPRISE_TRIAL', consent: { accepted: true, termsVersion: 'current' } }
+  assert.throws(() => assertReusableAuthorization(trial, settled), { code: 'REUSABLE_AUTHORIZATION_REQUIRED' })
+  assert.throws(() => assertReusableAuthorization(trial, { ...settled, authorization: { reusable: false, authorization_code: 'auth-fixture' } }))
+  assert.doesNotThrow(() => assertReusableAuthorization(trial, { ...settled, authorization: { reusable: true, authorization_code: 'auth-fixture' } }))
 })

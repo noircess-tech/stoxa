@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -7,6 +8,7 @@ import { resetRateLimits } from '../../src/middleware/rateLimiter.js'
 import { readDeliveredCode, clearDeliveredCodes } from '../../src/modules/authentication/code-delivery.js'
 
 const validSignup = {
+  get username() { return 'u' + randomUUID().replaceAll('-', '').slice(0, 20) },
   firstName: 'Amina',
   lastName: 'Wanjiku',
   phoneNumber: '+254712345678',

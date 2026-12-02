@@ -37,6 +37,7 @@ export function isEmail(value) {
 export function parseSignup(body) {
   if (typeof body !== 'object' || body === null) return typeCheckFailed()
 
+  const username = text(body.username).toLowerCase()
   const firstName = text(body.firstName)
   const lastName = text(body.lastName)
   const email = text(body.email).toLowerCase()
@@ -44,6 +45,7 @@ export function parseSignup(body) {
   const password = typeof body.password === 'string' ? body.password : ''
 
   const fields = {}
+  if (!/^[a-z\d][a-z\d._-]{2,29}$/.test(username)) fields.username = 'Enter a username with 3–30 characters that starts with a letter or number.'
 
   if (firstName === '' || firstName.length > 100) fields.firstName = 'Enter your first name.'
   if (lastName === '' || lastName.length > 100) fields.lastName = 'Enter your last name.'
@@ -64,7 +66,7 @@ export function parseSignup(body) {
 
   return {
     ok: true,
-    value: { firstName, lastName, email, phoneNumber, password, termsAcceptedAt: new Date() },
+    value: { username, firstName, lastName, email, phoneNumber, password, termsAcceptedAt: new Date() },
   }
 }
 
@@ -122,4 +124,16 @@ export function parseSignIn(body) {
   if ([...password].length > maximumPasswordLength) return typeCheckFailed()
 
   return { ok: true, value: { email, password } }
+}
+
+export function parseProfile(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return typeCheckFailed()
+  const value = { firstName: text(body.firstName), lastName: text(body.lastName), phoneNumber: text(body.phoneNumber) }
+  const fields = {}
+  for (const field of ['firstName', 'lastName']) {
+    if (!value[field] || value[field].length > 100) fields[field] = 'Enter a name of at most 100 characters.'
+  }
+  const digits = value.phoneNumber.replace(/\D/g, '')
+  if (!phonePattern.test(value.phoneNumber) || digits.length < 7 || digits.length > 15) fields.phoneNumber = 'Enter a valid phone number.'
+  return Object.keys(fields).length ? { ok: false, fields } : { ok: true, value }
 }
