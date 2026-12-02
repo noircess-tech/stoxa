@@ -8,5 +8,6 @@ export default function RegistrationLayout() {
   const routePath = pathname.toLowerCase().replace(/\/+$/, '')
   const activePage = Object.keys(registrationPaths).find(page => registrationPaths[page] === routePath)
 
-  return <OnboardingLayout progress={<RegistrationStepper activeStep={registrationStepFor(activePage)} />} />
+  return <OnboardingLayout wide={activePage === 'plan' || activePage === 'configuration'}
+    progress={<RegistrationStepper activeStep={registrationStepFor(activePage)} />} />
 }

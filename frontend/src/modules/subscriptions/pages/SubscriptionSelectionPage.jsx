@@ -1,20 +1,23 @@
+import { domAnimation, LazyMotion } from 'framer-motion'
+import { formatKes, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
 import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
 import StepNavigation from '../../../components/navigation/StepNavigation.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
+import { useSubscription } from '../../../context/SubscriptionContext.jsx'
+import PricingCard from '../../landing/components/PricingCard.jsx'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
-import ConfiguredPlanDetails from '../components/ConfiguredPlanDetails.jsx'
+import PlanAtAGlance from '../components/PlanAtAGlance.jsx'
 import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfiguration.js'
-import SubscriptionPlanCard from '../components/SubscriptionPlanCard.jsx'
 import { useSelectSubscription } from '../hooks/useSelectSubscription.js'
 import { enterprisePlanCode, trialMonths, trialVerificationAmountMinor } from '../services/subscriptionLifecycle.js'
 import { canPurchasePlan } from '../services/subscriptionPricingService.js'
-import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles, getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
 export default function PlanSelection({ preferredPlan, autoStartTrial = false }) {
   const { state } = useRegistration()
+  const { billingCycle } = useSubscription()
   const { activeCatalogue, publicCatalogue, draft } = useSubscriptionConfiguration()
   const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, canContinue, setChoice, submit, chooseTrial, trialCheck } =
     useSelectSubscription(preferredPlan, { autoStartTrial })
@@ -23,10 +26,15 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
     ? formatKes(trialVerificationAmountMinor) : null
   const configuredPlan = activeCatalogue?.plans.find(plan => plan.code === choice)
   const trialPlan = configuredPlan ?? enterprise
+  const displayCycle = draft?.billingCycle ?? billingCycle ?? billingCycles.monthly
+  const displayPlans = plans.map(plan => {
+    const details = publicCatalogue?.plans.find(item => item.code === plan.code) ?? plan
+    return { ...details, audience: details.audience ?? previewPlans.find(item => item.code === plan.code)?.audience }
+  })
 
   return (
     <>
-      <h1 tabIndex={-1}>{activeCatalogue ? "Choose your subscription." : "Choose a plan"}</h1>
+      <h1 tabIndex={-1} className="focus:outline-none">{activeCatalogue ? 'Choose your subscription.' : 'Choose a plan'}</h1>
       <p className="page-intro">Compare the plans for <strong>{state.organisation.name || 'your organisation'}</strong>.</p>
       {loadingPlans && (
         <p className="mt-6 flex items-center gap-2 text-sm" role="status">
@@ -39,24 +47,23 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
       )}
       <form className="registration-form" onSubmit={submit} aria-busy={loadingPlans || trialCheck.checking}>
         {plans.length > 0 && (
-          <fieldset className="plan-grid" disabled={trialCheck.checking}>
+          <fieldset className="@container min-w-0" disabled={trialCheck.checking}>
             <legend className="sr-only">Subscription plans</legend>
-            {plans.map(plan => {
-              const configured = activeCatalogue?.plans.find(item => item.code === plan.code)
-              const displayPlan = configured ? {
-                ...plan, ...configured, includedUsers: configured.capacity.users,
-                modules: activeCatalogue.modules.filter(module => configured.moduleCodes.includes(module.code))
-                  .map(module => module.name),
-              } : plan
-              return <SubscriptionPlanCard key={plan.code} plan={displayPlan} selected={plan.code === choice} onSelect={setChoice}
-                taxMode={activeCatalogue?.tax.mode} unavailable={!canPurchasePlan(activeCatalogue, plan.code, draft?.billingCycle)} />
-            })}
+            <h2 className="sr-only">Compare subscription plans</h2>
+            <LazyMotion features={domAnimation}>
+              <div className="grid gap-4 @min-[31rem]:grid-cols-2 @min-[54rem]:grid-cols-4">
+                {displayPlans.map(plan => {
+                  const unavailable = !canPurchasePlan(activeCatalogue, plan.code, displayCycle)
+                  return <PricingCard key={plan.code} plan={plan} catalogueModules={publicCatalogue?.modules}
+                    annual={displayCycle === billingCycles.annual} taxMode={activeCatalogue?.tax.mode}
+                    selection={{ selected: plan.code === choice,
+                      onSelect: setChoice, disabled: trialCheck.checking || unavailable, unavailable }} />
+                })}
+              </div>
+            </LazyMotion>
           </fieldset>
         )}
-        {configuredPlan && <Card as="section" surface="inset" className="space-y-3" aria-labelledby="capacity-heading">
-          <h2 id="capacity-heading" className="font-bold text-heading">{configuredPlan.name} at a glance</h2>
-          <ConfiguredPlanDetails catalogue={activeCatalogue} plan={configuredPlan} expandable={false} />
-        </Card>}
+        {displayPlans.length > 0 && <PlanAtAGlance plan={displayPlans.find(plan => plan.code === choice)} cycle={displayCycle} />}
         {enterprise && (
           <Card as="section" surface="raised" aria-labelledby="enterprise-trial-title">
             <h2 id="enterprise-trial-title" className="font-bold text-heading">Enterprise Pack free trial</h2>

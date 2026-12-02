@@ -19,7 +19,7 @@ export const offer = {
     cancellation: 'Cancel automatic renewal before the first scheduled payment.',
   },
 }
-const account = { email: 'owner@example.test', firstName: 'Test', phoneNumber: '+254712345678' }
+const account = { email: 'owner@example.test', username: 'test.owner', firstName: 'Test', phoneNumber: '+254712345678' }
 const organisation = { id: organisationId, name: 'Test organisation' }
 const orgPath = '/api/organisations/' + organisationId
 

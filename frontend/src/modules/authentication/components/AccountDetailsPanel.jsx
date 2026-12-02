@@ -7,9 +7,12 @@ import { useAuth } from '../../../context/AuthContext.jsx'
 import { validateAccountProfile } from '../validation/registerSchema.js'
 import PhoneInput from './PhoneInput.jsx'
 
-const profileFields = accountFields
-  .filter(({ name }) => ['firstName', 'lastName', 'phoneNumber'].includes(name))
-  .map(field => field.name === 'phoneNumber' ? { ...field, inputComponent: PhoneInput } : field)
+const profileFields = [
+  ...accountFields
+    .filter(({ name }) => ['firstName', 'lastName', 'phoneNumber'].includes(name))
+    .map(field => field.name === 'phoneNumber' ? { ...field, inputComponent: PhoneInput } : field),
+  { name: 'username', label: 'Username', readOnly: true, placeholder: 'No username set', hint: 'Read-only' },
+]
 
 export default function AccountDetailsPanel({ onUseDifferentEmail }) {
   const { state: { account, emailVerified, csrfToken }, updateAccountDetails } = useAuth()
