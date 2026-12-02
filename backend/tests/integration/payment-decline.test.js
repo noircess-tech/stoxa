@@ -18,16 +18,16 @@ describe('declined card', () => {
   it('notifies the page when the popup closes without success', async () => {
     const launcher = await source('../../../frontend/src/modules/payments/components/CardCheckoutLauncher.jsx')
 
-    assert.match(launcher, /onDeclined/, 'the launcher should accept a decline callback')
+    assert.match(launcher, /onPaymentUpdate/, 'the launcher should accept the shared status callback')
     const finish = launcher.slice(launcher.indexOf('function finish'))
-    assert.match(finish.slice(0, 900), /onDeclined\?\.\(\)/,
+    assert.match(finish.slice(0, 900), /onPaymentUpdate\(\)/,
       'a non-success close should reach the page, not stop at the popup')
   })
 
   it('reaches the page through the pending card', async () => {
     const pending = await source('../../../frontend/src/modules/payments/pages/PaymentPendingPage.jsx')
 
-    assert.match(pending, /onDeclined=\{onDeclined\}/, 'the callback should be passed down')
+    assert.match(pending, /onPaymentUpdate=\{onPaymentUpdate\}/, 'the callback should be passed down')
   })
 })
 

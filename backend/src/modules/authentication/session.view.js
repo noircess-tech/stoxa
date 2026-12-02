@@ -9,6 +9,7 @@
 export function presentAccount(account) {
   return {
     email: account.email,
+    username: account.username ?? null,
     firstName: account.firstName ?? '',
     lastName: account.lastName ?? '',
     phoneNumber: account.phoneNumber ?? '',

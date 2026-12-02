@@ -16,6 +16,7 @@ export function createAccountWithChallenge(account, challenge) {
     const created = await tx.account.create({
       data: {
         email: account.email,
+        username: account.username,
         firstName: account.firstName,
         lastName: account.lastName,
         phoneNumber: account.phoneNumber,
@@ -176,6 +177,7 @@ export function findAccountForSignIn(email) {
     select: {
       id: true,
       email: true,
+      username: true,
       firstName: true,
       lastName: true,
       phoneNumber: true,
@@ -269,11 +271,24 @@ export function findAccountProfile(accountId) {
     select: {
       id: true,
       email: true,
+      username: true,
       firstName: true,
       lastName: true,
       phoneNumber: true,
       status: true,
       emailVerifiedAt: true,
     },
+  })
+}
+
+export function findAccountByUsername(username) {
+  return prisma.account.findUnique({ where: { username }, select: { id: true } })
+}
+
+export function updateAccountProfile(accountId, profile) {
+  return prisma.account.update({
+    where: { id: accountId },
+    data: { firstName: profile.firstName, lastName: profile.lastName, phoneNumber: profile.phoneNumber },
+    select: { email: true, username: true, firstName: true, lastName: true, phoneNumber: true },
   })
 }

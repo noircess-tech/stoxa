@@ -9,7 +9,7 @@ import * as service from './payment.service.js'
 
 export const quote = asyncHandler(async (request, response) => {
   const query = parseQuoteQuery(request.query)
-  response.status(200).json(service.quote(query))
+  response.status(200).json(await service.quoteForOrganisation(request.organisation.id, query))
 })
 
 export const start = asyncHandler(async (request, response) => {

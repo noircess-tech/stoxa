@@ -116,6 +116,8 @@ export const env = {
    * checkout screen would promise a prompt that can never be sent.
    */
   mpesaEnabled: optional('MPESA_ENABLED') === 'true',
+  // Enable only after the merchant's Till support and limits are confirmed separately.
+  mpesaTillEnabled: optional('MPESA_TILL_ENABLED') === 'true',
   paystackBaseUrl: optional('PAYSTACK_BASE_URL') ?? 'https://api.paystack.co',
   /**
    * Absolute base for the URLs Paystack sends the customer back to. Must be

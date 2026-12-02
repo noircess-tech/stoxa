@@ -38,7 +38,8 @@ export function parseQuoteQuery(query) {
     throw new AppError('VALIDATION_FAILED', 'Check the highlighted fields.', 400, { details: fields })
   }
 
-  return { planCode, billingCycle, arrangement, offerId: offerId || null }
+  return { planCode, billingCycle, arrangement, offerId: offerId || null,
+    ...(typeof query.configurationQuoteId === 'string' ? { configurationQuoteId: query.configurationQuoteId } : {}) }
 }
 
 /**
@@ -66,6 +67,7 @@ export function parseStartPayment(body) {
   const tillNumber = text(body.tillNumber)
   const arrangement = text(body.arrangement).toUpperCase() || 'PAID'
   const quoteId = text(body.quoteId)
+  const consent = body.consent
 
   const fields = {}
 
@@ -83,6 +85,10 @@ export function parseStartPayment(body) {
    */
   if (!Number.isSafeInteger(body.expectedAmountMinor) || body.expectedAmountMinor <= 0) {
     fields.expectedAmountMinor = 'Reload the page to get the current amount.'
+  }
+
+  if (arrangement === 'ENTERPRISE_TRIAL' && (consent?.accepted !== true || !text(consent.termsVersion))) {
+    fields.consent = 'Accept the current recurring billing terms.'
   }
 
   if (!quoteArrangements.includes(arrangement)) {
@@ -118,9 +124,11 @@ export function parseStartPayment(body) {
     billingCycle,
     method,
     arrangement,
+    ...(arrangement === 'ENTERPRISE_TRIAL' ? { consent: { accepted: true, termsVersion: text(consent.termsVersion) } } : {}),
     // The quote the customer consented to. Carried through so a payment can be
     // checked against the terms it was quoted instead of the current ones.
     quoteId: quoteId || null,
+    configurationQuoteId: text(body.configurationQuoteId) || null,
     expectedAmountMinor: body.expectedAmountMinor,
     idempotencyKey,
     phoneNumber: method === 'MPESA' ? phoneNumber : null,

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -7,6 +8,7 @@ import { resetRateLimits } from '../../src/middleware/rateLimiter.js'
 import { readDeliveredCode, clearDeliveredCodes } from '../../src/modules/authentication/code-delivery.js'
 
 const signupBody = {
+  get username() { return 'u' + randomUUID().replaceAll('-', '').slice(0, 20) },
   firstName: 'Test',
   lastName: 'Owner',
   phoneNumber: '+254700000000',
@@ -185,13 +187,13 @@ describe('POST /api/organisations', () => {
     assert.equal(await prisma.organisation.count(), 0)
   })
 
-  it('rejects a duplicate registration from the same owner', async () => {
+  it('recovers the same organisation after a duplicate submission', async () => {
     const account = await verifiedAccount()
-    await as(account).post('/api/organisations').send(organisationBody)
+    const first = await as(account).post('/api/organisations').send(organisationBody)
     const second = await as(account).post('/api/organisations').send(organisationBody)
 
-    assert.equal(second.status, 409)
-    assert.equal(second.body.code, 'ORGANISATION_ALREADY_EXISTS')
+    assert.equal(second.status, 201)
+    assert.equal(second.body.organisationId, first.body.organisationId)
     assert.equal(await prisma.organisation.count(), 1)
   })
 

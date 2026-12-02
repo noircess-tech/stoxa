@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
@@ -10,6 +11,7 @@ import { env } from '../../src/config/env.js'
 import { sendVerificationCode, EmailDeliveryError } from '../../src/integrations/email/resend.client.js'
 
 const signupBody = {
+  get username() { return 'u' + randomUUID().replaceAll('-', '').slice(0, 20) },
   firstName: 'Email',
   lastName: 'Test',
   phoneNumber: '+254700000000',

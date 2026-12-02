@@ -64,7 +64,7 @@ function hostedPaystackUrl(value) {
 }
 
 function bankTransferDetails(details) {
-  if (!details || !['bankName', 'accountName', 'accountNumber', 'narration'].every(field => nonEmptyString(details[field])) ||
+  if (!details || !['accountNumber', 'narration'].every(field => nonEmptyString(details[field])) ||
       !nonEmptyString(details.expiresAt) || !Number.isFinite(Date.parse(details.expiresAt))) return null
 
   const { bankName, accountName, accountNumber, narration, expiresAt } = details

@@ -1,7 +1,13 @@
+import { recordBillingEvent } from '../subscriptions/billing-history.service.js'
+import { isDeepStrictEqual } from 'node:util'
+import { conflict } from '../../utils/AppError.js'
 import { prisma } from '../../config/database.js'
 
 const paymentSelect = {
   id: true,
+  subscriptionId: true,
+  configurationSnapshot: true,
+  consent: true,
   method: true,
   status: true,
   amountMinor: true,
@@ -67,7 +73,31 @@ export function findAttemptByIdempotencyKey(subscriptionId, idempotencyKey) {
 }
 
 export function createAttempt(data) {
-  return prisma.paymentAttempt.create({ data, select: paymentSelect })
+  return prisma.$transaction(async tx => {
+    const subscription = await tx.subscription.findUnique({ where: { id: data.subscriptionId }, include: { plan: true } })
+    if (!subscription) throw conflict('SUBSCRIPTION_REQUIRED', 'Save your subscription first.')
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${subscription.organisationId}, 0))::text`
+    const replay = await tx.paymentAttempt.findUnique({ where: { subscriptionId_idempotencyKey: {
+      subscriptionId: data.subscriptionId, idempotencyKey: data.idempotencyKey,
+    } }, select: paymentSelect })
+    if (replay) return { ...replay, replayed: true }
+    const open = await tx.paymentAttempt.findFirst({ where: { subscriptionId: data.subscriptionId,
+      status: { in: ['PENDING', 'CONFIRMED'] } }, select: { id: true } })
+    if (open) throw conflict('PAYMENT_IN_PROGRESS', 'Check the existing payment before starting another.')
+    // Re-read after acquiring the same lock used by configuration changes.
+    const current = await tx.subscription.findUnique({ where: { id: data.subscriptionId }, include: { plan: true } })
+    if (current.status !== 'PENDING_PAYMENT') throw conflict('SUBSCRIPTION_LOCKED', 'This subscription is not awaiting payment.')
+    if (current.configurationVersion) {
+      const saved = await tx.subscriptionConfiguration.findUnique({ where: { organisationId: current.organisationId } })
+      if (!saved?.acceptedAt || saved.stage !== 'PAYMENT' || saved.quote?.id !== data.configurationQuoteId ||
+          Date.parse(saved.quote.expiresAt) <= Date.now() || saved.quote.amountDueMinor !== data.amountMinor ||
+          saved.draft.planCode !== current.plan.code || saved.draft.billingCycle !== current.billingCycle ||
+          !isDeepStrictEqual(saved.quote, data.configurationSnapshot)) {
+        throw conflict('QUOTE_CONFIRMATION_REQUIRED', 'Review and confirm the current subscription quote.')
+      }
+    }
+    return tx.paymentAttempt.create({ data, select: paymentSelect })
+  })
 }
 
 export function findAttempt(paymentId) {
@@ -89,7 +119,7 @@ export function findAttemptWithOrganisation(paymentId) {
     where: { id: paymentId },
     select: {
       ...paymentSelect,
-      subscription: { select: { organisationId: true, billingCycle: true } },
+      subscription: { select: { organisationId: true, billingCycle: true, arrangement: true, trialEndsAt: true } },
     },
   }).then((row) => row && { ...row, billingCycle: row.subscription?.billingCycle ?? null })
 }
@@ -160,8 +190,14 @@ export function findSubscriptionByOrganisation(organisationId) {
  * trial whose onboarding still says COMPLETE_PAYMENT sends the customer back to
  * a payment screen for access they already have.
  */
-export function activateTrial(subscriptionId, { trialEndsAt, trialOfferId, trialTermsVersion, verificationPaymentId }) {
+export function activateTrial(subscriptionId, { trialEndsAt, trialOfferId, trialTermsVersion, verificationPaymentId, configurationSnapshot }) {
   return prisma.$transaction(async (tx) => {
+    const current = await lockedSubscription(tx, subscriptionId)
+    if (current?.verificationPaymentId === verificationPaymentId && current.trialEndsAt) return current
+    if (!current || current.trialEndsAt || current.status !== 'PENDING_PAYMENT') {
+      throw conflict('TRIAL_ALREADY_USED', 'This trial activation requires support review.')
+    }
+    await assertOwner(tx, current.organisationId)
     const subscription = await tx.subscription.update({
       where: { id: subscriptionId },
       data: {
@@ -171,6 +207,7 @@ export function activateTrial(subscriptionId, { trialEndsAt, trialOfferId, trial
         trialTermsVersion,
         trialEndsAt,
         verificationPaymentId,
+        ...purchasedEntitlements(configurationSnapshot),
         currentPeriodStart: new Date(),
         currentPeriodEnd: trialEndsAt,
       },
@@ -183,6 +220,8 @@ export function activateTrial(subscriptionId, { trialEndsAt, trialOfferId, trial
       select: { nextStep: true },
     })
 
+    await recordBillingEvent(tx, { key: `trial:${verificationPaymentId}`, organisationId: subscription.organisationId,
+      type: 'TRIAL_ACTIVATED', payload: { expiresAt: trialEndsAt.toISOString() } })
     return subscription
   })
 }
@@ -195,12 +234,18 @@ export function activateTrial(subscriptionId, { trialEndsAt, trialOfferId, trial
  * banner. The period start is recorded from the confirmation, not from now, so
  * a delayed webhook cannot move the billing anniversary.
  */
-export function activateSubscription(subscriptionId, { periodStart, periodEnd }) {
+export function activateSubscription(subscriptionId, { periodStart, periodEnd, paymentId, configurationSnapshot }) {
   return prisma.$transaction(async (tx) => {
+    const current = await lockedSubscription(tx, subscriptionId)
+    if (current?.activationPaymentId === paymentId) return current
+    if (!current || current.status !== 'PENDING_PAYMENT') throw conflict('SUBSCRIPTION_LOCKED', 'This activation requires support review.')
+    await assertOwner(tx, current.organisationId)
     const subscription = await tx.subscription.update({
       where: { id: subscriptionId },
       data: {
         status: 'ACTIVE',
+        activationPaymentId: paymentId,
+        ...purchasedEntitlements(configurationSnapshot),
         currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
       },
@@ -213,6 +258,8 @@ export function activateSubscription(subscriptionId, { periodStart, periodEnd })
       select: { nextStep: true },
     })
 
+    await recordBillingEvent(tx, { key: `activation:${paymentId}`, organisationId: subscription.organisationId,
+      type: 'PAYMENT_CONFIRMED', payload: { paymentId, periodEnd: periodEnd.toISOString() } })
     return subscription
   })
 }
@@ -250,7 +297,7 @@ export function findAttemptByProviderReference(providerReference) {
         // Same shape as findAttemptWithOrganisation, so webhook and status page
         // hand `reconcile` identical input. A missing billingCycle here would
         // quietly turn an annual payment into a one-month period.
-        subscription: { select: { organisationId: true, billingCycle: true } },
+        subscription: { select: { organisationId: true, billingCycle: true, arrangement: true, trialEndsAt: true } },
       },
     })
     // Optional now: a trial verification charges the card before any
@@ -268,4 +315,31 @@ export function touchAttemptChecked(paymentId) {
   return prisma.paymentAttempt
     .update({ where: { id: paymentId }, data: { lastCheckedAt: new Date() }, select: { id: true } })
     .catch(() => null)
+}
+
+export function attachBankTransferMaterial(paymentId, material) {
+  return prisma.paymentAttempt.update({
+    where: { id: paymentId }, data: material, select: paymentSelect,
+  })
+}
+
+function purchasedEntitlements(snapshot) {
+  if (!snapshot) return {}
+  return {
+    effectiveEntitlements: { moduleCodes: snapshot.breakdown.moduleCodes, capacity: snapshot.breakdown.capacity },
+    recurringAmountMinor: snapshot.breakdown.totalMinor,
+  }
+}
+
+async function assertOwner(tx, organisationId) {
+  const owner = await tx.organisationMembership.findFirst({ where: { organisationId, role: 'OWNER', status: 'ACTIVE',
+    account: { status: 'ACTIVE', emailVerifiedAt: { not: null } } }, select: { id: true } })
+  if (!owner) throw conflict('WORKSPACE_OWNER_REQUIRED', 'A verified owner is required before workspace activation.')
+}
+
+async function lockedSubscription(tx, subscriptionId) {
+  const row = await tx.subscription.findUnique({ where: { id: subscriptionId }, select: { organisationId: true } })
+  if (!row) return null
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${row.organisationId}, 0))::text`
+  return tx.subscription.findUnique({ where: { id: subscriptionId } })
 }
