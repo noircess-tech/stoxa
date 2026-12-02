@@ -194,7 +194,7 @@ test('industry pricing handoff preserves the verified plan, annual cycle, and ex
   await page.getByRole('button', { name: 'Continue to billing' }).click()
   await expect(page.getByRole('radio', { name: 'Annually' })).toBeChecked()
   await page.getByRole('button', { name: 'Continue to Configuration' }).click()
-  for (const [label, quantity] of [['Additional User', '3'], ['Additional Branch', '1'], ['Additional POS Register', '2']]) {
-    await expect(page.getByRole('spinbutton', { name: label, exact: true })).toHaveValue(quantity)
+  for (const [label, total] of [['Total Users', '28'], ['Total Branches', '6'], ['Total Registers', '12']]) {
+    await expect(page.getByRole('spinbutton', { name: label, exact: true })).toHaveValue(total)
   }
 })

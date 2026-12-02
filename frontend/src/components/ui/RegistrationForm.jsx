@@ -59,7 +59,7 @@ export default function RegistrationForm({ fields, initialValues = {}, terms: Te
         {controlProps => (
           <Control {...field.inputProps} {...controlProps} name={field.name} type={field.type}
             value={values[field.name] ?? ''} placeholder={field.placeholder} autoComplete={field.autoComplete}
-            maxLength={field.maxLength} readOnly={submitting} required={!field.optional}
+            maxLength={field.maxLength} readOnly={submitting || field.readOnly} required={!field.optional && !field.readOnly}
             onChange={event => change(field.name, event.target.value)} />
         )}
       </FormField>

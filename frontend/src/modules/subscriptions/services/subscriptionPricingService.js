@@ -1,13 +1,12 @@
 import { getAnnualPriceMinor, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
-import { capacityItems, tierIcons } from '../data/planPresentation.js'
+import { businessModulePresentation, capacityItems, tierIcons } from '../data/planPresentation.js'
 import {
-  calculateConfiguration,
   businessModules,
+  calculateConfiguration,
   configurableCapacityKeys,
   cycles,
   emptyConfiguration,
   maxPaymentMinor,
-  priceFor,
   reconcileConfiguration,
 } from '../data/subscriptionConfiguration.js'
 import { trialMonths, trialVerificationAmountMinor } from './subscriptionLifecycle.js'
@@ -82,13 +81,10 @@ export function switchPlanPreservingCapacity(catalogue, currentConfig, nextPlanC
 }
 
 export function updateTotalCapacity(catalogue, currentConfig, key, nextTotal) {
-  if (!configurableCapacityKeys.includes(key)) return currentConfig
-  const plan = catalogue.plans.find(item => item.code === currentConfig?.planCode)
-  if (!plan) return currentConfig
-
-  const included = plan.capacity?.[key] ?? 0
-  const addon = catalogue.capacityAddons?.find(item => item.key === key)
-  const unitMinor = addon ? priceFor(addon, currentConfig.billingCycle) : 20000
+  const { capacityLines, moduleCodes } = calculateConfiguration(catalogue, currentConfig)
+  const line = capacityLines?.find(item => item.key === key)
+  if (!Number.isSafeInteger(line?.included) || (line.requiresModule && !moduleCodes.includes(line.requiresModule))) return currentConfig
+  const { included, unitMinor } = line
   const { max } = getCapacitySliderBounds(included, included, unitMinor)
   const parsed = typeof nextTotal === 'number' ? nextTotal : Number(nextTotal)
   if (!Number.isFinite(parsed)) return currentConfig
@@ -120,26 +116,27 @@ export function hasAdditionalCapacity(configuration) {
   return configurableCapacityKeys.some(key => (configuration?.capacity?.[key] ?? 0) > 0)
 }
 
-export function buildSubscriptionSummary(safeCatalogue, configuration, { trial = false } = {}) {
+export function buildSubscriptionSummary(safeCatalogue, configuration, { trial = false, includeWarehouses = false } = {}) {
   const safeConfig = reconcileConfiguration(safeCatalogue, configuration ?? emptyConfiguration())
   const plan = safeCatalogue.plans.find(item => item.code === safeConfig.planCode) ?? safeCatalogue.plans[0]
   const calculation = calculateConfiguration(safeCatalogue, safeConfig)
   const cycleMeta = getBillingCycleMeta(safeConfig.billingCycle)
   const TierIcon = tierIcons[plan.code]
 
-  const capacities = capacityItems.map(({ key, label, Icon }) => {
+  const items = includeWarehouses ? [...capacityItems,
+    { key: 'warehouses', label: 'Warehouses', Icon: businessModulePresentation.WAREHOUSE[1] }] : capacityItems
+  const capacities = items.flatMap(({ key, label, Icon }) => {
     const line = calculation.capacityLines?.find(item => item.key === key)
-    const included = line?.included ?? plan.capacity?.[key] ?? 0
+    if (line?.requiresModule && !calculation.moduleCodes.includes(line.requiresModule)) return []
+    const included = line ? line.included : plan.capacity?.[key]
+    if (!Number.isSafeInteger(included)) return []
     const additional = line?.quantity ?? 0
     const total = line?.final ?? included + additional
-    const unitMinor = line?.unitMinor ?? priceFor(
-      safeCatalogue.capacityAddons.find(addon => addon.key === key) ?? { monthlyPriceMinor: 0, annualPriceMinor: 0 },
-      safeConfig.billingCycle,
-    )
+    const unitMinor = line?.unitMinor ?? 0
     const amountMinor = line?.amountMinor ?? additional * unitMinor
     const bounds = getCapacitySliderBounds(included, total, unitMinor)
 
-    return {
+    return [{
       key,
       label,
       Icon,
@@ -149,7 +146,7 @@ export function buildSubscriptionSummary(safeCatalogue, configuration, { trial =
       unitMinor,
       amountMinor,
       ...bounds,
-    }
+    }]
   })
 
   const annualBaseFullMinor = plan.monthlyPriceMinor * 12
