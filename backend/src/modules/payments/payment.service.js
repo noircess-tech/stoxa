@@ -63,7 +63,7 @@ const paystackChannels = {
  * `available` saying whether to enable it, so the screen can render a disabled
  * option with a reason instead of silently hiding it.
  */
-export function quoteMethods() {
+export function quoteMethods(amountMinor) {
   const configured = Boolean(env.paystackSecretKey)
 
   return paymentMethods.map((method) => {
@@ -74,6 +74,12 @@ export function quoteMethods() {
       // Kept off until the merchant has PesaLink enabled in Paystack. Flipping
       // this on before then would show bank details that cannot be paid.
       return { method, available: false, reason: 'PesaLink is not available yet.' }
+    }
+    if (method === 'MPESA_TILL' && !env.mpesaTillEnabled) {
+      return { method, available: false, reason: 'M-PESA Till is awaiting merchant availability and limit confirmation.' }
+    }
+    if (method === 'MPESA' && amountMinor != null && amountMinor < 1000) {
+      return { method, available: false, reason: 'M-PESA wallet requires at least KES 10.' }
     }
     if ((method === 'MPESA' || method === 'MPESA_TILL') && !env.mpesaEnabled) {
       /**
@@ -103,7 +109,7 @@ export function quote({ planCode, billingCycle, arrangement = 'PAID', offerId = 
     amountMinor,
     currency: CSS,
     arrangement: 'PAID',
-    methods: quoteMethods(),
+    methods: quoteMethods(amountMinor),
   }
 }
 
@@ -115,7 +121,7 @@ export function quote({ planCode, billingCycle, arrangement = 'PAID', offerId = 
  */
 function trialQuote({ planCode, billingCycle, offerId }) {
   const { amountMinor } = amountFor(planCode, billingCycle)
-  return buildTrialQuote({ planCode, billingCycle, offerId, amountMinor, methods: quoteMethods() })
+  return buildTrialQuote({ planCode, billingCycle, offerId, amountMinor, methods: quoteMethods(TRIAL_VERIFICATION_AMOUNT_MINOR) })
 }
 
 /**
@@ -251,7 +257,7 @@ export async function start(organisationId, accountEmail, input) {
     )
   }
 
-  const methodState = quoteMethods().find((entry) => entry.method === input.method)
+  const methodState = quoteMethods(amountMinor).find((entry) => entry.method === input.method)
   if (!methodState?.available) {
     throw new AppError(
       'PAYMENT_METHOD_UNAVAILABLE',
@@ -359,16 +365,17 @@ async function initializeWithProvider({ attempt, reference, amountMinor, account
    * STAN push to the phone and leaves the customer on our page, watching the
    * attempt confirm.
    *
-   * Till payments stay on the hosted flow: a till is a business number that
-   * receives a standard prompt, not a personal number to push to.
+   * Till uses the same endpoint with provider mptill and its business account,
+   * never the personal phone field.
    */
-  if (input.method === 'MPESA') {
+  if (input.method === 'MPESA' || input.method === 'MPESA_TILL') {
     await chargeMobileMoney({
       email: accountEmail,
       amountMinor,
       currency: CSS,
       reference,
-      phone: input.phoneNumber,
+      phone: input.method === 'MPESA' ? input.phoneNumber : undefined,
+      tillNumber: input.method === 'MPESA_TILL' ? input.tillNumber : undefined,
       metadata: { organisationId, paymentId: attempt.id, method: input.method },
     })
 
@@ -464,7 +471,7 @@ export async function submitOtp(paymentId, organisationId, otp) {
     throw conflict('PAYMENT_NOT_PENDING', 'That payment is no longer waiting for a code.')
   }
 
-  if (attempt.method !== 'MPESA') {
+  if (!['MPESA', 'MPESA_TILL'].includes(attempt.method) || attempt.accessCode) {
     throw conflict('OTP_NOT_REQUIRED', 'That payment does not need a code.')
   }
 
@@ -497,7 +504,8 @@ async function reconcile(attempt) {
    */
   let data
   try {
-    data = attempt.method === 'MPESA'
+    // Preserve reconciliation for legacy hosted Till attempts that have an access code.
+    data = (attempt.method === 'MPESA' || attempt.method === 'MPESA_TILL') && !attempt.accessCode
       ? await chargeStatus(attempt.providerReference)
       : await verifyTransaction(attempt.providerReference)
   } catch {

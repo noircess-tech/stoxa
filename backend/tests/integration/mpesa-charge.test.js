@@ -90,3 +90,55 @@ describe('mobile money availability', () => {
       'the till flow shares the channel and fails the same way')
   })
 })
+
+describe('wallet and Till provider payloads', () => {
+  async function payload(input) {
+    const { runInNewContext } = await import('node:vm')
+    const client = await source('../../src/integrations/card-payments/card.client.js')
+    const start = client.indexOf('export function chargeMobileMoney(')
+    const end = client.indexOf('\n/**', start)
+    const code = client.slice(start, end).replace('export ', '')
+    const charge = runInNewContext(`${code}\nchargeMobileMoney`, {
+      call: (path, request) => ({ path, ...request }),
+    })
+    return JSON.parse(JSON.stringify(charge({
+      email: 'payer@example.com', amountMinor: 1000, currency: 'KES', reference: 'saved-reference', ...input,
+    })))
+  }
+
+  it('uses mpesa and phone for a wallet', async () => {
+    const result = await payload({ phone: '+254700000000' })
+    assert.equal(result.path, '/charge')
+    assert.deepEqual(result.body.mobile_money, { provider: 'mpesa', phone: '+254700000000' })
+    assert.equal(result.body.amount, 1000)
+    assert.equal(result.body.reference, 'saved-reference')
+  })
+
+  it('uses mptill and account, never phone, for a Till', async () => {
+    const result = await payload({ tillNumber: '123456', phone: '+254700000000' })
+    assert.equal(result.path, '/charge')
+    assert.deepEqual(result.body.mobile_money, { provider: 'mptill', account: '123456' })
+  })
+
+  it('enforces wallet minimum and independent Till enablement in quote and start', async () => {
+    const { runInNewContext } = await import('node:vm')
+    const service = await source('../../src/modules/payments/payment.service.js')
+    const fn = service.slice(service.indexOf('export function quoteMethods('), service.indexOf('export function quote(')).replace('export ', '')
+    const quote = runInNewContext(`${fn}\nquoteMethods`, {
+      env: { paystackSecretKey: 'mock', mpesaEnabled: true, mpesaTillEnabled: false },
+      paymentMethods: ['MPESA', 'MPESA_TILL', 'CARD'],
+    })
+    assert.equal(quote(999).find(x => x.method === 'MPESA').available, false)
+    assert.equal(quote(1000).find(x => x.method === 'MPESA').available, true)
+    assert.equal(quote(1000).find(x => x.method === 'MPESA_TILL').available, false)
+    assert.match(service, /const methodState = quoteMethods\(amountMinor\)/)
+  })
+
+  it('reconciles new direct Tills but preserves legacy hosted attempts', async () => {
+    const service = await source('../../src/modules/payments/payment.service.js')
+    assert.match(service, /attempt\.method === 'MPESA_TILL'\) && !attempt\.accessCode\s*\? await chargeStatus/)
+    const init = service.slice(service.indexOf('async function initializeWithProvider'))
+    assert.match(init, /input\.method === 'MPESA' \|\| input\.method === 'MPESA_TILL'/)
+    assert.match(init, /tillNumber: input\.method === 'MPESA_TILL' \? input\.tillNumber/)
+  })
+})
