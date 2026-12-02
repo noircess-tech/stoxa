@@ -2,13 +2,20 @@ import { registrationSteps } from '../../../shared/onboarding/registration.mjs'
 
 export const publicPaths = {
   home: '/',
+  product: '/product',
+  industries: '/industries',
   features: '/features',
   pricing: '/pricing',
   about: '/about',
   contact: '/contact',
+  demo: '/demo',
   signIn: '/auth/login',
   unauthorized: '/unauthorized',
 }
+
+export const productModulesPath = publicPaths.product + '#modules'
+export const contactFaqPath = publicPaths.contact + '#faq'
+export const pricingConfigurationAnchor = '#build-subscription'
 
 export const passwordResetPaths = {
   request: '/auth/forgot-password',

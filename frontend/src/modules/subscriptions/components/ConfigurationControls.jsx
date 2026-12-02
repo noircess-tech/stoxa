@@ -35,7 +35,6 @@ export default function ConfigurationControls({ catalogue, configuration, calcul
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-heading">{addon.name}</span>
                   <span className="mt-1 block text-sm">{formatKes(priceFor(addon, configuration.billingCycle))} / {period}</span>
-                  <span className="mt-1 block text-xs">{addon.released ? 'Available' : catalogue.preorders ? 'Pre-order' : 'Forthcoming'}</span>
                   <span className="mt-2 block text-sm leading-relaxed">{addon.description}</span>
                 </span>
                 <Checkbox checked={checked} disabled={!checked && (trial || !canSelectModule(catalogue, addon))}

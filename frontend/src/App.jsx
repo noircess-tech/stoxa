@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, publicPaths, registrationPaths,
+  accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, productModulesPath, publicPaths, registrationPaths,
   registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import Button from './components/ui/Button.jsx'
@@ -28,10 +28,11 @@ import VerifyEmailPage from './modules/authentication/pages/VerifyEmailPage.jsx'
 import VerifyResetOTPPage from './modules/authentication/pages/VerifyResetOTPPage.jsx'
 import AboutPage from './modules/landing/pages/AboutPage.jsx'
 import ContactPage from './modules/landing/pages/ContactPage.jsx'
-import FeaturesPage from './modules/landing/pages/FeaturesPage.jsx'
+import IndustriesPage from './modules/landing/pages/IndustriesPage.jsx'
 import LandingPage from './modules/landing/pages/LandingPage.jsx'
 import NotFoundPage from './modules/landing/pages/NotFoundPage.jsx'
 import PricingPage from './modules/landing/pages/PricingPage.jsx'
+import ProductPage from './modules/landing/pages/ProductPage.jsx'
 import { legalDocuments } from './modules/legal/data/legalDocuments.js'
 import LegalDocumentPage from './modules/legal/pages/LegalDocumentPage.jsx'
 import { isOnboardingPreview, isPreviewHub, isSitePreview, previewRouterBase } from './modules/onboarding-preview/previewConfig.js'
@@ -56,6 +57,7 @@ import WorkspaceLoading from './modules/workspace/components/WorkspaceLoading.js
 import Unauthorized from './pages/Unauthorized.jsx'
 
 const OrganisationWorkspace = lazy(() => import('./modules/workspace/index.js'))
+const InteractiveDemo = lazy(() => import('./modules/interactive-demo/InteractiveDemo.jsx'))
 const WebPreview = import.meta.env.DEV ? lazy(() => import('./modules/onboarding-preview/WebPreview.jsx')) : null
 
 const registrationScreens = {
@@ -140,7 +142,9 @@ function AppRoutes() {
       ) : <>
         <Route element={<PublicLayout />}>
           <Route index element={<LandingPage />} />
-          <Route path={publicPaths.features} element={<FeaturesPage />} />
+          <Route path={publicPaths.product} element={<ProductPage />} />
+          <Route path={publicPaths.industries} element={<IndustriesPage />} />
+          <Route path={publicPaths.features} element={<Navigate replace to={productModulesPath} />} />
           <Route path={publicPaths.pricing} element={<PricingPage />} />
           <Route path={publicPaths.about} element={<AboutPage />} />
           <Route path={publicPaths.contact} element={<ContactPage />} />
@@ -204,6 +208,23 @@ export default function App() {
 
   return (
     <BrowserRouter basename={isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL}>
+      <Routes>
+        <Route path={publicPaths.demo + '/*'} element={
+          <Suspense fallback={
+            <main className="workspace-shell grid min-h-dvh place-items-center bg-canvas text-body">
+              <Spinner label="Opening the STOXA Interactive Demo" />
+            </main>
+          }><InteractiveDemo /></Suspense>
+        } />
+        <Route path="*" element={<LiveSite />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}
+
+function LiveSite() {
+  return (
+    <>
       {import.meta.env.DEV && isOnboardingPreview && <Suspense fallback={null}><WebPreview /></Suspense>}
       <AuthProvider>
         <RegistrationProvider>
@@ -214,6 +235,6 @@ export default function App() {
           </SubscriptionProvider>
         </RegistrationProvider>
       </AuthProvider>
-    </BrowserRouter>
+    </>
   )
 }

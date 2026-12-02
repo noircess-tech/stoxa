@@ -405,7 +405,7 @@ test('complimentary activation comes from the backend and shows no payment contr
   await page.getByRole('button', { name: 'Check again' }).click()
   await page.getByRole('link', { name: 'Open dashboard' }).click()
   await expect(page).toHaveURL(new RegExp(dashboardPath + '$'))
-  await page.getByRole('link', { name: 'View subscription' }).click()
+  await page.getByRole('link', { name: 'Open Subscription', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Billing details' })).toBeVisible()
   expect(api.starts).toHaveLength(0)
 })
