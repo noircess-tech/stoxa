@@ -156,14 +156,14 @@ export default function PlanConfigurationStudio({
                 <div>
                   <p className="text-sm font-semibold text-heading">Billing cycle</p>
                   <p className="mt-0.5 text-xs text-body/85">
-                    {configuration.billingCycle === 'ANNUAL'
-                      ? 'Annual billing applies a 20% discount to the base subscription.'
-                      : 'Switch to annual billing to save 20% on the base subscription.'}
+                    {selectedPlan.annualDiscountBps > 0 &&
+                      `Annual billing saves ${selectedPlan.annualDiscountBps / 100}% on the base subscription.`}
                   </p>
                 </div>
                 <SegmentedBillingSelector
                   value={configuration.billingCycle}
                   onChange={handleCycleChange}
+                  annualDiscount={selectedPlan.annualDiscountBps / 100}
                   disabled={disabled || lockPlanAndCycle}
                   label="Studio billing cycle"
                 />

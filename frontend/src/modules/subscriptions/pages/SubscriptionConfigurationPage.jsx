@@ -65,6 +65,8 @@ function ConfiguredSubscription() {
   const applicableDraft = savedDraft?.planCode === selectedPlan.code && savedDraft.billingCycle === billingCycle ? savedDraft : null
   const configuration = reconcileConfiguration(activeCatalogue, { ...(draft ?? applicableDraft ?? base), billingCycle }, selectedPlan.code)
   const calculation = calculateConfiguration(activeCatalogue, configuration)
+  const checkoutBlocked = !sample && calculation.gates.length > 0
+  const baseBlocked = !sample && calculateConfiguration(activeCatalogue, base).gates.length > 0
   const hasAddons = configuration.moduleAddons.length > 0 || Object.values(configuration.capacity).some(quantity => quantity > 0)
 
   useEffect(() => {
@@ -79,7 +81,7 @@ function ConfiguredSubscription() {
   }, [draft, organisationId, restoreAttempt, sample])
 
   async function continueToReview(next) {
-    if (locked.current) return
+    if (locked.current || (!sample && calculateConfiguration(activeCatalogue, next).gates.length)) return
     locked.current = true
     setPending(true)
     setError('')
@@ -128,12 +130,13 @@ function ConfiguredSubscription() {
         </div>
       </div>
       <p className="mt-5 text-sm">Add-ons are optional.</p>
-      <FormError className="mt-3">{error || calculation.issues.join(' ')}</FormError>
+      <FormError className="mt-3">{error || calculation.issues.join(' ') ||
+        (checkoutBlocked ? 'Checkout is unavailable for this configuration.' : '')}</FormError>
       <StepNavigation backTo={pending ? undefined : registrationPaths.billing}>
-        <Button variant="secondary" disabled={pending} onClick={() => hasAddons ? setSkipConfirm(true) : continueToReview(base)}>
+        <Button variant="secondary" disabled={pending || baseBlocked} onClick={() => hasAddons ? setSkipConfirm(true) : continueToReview(base)}>
           Skip Configuration
         </Button>
-        <Button disabled={pending || calculation.issues.length > 0} onClick={() => continueToReview(configuration)}>
+        <Button disabled={pending || checkoutBlocked || calculation.issues.length > 0} onClick={() => continueToReview(configuration)}>
           {pending ? 'Saving configuration…' : 'Continue to Review'}
         </Button>
       </StepNavigation>

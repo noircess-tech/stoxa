@@ -1,28 +1,54 @@
-import { annualDiscountPercent, getAnnualPriceMinor } from '../../../../../shared/onboarding/plans.mjs'
+import { getAnnualPriceMinor, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
 import { capacityItems, tierIcons } from '../data/planPresentation.js'
 import {
   calculateConfiguration,
+  businessModules,
   configurableCapacityKeys,
   cycles,
-  defaultCatalogue,
   emptyConfiguration,
   maxPaymentMinor,
   priceFor,
   reconcileConfiguration,
 } from '../data/subscriptionConfiguration.js'
 import { trialMonths, trialVerificationAmountMinor } from './subscriptionLifecycle.js'
+import { getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
 export const billingCycleOptions = [
   { value: 'MONTHLY', label: 'Monthly', period: 'month', shortPeriod: 'mo' },
-  { value: 'ANNUAL', label: 'Annual', period: 'year', shortPeriod: 'yr', badge: `Save ${annualDiscountPercent}%` },
+  { value: 'ANNUAL', label: 'Annual', period: 'year', shortPeriod: 'yr' },
 ]
 
 export function getBillingCycleMeta(billingCycle) {
   return billingCycleOptions.find(option => option.value === billingCycle) ?? billingCycleOptions[0]
 }
 
-export function resolveCatalogue(remoteCatalogue) {
-  return remoteCatalogue?.enabled ? remoteCatalogue : defaultCatalogue
+export function publishedCatalogue(plans, trialVerificationAmountMinor) {
+  if (!plans.length) return null
+  const moduleNames = new Map(plans.flatMap(plan => plan.moduleCodes.map((code, index) => [code, plan.modules[index]])))
+  return {
+    enabled: false,
+    trialVerificationAmountMinor,
+    plans: plans.map(plan => ({ ...plan,
+      audience: previewPlans.find(item => item.code === plan.code)?.audience,
+      annualPriceMinor: getSubscriptionPrice(plan.monthlyPriceMinor, 'ANNUAL', plan.annualDiscountBps).totalMinor,
+      capacity: { users: plan.includedUsers },
+    })),
+    modules: businessModules.map(module => ({ ...module, name: moduleNames.get(module.code) ?? module.name })),
+    moduleAddons: [],
+    capacityAddons: [],
+    tax: { mode: null, rateBps: null },
+  }
+}
+
+export function commonAnnualDiscount(plans) {
+  const discount = plans[0]?.annualDiscountBps
+  return discount > 0 && plans.every(plan => plan.annualDiscountBps === discount) ? discount / 100 : null
+}
+
+export function canPurchasePlan(catalogue, code, billingCycle) {
+  if (!catalogue?.enabled) return true
+  const { issues, gates } = calculateConfiguration(catalogue, emptyConfiguration(code, billingCycle))
+  return issues.length === 0 && gates?.length === 0
 }
 
 export function getCapacitySliderBounds(included, currentTotal, unitMinor = 20000) {
@@ -94,8 +120,7 @@ export function hasAdditionalCapacity(configuration) {
   return configurableCapacityKeys.some(key => (configuration?.capacity?.[key] ?? 0) > 0)
 }
 
-export function buildSubscriptionSummary(catalogue, configuration, { trial = false } = {}) {
-  const safeCatalogue = resolveCatalogue(catalogue)
+export function buildSubscriptionSummary(safeCatalogue, configuration, { trial = false } = {}) {
   const safeConfig = reconcileConfiguration(safeCatalogue, configuration ?? emptyConfiguration())
   const plan = safeCatalogue.plans.find(item => item.code === safeConfig.planCode) ?? safeCatalogue.plans[0]
   const calculation = calculateConfiguration(safeCatalogue, safeConfig)

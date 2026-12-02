@@ -1,23 +1,22 @@
 import { domAnimation, LazyMotion, m, useReducedMotion } from 'framer-motion'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { formatKes, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
+import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import Button from '../../../components/ui/Button.jsx'
 import { contactFaqPath, publicPaths, registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
 import PlanComparisonExplorer from '../../subscriptions/components/PlanComparisonExplorer.jsx'
 import PlanConfigurationStudio from '../../subscriptions/components/PlanConfigurationStudio.jsx'
-import { emptyConfiguration, reconcileConfiguration } from '../../subscriptions/data/subscriptionConfiguration.js'
+import { calculateConfiguration, emptyConfiguration, reconcileConfiguration } from '../../subscriptions/data/subscriptionConfiguration.js'
 import { enterprise, foundation } from '../../subscriptions/data/pricingContent.js'
 import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
 import { trialVerificationAmountMinor } from '../../subscriptions/services/subscriptionLifecycle.js'
-import { switchPlanPreservingCapacity } from '../../subscriptions/services/subscriptionPricingService.js'
+import { canPurchasePlan, commonAnnualDiscount, switchPlanPreservingCapacity } from '../../subscriptions/services/subscriptionPricingService.js'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.jsx'
 import BillingToggle from '../components/BillingToggle.jsx'
 import PricingCard from '../components/PricingCard.jsx'
 import PricingJumpLink from '../components/PricingJumpLink.jsx'
 
-const audienceByPlan = new Map(previewPlans.map(plan => [plan.code, plan.audience]))
 const pricingNavigation = [
   ['Plans', '#subscription-plans'],
   ['Compare', '#platform-comparison'],
@@ -41,7 +40,7 @@ function Section({ id, title, description, action, children, className = '' }) {
 }
 
 export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) {
-  const { draft, billingCycle, saveDraft } = useSubscriptionConfiguration()
+  const { active, draft, billingCycle, saveDraft, sample } = useSubscriptionConfiguration()
   const { hash } = useLocation()
   const reduceMotion = useReducedMotion()
 
@@ -54,6 +53,8 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
 
   const cycle = configuration.billingCycle
   const annual = cycle === billingCycles.annual
+  const calculation = active && !sample ? calculateConfiguration(catalogue, configuration) : null
+  const configurationAvailable = !calculation || (!calculation.issues.length && !calculation.gates.length)
 
   function update(next) {
     const reconciled = reconcileConfiguration(catalogue, next)
@@ -88,7 +89,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
   }
 
   function chooseAction(plan) {
-    const next = switchPlanPreservingCapacity(catalogue, configuration, plan.code)
+    const next = active ? switchPlanPreservingCapacity(catalogue, configuration, plan.code) : emptyConfiguration(plan.code, cycle)
     return {
       to: withPreferredPlan(registrationPaths.account, plan.code),
       onClick: () => saveDraft(next, false),
@@ -107,16 +108,17 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
                   Pricing
                 </h1>
                 <p className="mt-3 max-w-xl text-sm leading-relaxed sm:text-base">
-                  Compare all four STOXA plans. Prices are in Kenyan shillings for one organisation.
+                  Compare STOXA plans. Prices are in Kenyan shillings for one organisation.
                 </p>
               </div>
               <div>
                 <p aria-hidden="true" className="mb-1.5 text-xs font-semibold text-body">Billing cycle</p>
-                <BillingToggle annual={annual} onChange={updateCycle} label="Plan billing cycle" />
+                <BillingToggle annual={annual} onChange={updateCycle} label="Plan billing cycle"
+                  annualDiscount={commonAnnualDiscount(catalogue.plans)} />
               </div>
             </div>
             <nav aria-label="Pricing sections" className="mt-5 flex flex-wrap gap-1 border-t border-accent/25 pt-3">
-              {pricingNavigation.map(([label, to]) => (
+              {pricingNavigation.filter(([label]) => active || label !== 'Configure').map(([label, to]) => (
                 <Link
                   key={to}
                   to={to}
@@ -135,7 +137,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
               <h2 id="subscription-plans-heading" className="text-xl font-bold tracking-tight text-heading">Subscription plans</h2>
               <div className="flex flex-wrap gap-2">
                 <PricingJumpLink to="#platform-comparison">Compare plans</PricingJumpLink>
-                <PricingJumpLink to="#build-subscription">Configure your plan</PricingJumpLink>
+                {active && <PricingJumpLink to="#build-subscription">Configure your plan</PricingJumpLink>}
               </div>
             </div>
             <m.ul
@@ -144,15 +146,18 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.24 }}
             >
-              {catalogue.plans.map(plan => (
+              {catalogue.plans.map(plan => {
+                const canPurchase = canPurchasePlan(catalogue, plan.code, cycle)
+                return (
                 <li key={plan.code} className="min-w-0">
                   <PricingCard
-                    plan={{ ...plan, audience: audienceByPlan.get(plan.code) ?? plan.description }}
+                    plan={plan}
                     annual={annual}
+                    taxMode={catalogue.tax.mode}
                     catalogueModules={catalogue.modules}
-                    chooseAction={chooseAction(plan)}
+                    chooseAction={canPurchase ? chooseAction(plan) : null}
                   >
-                    <Button
+                    {active && canPurchase && <Button
                       to="#build-subscription"
                       variant="outline"
                       preventScrollReset
@@ -160,10 +165,12 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
                       className="w-full px-2! text-xs"
                     >
                       Configure {plan.name}
-                    </Button>
+                    </Button>}
+                    {!canPurchase && <p className="text-sm">Currently unavailable for checkout</p>}
                   </PricingCard>
                 </li>
-              ))}
+                )
+              })}
             </m.ul>
             {catalogue.trialVerificationAmountMinor === trialVerificationAmountMinor && (
               <p className="mt-4 text-xs leading-relaxed text-body/90">
@@ -192,7 +199,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
           catalogue={catalogue}
           cycle={cycle}
           onConfigure={configureComparisonAddon}
-          renderStart={plan => (
+          renderStart={plan => canPurchasePlan(catalogue, plan.code, cycle) ? (
             <Button
               {...chooseAction(plan)}
               variant="outline"
@@ -201,15 +208,16 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
             >
               Choose
             </Button>
-          )}
+          ) : <span className="text-xs">Currently unavailable</span>}
         />
 
-        <PlanConfigurationStudio
+        {active ? <PlanConfigurationStudio
           id="build-subscription"
           catalogue={catalogue}
           configuration={configuration}
           onChange={update}
-          summaryFooterNote={catalogue.enabled ? null : 'Add-on totals are estimates. Checkout currently supports the published base plans.'}
+          summaryFooterNote={sample ? 'This is a local estimate. Payment requires a backend-confirmed quote.' :
+            configurationAvailable ? 'Review the confirmed quote before paying.' : 'Checkout is unavailable for this configuration.'}
           summaryExtra={configuration.moduleAddons.length > 0 && (
             <ul aria-label="Selected module add-ons" className="space-y-1">
               {configuration.moduleAddons.map(id => {
@@ -226,12 +234,13 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
               })}
             </ul>
           )}
-          primaryAction={{
+          primaryAction={configurationAvailable ? {
             label: 'Continue with this plan',
             to: withPreferredPlan(registrationPaths.account, configuration.planCode),
             onClick: () => saveDraft(configuration, false),
-          }}
-        />
+          } : null}
+        /> : <Section id="build-subscription" title="Subscription add-ons"
+          description="Checkout currently supports the published base plans." />}
 
         <section id="enterprise" aria-labelledby="enterprise-heading" className="grid items-start gap-6 rounded-card border border-accent/35 bg-panel/65 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <div>

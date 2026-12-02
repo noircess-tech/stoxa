@@ -2,7 +2,7 @@ import Card from '../../../components/ui/Card.jsx'
 import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
 import { validAmount } from '../services/paymentApi.js'
-import { validDate } from '../../subscriptions/services/subscriptionLifecycle.js'
+import { minorAmount, validDate } from '../../subscriptions/services/subscriptionLifecycle.js'
 
 const dateFormat = new Intl.DateTimeFormat('en-KE', { dateStyle: 'long', timeZone: 'Africa/Nairobi' })
 
@@ -10,11 +10,13 @@ function trialDate(value) {
   return validDate(value) ? dateFormat.format(new Date(value)) : null
 }
 
-export default function TrialPaymentSummary({ plan, billingCycle, offer, quote, verificationAvailable }) {
+export default function TrialPaymentSummary({ plan, billingCycle, offer, quote, configurationQuote, verificationAvailable }) {
   const dates = quote?.trial
   const terms = dates?.offer.terms ?? offer.terms
   const recurring = dates ? formatKes(dates.recurringAmountMinor) : 'Awaiting confirmed pricing'
   const verification = verificationAvailable && validAmount(dates?.verification?.amountMinor) ? dates.verification.amountMinor : null
+  const breakdown = quote ? configurationQuote?.breakdown : null
+  const tax = minorAmount(breakdown?.taxMinor) ? ['VAT on renewal', formatKes(breakdown.taxMinor)] : null
   const details = [
     ['Plan', plan.name],
     ['Billing cycle', billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'],
@@ -26,6 +28,7 @@ export default function TrialPaymentSummary({ plan, billingCycle, offer, quote, 
     ...(trialDate(dates?.startAt) ? [['Trial starts', trialDate(dates.startAt)]] : []),
     ...(trialDate(dates?.expiresAt) ? [['Trial expires', trialDate(dates.expiresAt)]] : []),
     ['First scheduled billing date', trialDate(dates?.firstBillingAt) ?? 'Confirmed after activation'],
+    ...(tax ? [tax] : []),
     ['Amount after the trial', recurring],
     ['Total payable today', verification ? formatKes(verification) + (verification % 100 === 0 ? '.00' : '') : 'Awaiting confirmed pricing'],
   ]

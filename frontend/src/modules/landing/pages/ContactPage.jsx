@@ -64,7 +64,7 @@ function ContactChannel({ label, icon, detail, href }) {
 }
 
 export default function ContactPage() {
-  const { catalogue } = useSubscriptionConfiguration()
+  const { publicCatalogue, publicCatalogueLoading } = useSubscriptionConfiguration()
 
   return (
     <>
@@ -101,7 +101,7 @@ export default function ContactPage() {
           <Button variant="secondary" className="mt-4" to={publicPaths.demo}>View Demo</Button>
         </section>
       </section>
-      <FAQSection catalogue={catalogue} />
+      <FAQSection catalogue={publicCatalogueLoading ? null : publicCatalogue} />
     </>
   )
 }

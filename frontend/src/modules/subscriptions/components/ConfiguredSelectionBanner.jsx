@@ -3,13 +3,13 @@ import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfigurat
 import { buildSubscriptionSummary } from '../services/subscriptionPricingService.js'
 
 export default function ConfiguredSelectionBanner({ preferredPlan }) {
-  const { publicCatalogue, draft } = useSubscriptionConfiguration()
-  if (!draft && !preferredPlan) return null
+  const { publicCatalogue, publicCatalogueLoading, draft } = useSubscriptionConfiguration()
+  if (!publicCatalogue || publicCatalogueLoading || (!draft && !preferredPlan)) return null
 
   const activeConfig = draft ?? (preferredPlan
     ? { planCode: preferredPlan.code, billingCycle: 'MONTHLY', moduleAddons: [], capacity: {} }
     : null)
-  if (!activeConfig) return null
+  if (!activeConfig || !publicCatalogue.plans.some(plan => plan.code === activeConfig.planCode)) return null
 
   const summary = buildSubscriptionSummary(publicCatalogue, activeConfig)
   const { plan, TierIcon, cycleMeta, capacities, totalMinor, hasCustomCapacity } = summary

@@ -103,12 +103,13 @@ export function isSubscriptionConfiguration(draft) {
 
 export function reconcileConfiguration(catalogue, configuration, planCode = configuration.planCode) {
   const plan = catalogue.plans.find(plan => plan.code === planCode)
-  if (!plan) return emptyConfiguration()
+  if (!plan) return emptyConfiguration(catalogue.plans[0]?.code, configuration.billingCycle)
   const eligible = new Set(eligibleAddons(catalogue, planCode).map(addon => addon.id))
   const moduleAddons = [...new Set(configuration.moduleAddons ?? [])].filter(id => eligible.has(id))
   const warrantsWarehouse = plan.moduleCodes.includes(warehouse) || moduleAddons.some(id =>
     catalogue.moduleAddons.some(addon => addon.id === id && addon.code === warehouse))
-  const capacity = { ...configuration.capacity }
+  const capacity = Object.fromEntries(Object.entries(configuration.capacity ?? {}).filter(([key]) =>
+    catalogue.capacityAddons.some(addon => addon.key === key)))
   if (!warrantsWarehouse) delete capacity.warehouses
   return { planCode, billingCycle: cycles.includes(configuration.billingCycle) ? configuration.billingCycle : 'MONTHLY',
     moduleAddons, capacity }

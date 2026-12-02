@@ -65,8 +65,9 @@ function moduleRows(catalogue) {
   })
 }
 
-export function planComparisonCategories(catalogue) {
-  const capacity = capacityItems.map(({ key, label, Icon }) => ({
+export function planComparisonCategories(catalogue, plans) {
+  const capacity = capacityItems.filter(({ key }) => plans.some(plan => includedCapacity(plan, key) != null))
+    .map(({ key, label, Icon }) => ({
     id: key, label, Icon, description: capacityDescriptions[key],
     valueFor: plan => includedCapacity(plan, key) ?? 'unpublished',
   }))
@@ -86,7 +87,7 @@ export function planComparisonCategories(catalogue) {
     { id: 'platform', label: 'Platform Capabilities', Icon: Sparkles, rows: platform },
     { id: 'support', label: 'Support', Icon: Headphones, rows: support },
   ]
-  if (catalogue) {
+  if (catalogue?.capacityAddons.length) {
     const addons = capacityItems
       .filter(({ key }) => configurableCapacityKeys.includes(key))
       .flatMap(({ key, Icon }) => {

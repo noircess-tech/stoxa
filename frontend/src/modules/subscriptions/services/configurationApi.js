@@ -10,7 +10,7 @@ function safePrices(item) {
 }
 
 export function readCatalogue(data) {
-  if (data?.version !== catalogueVersion || data.enabled !== true || data.currency !== 'KES') return null
+  if (data?.version !== catalogueVersion || typeof data.enabled !== 'boolean' || data.currency !== 'KES') return null
   const matches = (items, expected, key) => Array.isArray(items) && items.length === expected.length &&
     expected.every(value => items.filter(received => received?.[key] === value).length === 1)
   if (!matches(data.plans, previewPlans.map(plan => plan.code), 'code') || !matches(data.modules, [...availableModules], 'code') ||
