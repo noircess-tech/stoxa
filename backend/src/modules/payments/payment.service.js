@@ -7,9 +7,11 @@ import {
   initializeTransaction,
   verifyTransaction,
   chargeMobileMoney,
+  chargeBankTransfer,
   chargeStatus,
   submitChargeOtp,
 } from '../../integrations/card-payments/card.client.js'
+import { assertSettlement, bankTransferMaterial } from './provider-contract.js'
 import { addBillingPeriod } from './billing-period.js'
 import {
   TRIAL_VERIFICATION_AMOUNT_MINOR,
@@ -304,6 +306,11 @@ export async function start(organisationId, accountEmail, input) {
   try {
     await initializeWithProvider({ attempt, reference, amountMinor, accountEmail, organisationId, input })
   } catch (error) {
+    // A timeout, malformed provider response or DB write failure may follow a real charge.
+    // Preserve the pending intent so a retry cannot create a duplicate.
+    if (error.code !== 'PAYMENT_PROVIDER_ERROR') {
+      throw new AppError('PAYMENT_INITIALIZATION_UNCONFIRMED', 'Check the existing payment before trying again.', 503)
+    }
     // The attempt row stays, marked FAILED, so support can see what the
     // provider said. It is not reusable: a FAILED attempt has no access code,
     // so returning it to the client would look like a payment that cannot be
@@ -383,6 +390,15 @@ async function initializeWithProvider({ attempt, reference, amountMinor, account
     return null
   }
 
+  if (input.method === 'PESALINK') {
+    const data = await chargeBankTransfer({
+      email: accountEmail, amountMinor, currency: CSS, reference,
+      metadata: { organisationId, paymentId: attempt.id, method: input.method },
+    })
+    await repository.attachBankTransferMaterial(attempt.id, bankTransferMaterial(data, reference))
+    return data
+  }
+
   const data = await initializeTransaction({
     email: accountEmail,
     amountMinor,
@@ -442,7 +458,7 @@ export async function status(paymentId, organisationId, { force = false } = {}) 
    * most of those calls say nothing new. Inside the window the answer comes
    * from our own row.
    */
-  if (attempt.status === 'PENDING' && attempt.providerReference) {
+  if (['PENDING', 'CONFIRMED'].includes(attempt.status) && attempt.providerReference) {
     const checkedAt = attempt.lastCheckedAt?.getTime() ?? 0
     if (!force && Date.now() - checkedAt < RECONCILE_INTERVAL_MS) return present(attempt)
 
@@ -488,14 +504,8 @@ export async function submitOtp(paymentId, organisationId, otp) {
 }
 
 async function reconcile(attempt) {
-  // An expired attempt is not verified: the provider would answer for a
-  // transaction nobody can pay any more, and trusting that answer would let a
-  // stale attempt activate a subscription.
-  if (isExpired(attempt)) {
-    const expired = await repository.markAttemptExpired(attempt.id)
-    return present(expired)
-  }
-
+  // Expiry closes checkout, not the possibility of money settling later.
+  // Webhooks still verify late settlements instead of discarding a real payment.
   /**
    * A direct charge and a hosted transaction are looked up through different
    * endpoints, and neither knows the other's references. Asking the wrong one
@@ -508,6 +518,9 @@ async function reconcile(attempt) {
     data = (attempt.method === 'MPESA' || attempt.method === 'MPESA_TILL') && !attempt.accessCode
       ? await chargeStatus(attempt.providerReference)
       : await verifyTransaction(attempt.providerReference)
+    if (data?.status === 'success' && ['MPESA', 'MPESA_TILL'].includes(attempt.method) && !attempt.accessCode) {
+      data = await verifyTransaction(attempt.providerReference)
+    }
   } catch {
     // A provider hiccup must not change the payment's state in our database.
     // The customer sees the attempt as still pending and can check again.
@@ -517,22 +530,9 @@ async function reconcile(attempt) {
   const providerStatus = String(data?.status ?? '').toLowerCase()
 
   if (providerStatus === 'success') {
-    /**
-     * Amount is re-checked against what we asked for. A provider that reports
-     * success for a different amount is not something to activate on.
-     *
-     * Checked only when the provider actually reports an amount. A charge
-     * response can omit it even on success, and treating a missing field as
-     * "0 != expected" would mark a paid customer as AMOUNT_MISMATCH — the one
-     * error that loses both the money and the subscription.
-     */
-    if (Number.isFinite(Number(data?.amount)) && Number(data.amount) > 0 &&
-        Number(data.amount) !== attempt.amountMinor) {
-      const failed = await repository.markAttemptFailed(attempt.id, 'AMOUNT_MISMATCH')
-      return present(failed)
-    }
+    assertSettlement(attempt, data)
 
-    const confirmedAt = data?.paid_at ? new Date(data.paid_at) : new Date()
+    const confirmedAt = attempt.confirmedAt ?? new Date(data.paid_at)
     const confirmed = await repository.markAttemptConfirmed(attempt.id, confirmedAt)
 
     const periodStart = confirmedAt
@@ -575,7 +575,7 @@ async function reconcile(attempt) {
           verificationPaymentId: attempt.id,
         })
       } else {
-        await repository.markAttemptFailed(attempt.id, 'TRIAL_WITHDRAWN').catch(() => {})
+        throw conflict('TRIAL_WITHDRAWN', 'Payment was verified but the trial requires support review. Do not pay again.')
       }
       return present(await repository.findAttempt(attempt.id) ?? confirmed)
     }
@@ -583,7 +583,6 @@ async function reconcile(attempt) {
     if (attempt.subscriptionId) {
       await repository
         .activateSubscription(attempt.subscriptionId, { periodStart, periodEnd })
-        .catch(() => {})
     }
 
     return present(confirmed)
@@ -601,12 +600,16 @@ async function reconcile(attempt) {
    * It is the normal resting state of an unpaid attempt, so it is left pending
    * and the expiry handles the case where the customer never returns.
    */
-  if (['failed', 'reversed'].includes(providerStatus)) {
+  if (attempt.status !== 'CONFIRMED' && ['failed', 'reversed'].includes(providerStatus)) {
     // Support-only detail: never expose provider text verbatim in the browser.
     const reason = [data?.gateway_response, data?.message]
       .find(value => typeof value === 'string' && value.trim())?.trim() ?? providerStatus.toUpperCase()
     const failed = await repository.markAttemptFailed(attempt.id, reason.slice(0, 200))
     return present(failed)
+  }
+
+  if (attempt.status !== 'CONFIRMED' && isExpired(attempt)) {
+    return present(await repository.markAttemptExpired(attempt.id))
   }
 
   // Still pending. The timestamp stops the next poll from asking again

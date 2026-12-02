@@ -135,3 +135,12 @@ export function submitChargeOtp({ reference, otp }) {
     body: { reference, otp },
   })
 }
+
+/** Temporary PesaLink account; expiry is capped by Paystack at 25 minutes. */
+export function chargeBankTransfer({ email, amountMinor, currency, reference, metadata }) {
+  return call('/charge', {
+    method: 'POST',
+    body: { email, amount: amountMinor, currency, reference, metadata,
+      bank_transfer: { account_expires_at: null } },
+  })
+}

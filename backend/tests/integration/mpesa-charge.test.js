@@ -40,15 +40,11 @@ describe('mpesa direct charge', () => {
 })
 
 describe('amount check', () => {
-  it('does not mark a payment failed when the provider omits the amount', async () => {
+  it('requires full settlement verification before confirming a direct charge', async () => {
     const service = await source('../../src/modules/payments/payment.service.js')
     const success = service.slice(service.indexOf("providerStatus === 'success'"))
-
-    // Missing amount must not read as a mismatch: that would fail a paid
-    // customer and lose both their money and their subscription.
-    assert.ok(!/Number\(data\?\.amount\) !== attempt\.amountMinor/.test(success.split('\n')[2]),
-      'the guard should tolerate a missing amount')
-    assert.match(success, /Number\.isFinite/, 'the amount is only compared when present')
+    assert.match(success, /assertSettlement\(attempt, data\)/)
+    assert.ok(success.indexOf('assertSettlement') < success.indexOf('markAttemptConfirmed'))
   })
 })
 
