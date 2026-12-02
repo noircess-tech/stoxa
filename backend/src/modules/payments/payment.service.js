@@ -1,3 +1,4 @@
+import { saveVerifiedAuthorization } from '../subscriptions/billing-authorization.js'
 import { confirmedPaymentQuote } from '../subscriptions/configuration.service.js'
 import { AppError, conflict, notFound } from '../../utils/AppError.js'
 import { env } from '../../config/env.js'
@@ -299,6 +300,7 @@ export async function start(organisationId, accountEmail, input) {
 
   const attempt = await repository.createAttempt({
     subscriptionId: subscription.id,
+    agreedRecurringMinor: configured?.breakdown.totalMinor ?? subscriptionMinor,
     method: input.method,
     // Recorded on the attempt, not inferred later. A zero-sum or KES 50 charge
     // is indistinguishable from a broken paid attempt without it, and support
@@ -557,6 +559,8 @@ async function reconcile(attempt) {
 
     const confirmedAt = attempt.confirmedAt ?? new Date(data.paid_at)
     const confirmed = await repository.markAttemptConfirmed(attempt.id, confirmedAt)
+
+    await saveVerifiedAuthorization(attempt, data)
 
     const periodStart = confirmedAt
     const periodEnd = addBillingPeriod(periodStart, attempt.billingCycle)

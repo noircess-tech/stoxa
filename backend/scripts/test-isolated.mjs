@@ -24,6 +24,9 @@ try {
     PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'development',
     DATABASE_URL: conn.href, VERIFICATION_PEPPER: 'isolated-local-fixture-verification-000000000000',
     SESSION_PEPPER: 'isolated-local-fixture-session-00000000000000000', LOG_VERIFICATION_CODES: 'false',
+    RESEND_API_KEY: '', RESEND_FROM: '', STOXA: '', PAYSTACK_SECRET_KEY: '', PAYSTACK_PUBLIC_KEY: '',
+    BILLING_SCHEDULER_ENABLED: 'false', BILLING_AUTOMATIC_COLLECTION_ENABLED: 'false', BILLING_NOTICES_ENABLED: 'false',
+    BILLING_AUTHORIZATION_KEY: '', CRON_SECRET: '', BILLING_WORKER_SECRET: '',
   }
   const args = process.argv.slice(2)
   const child = spawn(process.execPath, ['--test', '--test-concurrency=1', ...(args.length ? args : [

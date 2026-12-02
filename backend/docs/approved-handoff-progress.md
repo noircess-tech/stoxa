@@ -1,3 +1,7 @@
+# Update: billing lifecycle implementation batch
+
+The five-item renewal/collection/notices/complimentary/enforcement batch is now implemented locally. See `billing-lifecycle-handoff.md` for the current implementation, routes, release gates and explicit remaining boundaries. The earlier checklist below is retained as historical context, not a claim that this batch is already live.
+
 # Approved backend handoff — local integration batch
 
 ## Release status

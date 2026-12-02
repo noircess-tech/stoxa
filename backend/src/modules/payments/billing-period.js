@@ -11,7 +11,9 @@
 export function addBillingPeriod(start, billingCycle) {
   const end = new Date(start)
   if (billingCycle === 'ANNUAL') {
-    end.setFullYear(end.getFullYear() + 1)
+    const month = end.getUTCMonth()
+    end.setUTCFullYear(end.getUTCFullYear() + 1)
+    if (end.getUTCMonth() !== month) end.setUTCDate(0)
     return end
   }
 

@@ -18,13 +18,16 @@ export async function subscriptionAction(organisationId, accountId, body) {
     }
     const subscription = await tx.subscription.findUnique({ where: { organisationId } })
     if (!subscription) throw notFound('SUBSCRIPTION_NOT_FOUND', 'No subscription was found.')
-    if (subscription.arrangement !== 'ENTERPRISE_TRIAL' || subscription.status !== 'ACTIVE_TRIAL') {
-      throw conflict('BILLING_ACTION_UNAVAILABLE', 'This action requires a running trial.')
+    if ((body.action === 'CANCEL_TRIAL' && (subscription.arrangement !== 'ENTERPRISE_TRIAL' || subscription.status !== 'ACTIVE_TRIAL')) ||
+        (body.action === 'CANCEL_RENEWAL' && !['ACTIVE', 'ACTIVE_TRIAL', 'EXPIRED'].includes(subscription.status))) {
+      throw conflict('BILLING_ACTION_UNAVAILABLE', 'This action requires an eligible subscription.')
     }
     const now = new Date()
     await tx.subscription.update({ where: { organisationId }, data: body.action === 'CANCEL_TRIAL'
       ? { status: 'CANCELLED', trialCancelledAt: now, renewalCancelledAt: now }
       : { renewalCancelledAt: now } })
+    await tx.billingAuthorization.updateMany({ where: { organisationId }, data: { revokedAt: now } })
+    await tx.billingInvoice.updateMany({ where: { organisationId, status: 'OPEN' }, data: { status: 'VOID' } })
     await recordBillingEvent(tx, { key: `action:${organisationId}:${body.idempotencyKey}`, organisationId,
       type: body.action === 'CANCEL_TRIAL' ? 'TRIAL_CANCELLED' : 'RENEWAL_CANCELLED' })
     const response = { status: 'ACCEPTED' }

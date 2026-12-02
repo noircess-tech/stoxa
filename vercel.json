@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install --prefix frontend && npm install --prefix backend && npm install && cd backend && ./node_modules/.bin/prisma generate",
+  "installCommand": "npm install --prefix frontend && npm install --prefix backend && npm install && cd backend && node scripts/deploy-database.mjs && ./node_modules/.bin/prisma generate",
   "buildCommand": "VITE_API_URL=${VITE_API_URL:-/} npm run build --prefix frontend",
   "outputDirectory": "frontend/dist",
   "functions": {
@@ -10,7 +10,19 @@
     }
   },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/billing-operations/run",
+      "schedule": "0 6 * * *"
+    }
   ]
 }

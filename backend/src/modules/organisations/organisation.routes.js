@@ -1,3 +1,6 @@
+import { createRenewalInvoice, startInvoicePayment, invoiceStatus } from '../subscriptions/billing-lifecycle.service.js'
+import { createEntitledResource, addEntitledMember } from '../subscriptions/entitlement.service.js'
+import { billingHistory } from '../subscriptions/billing-history.service.js'
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { csrfProtection } from '../../middleware/csrf.js'
@@ -107,6 +110,23 @@ router.post('/:organisationId/subscription/configuration', authenticate, csrfPro
 router.post('/:organisationId/subscription/actions', authenticate, csrfProtection, requireOrganisation(), requireRole('OWNER'),
   asyncHandler(async (request, response) => response.json(await subscriptionAction(request.organisation.id, request.account.id, request.body))))
 
+router.get('/:organisationId/subscription/billing', authenticate, requireOrganisation(), requireRole('OWNER'),
+  asyncHandler(async (req, res) => res.json(await billingHistory(req.organisation.id))))
+router.post('/:organisationId/subscription/invoices', authenticate, csrfProtection, requireOrganisation(), requireRole('OWNER'),
+  asyncHandler(async (req, res) => res.json(await createRenewalInvoice(req.organisation.id, new Date(), { manual: true }))))
+router.post('/:organisationId/subscription/invoices/:invoiceId/pay', authenticate, csrfProtection, requireOrganisation(), requireRole('OWNER'),
+  startLimiterForBilling(), asyncHandler(async (req, res) => res.json(await startInvoicePayment(req.organisation.id, req.account.email, req.params.invoiceId, req.body))))
+router.get('/:organisationId/subscription/collections/:collectionId', authenticate, requireOrganisation(), requireRole('OWNER'),
+  createRateLimiter({ scope: 'billing:poll', windowMs: 60000, max: 20, code: 'BILLING_RATE_LIMITED', message: 'Wait before checking again.' }),
+  asyncHandler(async (req, res) => res.json(await invoiceStatus(req.organisation.id, req.params.collectionId))))
+router.post('/:organisationId/resources', authenticate, csrfProtection, requireOrganisation(), requireRole('OWNER'),
+  asyncHandler(async (req, res) => res.status(201).json(await createEntitledResource(req.organisation.id, req.body))))
+router.post('/:organisationId/members', authenticate, csrfProtection, requireOrganisation(), requireRole('OWNER'),
+  asyncHandler(async (req, res) => res.status(201).json(await addEntitledMember(req.organisation.id, req.body?.accountId))))
+function startLimiterForBilling() {
+  return createRateLimiter({ scope: 'billing:collection', windowMs: 60000, max: 5,
+    code: 'BILLING_RATE_LIMITED', message: 'Wait before checking another payment.' })
+}
 router.use('/:organisationId/payments', paymentRoutes)
 
 export default router
