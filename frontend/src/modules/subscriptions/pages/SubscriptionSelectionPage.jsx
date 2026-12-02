@@ -9,18 +9,20 @@ import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfigurat
 import SubscriptionPlanCard from '../components/SubscriptionPlanCard.jsx'
 import { useSelectSubscription } from '../hooks/useSelectSubscription.js'
 import { enterprisePlanCode, trialMonths, trialVerificationAmountMinor } from '../services/subscriptionLifecycle.js'
+import { canPurchasePlan } from '../services/subscriptionPricingService.js'
 import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles, getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
 export default function PlanSelection({ preferredPlan, autoStartTrial = false }) {
   const { state } = useRegistration()
-  const { activeCatalogue } = useSubscriptionConfiguration()
-  const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, setChoice, submit, chooseTrial, trialCheck } =
+  const { activeCatalogue, publicCatalogue, draft } = useSubscriptionConfiguration()
+  const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, canContinue, setChoice, submit, chooseTrial, trialCheck } =
     useSelectSubscription(preferredPlan, { autoStartTrial })
-  const enterprise = chosenPlan?.code === enterprisePlanCode ? chosenPlan : null
-  const trialVerificationKes = activeCatalogue?.trialVerificationAmountMinor === trialVerificationAmountMinor
+  const enterprise = canContinue && chosenPlan?.code === enterprisePlanCode ? chosenPlan : null
+  const trialVerificationKes = publicCatalogue?.trialVerificationAmountMinor === trialVerificationAmountMinor
     ? formatKes(trialVerificationAmountMinor) : null
   const configuredPlan = activeCatalogue?.plans.find(plan => plan.code === choice)
+  const trialPlan = configuredPlan ?? enterprise
 
   return (
     <>
@@ -46,7 +48,8 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
                 modules: activeCatalogue.modules.filter(module => configured.moduleCodes.includes(module.code))
                   .map(module => module.name),
               } : plan
-              return <SubscriptionPlanCard key={plan.code} plan={displayPlan} selected={plan.code === choice} onSelect={setChoice} />
+              return <SubscriptionPlanCard key={plan.code} plan={displayPlan} selected={plan.code === choice} onSelect={setChoice}
+                taxMode={activeCatalogue?.tax.mode} unavailable={!canPurchasePlan(activeCatalogue, plan.code, draft?.billingCycle)} />
             })}
           </fieldset>
         )}
@@ -65,8 +68,11 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
               One trial per eligible organisation. A verified payment method and recurring billing consent are required.
             </p>
             <p className="mt-2 text-sm">
-              After the trial, {formatKes(enterprise.monthlyPriceMinor)} monthly or{' '}
-              {formatKes(getSubscriptionPrice(enterprise.monthlyPriceMinor, billingCycles.annual, enterprise.annualDiscountBps).totalMinor)} annually.
+              After the trial, {formatKes(trialPlan.monthlyPriceMinor)} monthly or{' '}
+              {formatKes(trialPlan.annualPriceMinor ??
+                getSubscriptionPrice(trialPlan.monthlyPriceMinor, billingCycles.annual, trialPlan.annualDiscountBps).totalMinor)} annually.
+              {activeCatalogue?.tax.mode === 'EXCLUSIVE' && ' These base prices exclude VAT.'}
+              {activeCatalogue?.tax.mode === 'INCLUSIVE' && ' These base prices include VAT.'}
             </p>
             <Button className="mt-4" onClick={chooseTrial} disabled={trialCheck.checking}>
               {trialCheck.checking ? 'Checking eligibility…' : 'Start Free Trial'}
@@ -78,7 +84,7 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
           {plansError ? (
             <Button onClick={retryPlans}>Retry</Button>
           ) : (
-            <Button type="submit" disabled={!chosenPlan || trialCheck.checking}>
+            <Button type="submit" disabled={!canContinue || trialCheck.checking}>
               {enterprise ? 'Subscribe Now' : 'Continue to billing'}
             </Button>
           )}

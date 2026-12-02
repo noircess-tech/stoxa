@@ -2,7 +2,7 @@ import { domMax, LazyMotion, m, useReducedMotion } from 'framer-motion'
 import { useId } from 'react'
 import { billingCycleOptions } from '../services/subscriptionPricingService.js'
 
-export default function SegmentedBillingSelector({ value, onChange, label = 'Billing cycle', disabled = false, className = '' }) {
+export default function SegmentedBillingSelector({ value, onChange, label = 'Billing cycle', annualDiscount, disabled = false, className = '' }) {
   const layoutId = useId()
   const reduceMotion = useReducedMotion()
 
@@ -37,9 +37,9 @@ export default function SegmentedBillingSelector({ value, onChange, label = 'Bil
               <span className={`relative z-10 ${active ? 'text-heading' : 'text-body hover:text-heading'}`}>
                 {option.label}
               </span>
-              {option.badge && (
+              {option.value === 'ANNUAL' && annualDiscount > 0 && (
                 <span className={`relative z-10 text-xs font-medium ${active ? 'text-accent' : 'text-body/80'}`}>
-                  {option.badge}
+                  Save {annualDiscount}%
                 </span>
               )}
             </button>

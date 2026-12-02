@@ -82,7 +82,8 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
         <PaymentErrorMessage>{checkout.quoteError || checkout.error}</PaymentErrorMessage>
           </div>
           <div className="grid gap-3 lg:sticky lg:top-5">
-        <TrialPaymentSummary plan={plan} billingCycle={billingCycle} offer={offer} quote={quote} verificationAvailable={available} />
+        <TrialPaymentSummary plan={plan} billingCycle={billingCycle} offer={offer} quote={quote}
+          configurationQuote={configurationQuote} verificationAvailable={available} />
           {checkout.signInRequired || checkout.code === 'SIGN_IN_REQUIRED' ? <Button to={publicPaths.signIn}>Sign in</Button> :
             needsReview ? <Button to={registrationPaths.planReview}>Review subscription</Button> :
               checkout.quoteError || unavailable || ['PRICE_CHANGED', 'TRIAL_QUOTE_EXPIRED', 'TRIAL_VERIFICATION_UNAVAILABLE', 'CONSENT_TERMS_CHANGED'].includes(checkout.code) ? (

@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { needsSubscriptionCatalogue } from '../constants/routePaths.js'
 import { useRegistration } from '../modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
 import { getOrganisationOnboarding } from '../modules/organisation-onboarding/services/organisationApi.js'
 import { canRetryPayment, getPaymentStatus, latestPaymentId } from '../modules/payments/services/paymentApi.js'
@@ -21,7 +23,8 @@ export function SubscriptionProvider({ children }) {
   const { state: { accountKey, csrfToken } } = useAuth()
   const [draft, setDraft] = useState(null)
   const organisationId = organisation?.organisationId
-  const catalogue = useSubscriptionPlans(organisationId)
+  const { pathname } = useLocation()
+  const catalogue = useSubscriptionPlans(Boolean(organisationId) || needsSubscriptionCatalogue(pathname))
   const activeDraft = draft?.accountKey === accountKey && draft.organisationId === organisationId ? draft : null
   const selectedPlan = activeDraft?.plan ?? catalogue.plans.find(plan => plan.code === activeDraft?.code) ?? null
   const billingCycle = activeDraft?.billingCycle ?? null

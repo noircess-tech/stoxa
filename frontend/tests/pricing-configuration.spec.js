@@ -2,6 +2,43 @@ import { expect, test } from '@playwright/test'
 import { businessModules, calculateConfiguration, createCatalogue } from '../src/modules/subscriptions/data/subscriptionConfiguration.js'
 import { mockCheckout, organisationId, savedSelection } from './fixtures/checkout.js'
 
+test('disabled expanded pricing uses the same published plans on Home, Pricing, FAQ and onboarding', async ({ page }) => {
+  await mockCheckout(page)
+  await page.route('**/api/subscription/configuration', route => route.fulfill({ json: createCatalogue() }))
+  const growth = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Growth', exact: true }) })
+  await page.goto('/')
+  await expect(growth.getByText('15', { exact: true })).toBeVisible()
+  await expect(growth.getByText('Branches', { exact: true })).toHaveCount(0)
+
+  await page.goto('/pricing?plan=GROWTH#build-subscription')
+  await expect(growth.getByText('15', { exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Users', exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Branches', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Configure Growth', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: 'Capacity Add-ons' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Subscription add-ons', exact: true })).toBeVisible()
+
+  await page.goto('/contact#faq')
+  await page.locator('summary').filter({ hasText: 'What plans are available?' }).click()
+  await expect(page.getByText(/Growth includes 6 modules and 15 users/)).toBeVisible()
+  await page.goto('/choose-plan?plan=GROWTH')
+  await expect(page.getByRole('radio', { name: 'Growth', exact: true })).toBeChecked()
+  await expect(page.getByText('15 users · 6 modules', { exact: true })).toBeVisible()
+})
+
+test('expanded plans with unreleased modules are blocked in the catalogue and plan selection', async ({ page }) => {
+  await mockCheckout(page)
+  const catalogue = createCatalogue({ enabled: true, released: ['INVENTORY'], taxMode: 'EXCLUSIVE', taxBps: 1600 })
+  await page.route('**/api/subscription/configuration', route => route.fulfill({ json: catalogue }))
+  await page.goto('/pricing')
+  const cards = page.locator('#subscription-plans')
+  await expect(cards.getByText('Currently unavailable for checkout', { exact: true })).toHaveCount(4)
+  await expect(cards.getByRole('link', { name: 'Choose Starter', exact: true })).toHaveCount(0)
+  await page.goto('/choose-plan?plan=STARTER')
+  await expect(page.getByRole('radio', { name: 'Starter', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Continue to billing' })).toBeDisabled()
+})
+
 test('revised pricing shows KES 50 verification and updates the configuration on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/preview/site/pricing')
@@ -56,7 +93,7 @@ test('local pricing hands the selection to onboarding and payment requires a con
 
 test('configured checkout sends the confirmed quote and backend amount', async ({ page }) => {
   const api = await mockCheckout(page)
-  const catalogue = createCatalogue({ enabled: true, preorders: true, starterWarehouses: 0, taxMode: 'EXCLUSIVE', taxBps: 0 })
+  const catalogue = createCatalogue({ enabled: true, preorders: true, starterWarehouses: 0, taxMode: 'EXCLUSIVE', taxBps: 1600 })
   const orgPath = '**/api/organisations/' + organisationId
   let state
   await page.route('**/api/subscription/configuration', route => route.fulfill({ json: catalogue }))
@@ -112,10 +149,11 @@ test('configured checkout sends the confirmed quote and backend amount', async (
   await expect(page.getByRole('radio', { name: 'Debit or credit card' })).toBeVisible()
   await page.reload()
   await page.getByRole('radio', { name: 'Debit or credit card' }).check()
+  await expect(page.getByText('KES 3,942.84', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Continue with card' }).click()
   await expect(page.getByRole('heading', { name: 'Payment status', exact: true })).toBeVisible()
   expect(api.starts).toHaveLength(1)
-  expect(api.starts[0]).toMatchObject({ configurationQuoteId: 'configured-quote', expectedAmountMinor: 339_900 })
+  expect(api.starts[0]).toMatchObject({ configurationQuoteId: 'configured-quote', expectedAmountMinor: 394_284 })
 })
 
 

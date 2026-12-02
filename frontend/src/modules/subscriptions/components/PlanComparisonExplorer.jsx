@@ -120,8 +120,8 @@ export default function PlanComparisonExplorer({ plans, catalogue, cycle, onConf
   const [activeId, setActiveId] = useState('capacity')
   const [differences, setDifferences] = useState(false)
   const selected = plans.filter(plan => selectedCodes.includes(plan.code))
-  const categories = planComparisonCategories(catalogue)
-  const category = categories.find(item => item.id === activeId)
+  const categories = planComparisonCategories(catalogue, plans)
+  const category = categories.find(item => item.id === activeId) ?? categories[0]
   const rows = category.rows.map(row => ({ ...row, values: selected.map(plan => row.valueFor(plan)) }))
     .filter(row => !differences || new Set(row.values.map(value => value?.id ?? value)).size > 1)
 
