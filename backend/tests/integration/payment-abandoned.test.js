@@ -20,7 +20,7 @@ describe('reconcile statuses', () => {
   it('does not treat abandoned as terminal', async () => {
     const service = await source('../../src/modules/payments/payment.service.js')
 
-    const terminal = service.match(/if \(\[([^\]]*)\]\.includes\(providerStatus\)\)/)
+    const terminal = service.match(/\[([^\]]*)\]\.includes\(providerStatus\)/)
     assert.ok(terminal, 'the terminal list should exist')
     assert.ok(!/abandoned/.test(terminal[1]),
       'abandoned is the resting state of an unpaid attempt, not a failure')

@@ -2,6 +2,7 @@ import { prisma } from '../../config/database.js'
 
 const paymentSelect = {
   id: true,
+  subscriptionId: true,
   method: true,
   status: true,
   amountMinor: true,
@@ -89,7 +90,7 @@ export function findAttemptWithOrganisation(paymentId) {
     where: { id: paymentId },
     select: {
       ...paymentSelect,
-      subscription: { select: { organisationId: true, billingCycle: true } },
+      subscription: { select: { organisationId: true, billingCycle: true, arrangement: true, trialEndsAt: true } },
     },
   }).then((row) => row && { ...row, billingCycle: row.subscription?.billingCycle ?? null })
 }
@@ -250,7 +251,7 @@ export function findAttemptByProviderReference(providerReference) {
         // Same shape as findAttemptWithOrganisation, so webhook and status page
         // hand `reconcile` identical input. A missing billingCycle here would
         // quietly turn an annual payment into a one-month period.
-        subscription: { select: { organisationId: true, billingCycle: true } },
+        subscription: { select: { organisationId: true, billingCycle: true, arrangement: true, trialEndsAt: true } },
       },
     })
     // Optional now: a trial verification charges the card before any
@@ -268,4 +269,10 @@ export function touchAttemptChecked(paymentId) {
   return prisma.paymentAttempt
     .update({ where: { id: paymentId }, data: { lastCheckedAt: new Date() }, select: { id: true } })
     .catch(() => null)
+}
+
+export function attachBankTransferMaterial(paymentId, material) {
+  return prisma.paymentAttempt.update({
+    where: { id: paymentId }, data: material, select: paymentSelect,
+  })
 }
