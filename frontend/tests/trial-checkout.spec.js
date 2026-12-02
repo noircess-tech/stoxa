@@ -401,7 +401,8 @@ test('complimentary activation comes from the backend and shows no payment contr
   await expect(page.getByRole('heading', { name: 'Complimentary access', exact: true })).toBeVisible()
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
   api.step = 'COMPLETE'
-  api.activation.status = 'ACTIVE'
+  api.activation = undefined
+  api.subscription.complimentary = { expiresAt: '2027-12-01T07:00:00Z' }
   await page.getByRole('button', { name: 'Check again' }).click()
   await page.getByRole('link', { name: 'Open dashboard' }).click()
   await expect(page).toHaveURL(new RegExp(dashboardPath + '$'))
@@ -465,6 +466,10 @@ test('completed steps are keyboard accessible on mobile and a failed lookup keep
   await choosePlan(page, { plan: 'Starter' })
   await startPaidCard(page)
   const back = completedStep(page, 'Payment')
+  const tracker = page.getByRole('navigation', { name: 'Registration progress' })
+  await expect(tracker.getByText(/Stage \d+ of \d+/)).toHaveCount(0)
+  await expect(tracker.locator('[aria-current="step"] .step-number')).toHaveCSS('background-color', 'rgb(139, 124, 199)')
+  await expect(back).toHaveCSS('background-color', 'rgb(90, 59, 140)')
   await back.focus()
   await expect(back).toBeFocused()
   await back.press('Enter')

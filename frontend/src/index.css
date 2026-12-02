@@ -139,7 +139,11 @@
   align-items: start;
 }
 
-.registration-progress { border-radius: var(--radius-card); padding: .75rem; }
+.registration-progress {
+  --muted: color-mix(in srgb, var(--color-body) 86%, var(--color-accent));
+  border-radius: var(--radius-card);
+  padding: .75rem;
+}
 .registration-progress li { display: flex; align-items: center; gap: .65rem; color: var(--muted); padding: .55rem; font-size: .89rem; }
 .registration-progress a.step-number { flex-shrink: 0; text-decoration: none; }
 .registration-progress a.step-number:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

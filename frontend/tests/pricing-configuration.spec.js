@@ -81,7 +81,7 @@ test('configured checkout sends the confirmed quote and backend amount', async (
     } else {
       expect(payload).toEqual({ action: 'confirm', quoteId: state.quote.id, accepted: true, termsVersion: state.quote.termsVersion })
       state.stage = 'PAYMENT'
-      state.quote.consent = { confirmedAt: new Date().toISOString() }
+      state.acceptedAt = new Date().toISOString()
       api.selection.configurationStage = 'PAYMENT'
     }
     return route.fulfill({ json: { configuration: state } })
@@ -109,6 +109,8 @@ test('configured checkout sends the confirmed quote and backend amount', async (
   await expect(submit).toBeDisabled()
   await page.getByRole('checkbox').check()
   await submit.click()
+  await expect(page.getByRole('radio', { name: 'Debit or credit card' })).toBeVisible()
+  await page.reload()
   await page.getByRole('radio', { name: 'Debit or credit card' }).check()
   await page.getByRole('button', { name: 'Continue with card' }).click()
   await expect(page.getByRole('heading', { name: 'Payment status', exact: true })).toBeVisible()

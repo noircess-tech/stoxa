@@ -209,6 +209,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
           catalogue={catalogue}
           configuration={configuration}
           onChange={update}
+          summaryFooterNote={catalogue.enabled ? null : 'Add-on totals are estimates. Checkout currently supports the published base plans.'}
           summaryExtra={configuration.moduleAddons.length > 0 && (
             <ul aria-label="Selected module add-ons" className="space-y-1">
               {configuration.moduleAddons.map(id => {
