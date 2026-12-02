@@ -48,7 +48,7 @@ export async function handle(request, response) {
   if (event?.event === 'charge.success' && typeof reference === 'string') {
     // Answered 200 even when the lookup finds nothing: the provider retries on
     // failure, and an unknown reference will never become known.
-    await service.handleWebhook(reference).catch(() => {})
+    await service.handleWebhook(reference)
   }
 
   return response.status(200).json({ status: 'ok' })

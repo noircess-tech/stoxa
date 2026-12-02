@@ -97,7 +97,7 @@ export function verifyTransaction(reference) {
  * provider wants an OTP the card holder types. Neither is success. Only
  * verification decides that, which is why nothing here marks an attempt paid.
  */
-export function chargeMobileMoney({ email, amountMinor, currency, reference, phone, metadata }) {
+export function chargeMobileMoney({ email, amountMinor, currency, reference, phone, tillNumber, metadata }) {
   return call('/charge', {
     method: 'POST',
     body: {
@@ -105,12 +105,9 @@ export function chargeMobileMoney({ email, amountMinor, currency, reference, pho
       amount: amountMinor,
       currency,
       reference,
-      mobile_money: {
-        phone,
-        // Paystack uses the provider slug to route the prompt. Safaricom is
-        // "mpesa" for Kenya.
-        provider: 'mpesa',
-      },
+      mobile_money: tillNumber
+        ? { provider: 'mptill', account: tillNumber }
+        : { provider: 'mpesa', phone },
       metadata,
     },
   })
@@ -136,5 +133,14 @@ export function submitChargeOtp({ reference, otp }) {
   return call('/charge/submit_otp', {
     method: 'POST',
     body: { reference, otp },
+  })
+}
+
+/** Temporary PesaLink account; expiry is capped by Paystack at 25 minutes. */
+export function chargeBankTransfer({ email, amountMinor, currency, reference, metadata }) {
+  return call('/charge', {
+    method: 'POST',
+    body: { email, amount: amountMinor, currency, reference, metadata,
+      bank_transfer: { account_expires_at: null } },
   })
 }

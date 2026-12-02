@@ -1,4 +1,4 @@
-import { conflict, forbidden, notFound } from '../../utils/AppError.js'
+import { forbidden, notFound } from '../../utils/AppError.js'
 import * as repository from './organisation.repository.js'
 
 /**
@@ -17,14 +17,6 @@ export function assertCanRegister(session) {
 
 export async function register(session, details) {
   assertCanRegister(session)
-
-  // A verified account can own more than one organisation in principle, but a
-  // duplicate name under the same owner is almost always a double submit from a
-  // retried request. Reject it explicitly instead of creating a second tenant.
-  const existing = await repository.findOrganisationByNameAndOwner(details.name, session.account.id)
-  if (existing) {
-    throw conflict('ORGANISATION_ALREADY_EXISTS', 'You already registered an organisation with this name.')
-  }
 
   const result = await repository.createOrganisationWithOwner(session.account.id, details, {
     actorAccountId: session.account.id,

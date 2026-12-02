@@ -4,6 +4,7 @@ import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './auth.controller.js'
 import sessionRoutes from '../sessions/session.routes.js'
 import recoveryRoutes from '../password-recovery/recovery.routes.js'
+import { csrfProtection } from '../../middleware/csrf.js'
 import { authenticate } from '../../middleware/authenticate.js'
 
 const router = Router()
@@ -14,9 +15,9 @@ const router = Router()
 //  - resend:  stop a single client re-mailing an address in a loop
 //  - verify:  the brute-force wall in front of a 10^6 code space
 // Login is the exception; see its two limiters below.
-const signupLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 })
-const resendLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 })
-const verifyLimiter = createRateLimiter({
+const signupLimiter = createRateLimiter({ scope: 'authentication:signupLimiter', windowMs: 60 * 60 * 1000, max: 10 })
+const resendLimiter = createRateLimiter({ scope: 'authentication:resendLimiter', windowMs: 15 * 60 * 1000, max: 5 })
+const verifyLimiter = createRateLimiter({ scope: 'authentication:verifyLimiter',
   windowMs: 15 * 60 * 1000,
   max: 20,
   code: 'VERIFY_RATE_LIMITED',
@@ -30,14 +31,14 @@ const verifyLimiter = createRateLimiter({
 // IP alone is not enough: a distributed attempt never trips it. Email alone is
 // not enough either, or one user could lock themselves out on purpose.
 // The email key is hashed so the limiter's memory never holds a plain address.
-const signInIpLimiter = createRateLimiter({
+const signInIpLimiter = createRateLimiter({ scope: 'authentication:signInIpLimiter',
   windowMs: 15 * 60 * 1000,
   max: 20,
   code: 'SIGN_IN_RATE_LIMITED',
   message: 'Too many sign-in attempts. Wait a moment before trying again.',
 })
 
-const signInAccountLimiter = createRateLimiter({
+const signInAccountLimiter = createRateLimiter({ scope: 'authentication:signInAccountLimiter',
   windowMs: 15 * 60 * 1000,
   max: 10,
   code: 'SIGN_IN_RATE_LIMITED',
@@ -64,6 +65,7 @@ router.post(
 // Authenticated, but not CSRF-protected: it is a read, and it is the call the
 // client makes when it has no CSRF token yet.
 router.get('/organisation/session', authenticate, controller.session)
+router.post('/organisation/profile', authenticate, csrfProtection, controller.updateProfile)
 
 /**
  * Sign-out, session listing and renewal.

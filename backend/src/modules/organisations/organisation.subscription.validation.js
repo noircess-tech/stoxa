@@ -49,6 +49,8 @@ export function parsePlanSelection(body) {
   const offerId = typeof body.offerId === 'string' ? body.offerId.trim() : null
 
   const fields = {}
+  const configurationVersion = body.configurationVersion ?? null
+  if (configurationVersion !== null && configurationVersion !== '2026-12-expansion') fields.configurationVersion = 'Reload the current pricing catalogue.'
 
   if (!planCodes.includes(planCode)) {
     fields.planCode = 'Choose one of the available plans.'
@@ -70,8 +72,8 @@ export function parsePlanSelection(body) {
   }
 
   return arrangement === 'ENTERPRISE_TRIAL'
-    ? { planCode, billingCycle, arrangement, offerId }
-    : { planCode, billingCycle, arrangement }
+    ? { planCode, billingCycle, arrangement, offerId, ...(configurationVersion ? { configurationVersion } : {}) }
+    : { planCode, billingCycle, arrangement, ...(configurationVersion ? { configurationVersion } : {}) }
 }
 
 /**
