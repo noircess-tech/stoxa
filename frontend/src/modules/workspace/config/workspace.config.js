@@ -9,16 +9,15 @@ export const iconSizes = [
   { value: 'large', label: 'Large' },
 ]
 
-export const backgrounds = [
-  { value: 'white', label: 'White' },
-  { value: 'ivory', label: 'Ivory' },
-  { value: 'lavender', label: 'Lavender' },
+export const themes = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
 ]
 
 export const defaultPersonalisation = {
   layout: 'grid',
   iconSize: 'regular',
-  background: 'white',
-  ambient: false,
+  theme: 'dark',
+  reduceMotion: false,
   favourites: [],
 }

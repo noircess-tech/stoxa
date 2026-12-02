@@ -32,14 +32,23 @@ export function SubscriptionProvider({ children }) {
     setDraft(selection ? { accountKey, organisationId, code: selection.plan.code, ...selection } : null)
   }, [accountKey, organisationId])
 
-  function choosePlan(code, offer = null) {
+  function choosePlan(code, offer = null, preferredCycle = null) {
     if (!organisationId || !catalogue.plans.some(plan => plan.code === code) ||
         (offer && code !== enterprisePlanCode)) return false
     const nextArrangement = offer ? arrangements.trial : arrangements.paid
+    const cycle = Object.values(billingCycles).includes(preferredCycle) ? preferredCycle : null
     setDraft(current => {
       if (current?.accountKey === accountKey && current.organisationId === organisationId && current.code === code &&
-          current.arrangement === nextArrangement && current.trialOffer?.offerId === offer?.offerId) return current
-      return { accountKey, organisationId, code, billingCycle: null, arrangement: nextArrangement, trialOffer: offer }
+          current.arrangement === nextArrangement && current.trialOffer?.offerId === offer?.offerId &&
+          (!cycle || current.billingCycle === cycle)) return current
+      return {
+        accountKey,
+        organisationId,
+        code,
+        billingCycle: cycle ?? (current?.organisationId === organisationId ? current.billingCycle : null),
+        arrangement: nextArrangement,
+        trialOffer: offer,
+      }
     })
     return true
   }

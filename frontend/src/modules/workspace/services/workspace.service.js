@@ -34,3 +34,30 @@ export async function getOrganisationWorkspace(organisationId, signal) {
   if (!validWorkspace(workspace, organisationId)) throw new Error(unavailable)
   return workspace
 }
+
+/**
+ * @typedef {{ id: string, title: string, description?: string, status?: string, category?: string, dueAt?: string, applicationId?: string }} WorkspaceItem
+ */
+
+/**
+ * @param {string} organisationId
+ * @param {'work' | 'spaces'} resource
+ * @param {AbortSignal} signal
+ * @returns {Promise<WorkspaceItem[] | null>}
+ */
+export async function getWorkspaceItems(organisationId, resource, signal) {
+  const response = await getJson(`/api/organisations/${encodeURIComponent(organisationId)}/workspace/${resource}`, {
+    signal, cache: 'no-store', sessionRequired: true,
+  })
+  if ([403, 404, 501].includes(response.status)) return null
+  if (!response.ok) throw Object.assign(new Error(unavailable), { status: response.status })
+
+  const result = await response.json().catch(() => null)
+  if (!Array.isArray(result?.items) || !result.items.every(item => nonEmptyString(item?.id) && nonEmptyString(item?.title))) {
+    throw new Error(unavailable)
+  }
+  return result.items.map(({ id, title, ...details }) => ({
+    id, title, ...Object.fromEntries(['description', 'status', 'category', 'dueAt', 'applicationId'].flatMap(key =>
+      typeof details[key] === 'string' ? [[key, details[key]]] : [])),
+  }))
+}

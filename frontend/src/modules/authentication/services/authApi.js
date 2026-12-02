@@ -68,7 +68,7 @@ export async function signInOwner({ email, password }) {
 }
 
 function readSignedInAccount(result, unavailable, offset) {
-  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName } = result ?? {}
+  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName, role } = result ?? {}
   if (typeof account?.email !== 'string' || !account.email.trim() || emailVerified !== true ||
       accountStatus !== 'ACTIVE' || typeof csrfToken !== 'string' || !csrfToken.trim()) {
     throw new Error(unavailable)
@@ -86,6 +86,7 @@ function readSignedInAccount(result, unavailable, offset) {
     sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset),
     organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : organisationId === null ? null : undefined,
     organisationName: typeof organisationName === 'string' ? organisationName : '',
+    role: typeof role === 'string' && role.trim() ? role.trim() : null,
   }
 }
 

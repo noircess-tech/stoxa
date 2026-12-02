@@ -44,7 +44,7 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
               const displayPlan = configured ? {
                 ...plan, ...configured, includedUsers: configured.capacity.users,
                 modules: activeCatalogue.modules.filter(module => configured.moduleCodes.includes(module.code))
-                  .map(module => module.released ? module.name : module.name + ' · Forthcoming'),
+                  .map(module => module.name),
               } : plan
               return <SubscriptionPlanCard key={plan.code} plan={displayPlan} selected={plan.code === choice} onSelect={setChoice} />
             })}

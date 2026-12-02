@@ -1,9 +1,16 @@
-import { isOnboardingPreview } from '../modules/onboarding-preview/previewConfig.js'
+import { publicPaths } from '../constants/routePaths.js'
+import { isOnboardingPreview, previewRouterBase } from '../modules/onboarding-preview/previewConfig.js'
 import { notifySessionExpired, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
 
 const apiOrigin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+const routerBase = isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL.replace(/\/$/, '')
+const demoRoot = (routerBase + publicPaths.demo).toLowerCase()
 
 async function requestJson(method, path, data, { credentials = 'include', csrfToken, headers, signal, sessionRequired, ...options } = {}) {
+  const pathname = window.location.pathname.toLowerCase()
+  if (pathname === demoRoot || pathname.startsWith(demoRoot + '/')) {
+    return Response.json({ code: 'DEMO_API_DISABLED' }, { status: 403 })
+  }
   if (import.meta.env.DEV && isOnboardingPreview) {
     const { previewRequest } = await import('../modules/onboarding-preview/previewApi.js')
     signal?.throwIfAborted()

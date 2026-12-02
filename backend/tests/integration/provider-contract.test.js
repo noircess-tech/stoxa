@@ -46,7 +46,7 @@ async function reconciler({ activationFails = false, provider = settled } = {}) 
   const code = service.slice(service.indexOf('async function reconcile(attempt)'), service.indexOf('export async function handleWebhook'))
   const calls = []
   const reconcile = runInNewContext(`${code}\nreconcile`, {
-    assertSettlement, Date, Number, String, present: value => value,
+    saveVerifiedAuthorization: async () => {}, assertSettlement, Date, Number, String, present: value => value,
     isExpired: () => true,
     verifyTransaction: async () => provider,
     chargeStatus: async () => ({ status: 'success' }),
