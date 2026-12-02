@@ -13,7 +13,7 @@ const router = Router({ mergeParams: true })
  * is served from the stored attempt, so this limit only bites on genuine new
  * attempts.
  */
-const startLimiter = createRateLimiter({
+const startLimiter = createRateLimiter({ scope: 'payments:startLimiter',
   windowMs: 10 * 60 * 1000,
   max: 15,
   code: 'PAYMENT_RATE_LIMITED',

@@ -19,14 +19,27 @@ export async function signup(input) {
     throw conflict('EMAIL_ALREADY_REGISTERED', 'This email is already registered. Sign in to continue.')
   }
 
+  if (await repository.findAccountByUsername(input.username)) {
+    throw conflict('USERNAME_ALREADY_REGISTERED', 'This username is already registered. Choose another.')
+  }
+
   const passwordHash = await hashPassword(input.password)
   const expiresAt = new Date(Date.now() + CHALLENGE_TTL_MS)
   const code = generateCode()
 
-  const { account, challenge } = await repository.createAccountWithChallenge(
-    { ...input, passwordHash },
-    { verifier: '', expiresAt, code },
-  )
+  let account, challenge
+  try {
+    ;({ account, challenge } = await repository.createAccountWithChallenge(
+      { ...input, passwordHash }, { verifier: '', expiresAt, code },
+    ))
+  } catch (error) {
+    if (error.code === 'P2002') {
+      const usernameTaken = await repository.findAccountByUsername(input.username)
+      throw conflict(usernameTaken ? 'USERNAME_ALREADY_REGISTERED' : 'EMAIL_ALREADY_REGISTERED',
+        usernameTaken ? 'This username is already registered. Choose another.' : 'This email is already registered. Sign in to continue.')
+    }
+    throw error
+  }
 
   await repository.setChallengeVerifier(challenge.id, codeVerifier(code, challenge.id))
 
@@ -168,6 +181,7 @@ export async function verifyEmail(challengeId, code) {
     sessionToken,
     sessionExpiresAt,
     body: {
+      account: presentAccount(await repository.findAccountProfile(challenge.accountId)),
       accountStatus: 'ACTIVE',
       emailVerified: true,
       nextStep: 'REGISTER_ORGANISATION',
@@ -302,4 +316,11 @@ export async function currentSession(session) {
     sessionKind: session.kind,
     sessionExpiresAt: session.expiresAt.toISOString(),
   }
+}
+
+export async function updateProfile(session, input) {
+  if (!session.account.emailVerifiedAt || session.portal !== 'ORGANISATION') {
+    throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email before updating your profile.', 403)
+  }
+  return { account: presentAccount(await repository.updateAccountProfile(session.account.id, input)) }
 }

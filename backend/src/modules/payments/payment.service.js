@@ -1,3 +1,4 @@
+import { confirmedPaymentQuote } from '../subscriptions/configuration.service.js'
 import { AppError, conflict, notFound } from '../../utils/AppError.js'
 import { env } from '../../config/env.js'
 import * as repository from './payment.repository.js'
@@ -11,7 +12,7 @@ import {
   chargeStatus,
   submitChargeOtp,
 } from '../../integrations/card-payments/card.client.js'
-import { assertSettlement, bankTransferMaterial } from './provider-contract.js'
+import { assertSettlement, assertReusableAuthorization, bankTransferMaterial } from './provider-contract.js'
 import { addBillingPeriod } from './billing-period.js'
 import {
   TRIAL_VERIFICATION_AMOUNT_MINOR,
@@ -231,6 +232,13 @@ function trialView(attempt) {
  * transaction and both could be approved.
  */
 export async function start(organisationId, accountEmail, input) {
+  // Resolve a replay before checking quote expiry: a dropped response is not a new purchase.
+  const priorSubscription = await repository.findSubscriptionByOrganisation(organisationId)
+  if (priorSubscription) {
+    const replay = await repository.findAttemptByIdempotencyKey(priorSubscription.id, input.idempotencyKey)
+    if (replay) return present(replay)
+  }
+  const configured = await confirmedPaymentQuote(organisationId, input)
   const arrangement = input.arrangement ?? 'PAID'
   const { plan, amountMinor: subscriptionMinor } = amountFor(input.planCode, input.billingCycle)
 
@@ -243,12 +251,16 @@ export async function start(organisationId, accountEmail, input) {
    */
   const amountMinor = arrangement === 'ENTERPRISE_TRIAL'
     ? TRIAL_VERIFICATION_AMOUNT_MINOR
-    : subscriptionMinor
+    : configured?.amountDueMinor ?? subscriptionMinor
 
   // The customer's own confirmation of the price. If it does not match, stop:
   // charging the server total here would silently take more than they agreed to.
   if (input.expectedAmountMinor !== amountMinor) {
     throw conflict('PRICE_CHANGED', 'The subscription price changed. Review the updated price before paying.')
+  }
+
+  if (arrangement === 'ENTERPRISE_TRIAL' && input.consent?.termsVersion !== trialOffer()?.terms.version) {
+    throw conflict('CONSENT_TERMS_CHANGED', 'Review the current trial terms before paying.')
   }
 
   if (arrangement === 'ENTERPRISE_TRIAL' && input.method !== 'CARD') {
@@ -293,6 +305,9 @@ export async function start(organisationId, accountEmail, input) {
     // cannot tell a verification from a sale by looking at the amount alone.
     arrangement,
     quoteId: input.quoteId,
+    configurationQuoteId: configured?.id ?? null,
+    ...(input.consent ? { consent: { ...input.consent, acceptedAt: new Date().toISOString() } } : {}),
+    ...(configured ? { configurationSnapshot: configured } : {}),
     amountMinor,
     currency: CSS,
     idempotencyKey: input.idempotencyKey,
@@ -302,6 +317,8 @@ export async function start(organisationId, accountEmail, input) {
     tillNumber: input.tillNumber,
     status: 'PENDING',
   })
+
+  if (attempt.replayed) return present(attempt)
 
   try {
     await initializeWithProvider({ attempt, reference, amountMinor, accountEmail, organisationId, input })
@@ -346,10 +363,16 @@ async function currentSubscription(organisationId, plan, billingCycle) {
 
   // Already paying customers do not go through checkout again. Letting them
   // would take a second payment for a subscription that is already active.
-  if (existing && existing.status === 'ACTIVE') {
+  if (existing && ['ACTIVE', 'ACTIVE_TRIAL'].includes(existing.status)) {
     throw conflict('SUBSCRIPTION_ALREADY_ACTIVE', 'This subscription is already active.')
   }
 
+  if (existing) {
+    if (existing.plan.code !== plan.code || existing.billingCycle !== billingCycle) {
+      throw conflict('QUOTE_CONFIRMATION_REQUIRED', 'Save the matching plan and billing cycle first.')
+    }
+    return existing
+  }
   const planRow = await ensurePlanRow(plan)
 
   return repository.ensureSubscription(organisationId, planRow.id, billingCycle)
@@ -560,6 +583,7 @@ async function reconcile(attempt) {
      * silently un-granted.
      */
     if (attempt.subscriptionId && attempt.arrangement === 'ENTERPRISE_TRIAL') {
+      assertReusableAuthorization(attempt, data)
       const offer = trialOffer()
       /**
        * Only grant what is still being offered. If the switch was turned off
@@ -573,6 +597,7 @@ async function reconcile(attempt) {
           trialOfferId: offer.offerId,
           trialTermsVersion: offer.terms.version,
           verificationPaymentId: attempt.id,
+          configurationSnapshot: attempt.configurationSnapshot,
         })
       } else {
         throw conflict('TRIAL_WITHDRAWN', 'Payment was verified but the trial requires support review. Do not pay again.')
@@ -582,7 +607,7 @@ async function reconcile(attempt) {
 
     if (attempt.subscriptionId) {
       await repository
-        .activateSubscription(attempt.subscriptionId, { periodStart, periodEnd })
+        .activateSubscription(attempt.subscriptionId, { periodStart, periodEnd, paymentId: attempt.id, configurationSnapshot: attempt.configurationSnapshot })
     }
 
     return present(confirmed)
@@ -633,4 +658,15 @@ export async function handleWebhook(reference) {
   // refresh cannot disagree about whether a payment succeeded.
   await reconcile(attempt)
   return { handled: true }
+}
+
+export async function quoteForOrganisation(organisationId, input) {
+  const configured = await confirmedPaymentQuote(organisationId, input)
+  const result = quote(input)
+  if (!configured) return result
+  result.configurationQuoteId = configured.id
+  result.amountMinor = configured.amountDueMinor
+  result.methods = quoteMethods(result.amountMinor).filter(method => input.arrangement !== 'ENTERPRISE_TRIAL' || method.method === 'CARD')
+  if (result.trial) result.trial.recurringAmountMinor = configured.breakdown.totalMinor
+  return result
 }

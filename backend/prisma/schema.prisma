@@ -153,6 +153,7 @@ enum OnboardingStep {
 }
 
 model Account {
+  username        String?       @unique
   id              String        @id @default(cuid())
   email           String        @unique
   firstName       String?
@@ -167,6 +168,7 @@ model Account {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
+  subscriptionActions SubscriptionAction[]
   sessions            Session[]
   challenges          AuthChallenge[]
   mfaFactors          MfaFactor[]
@@ -298,10 +300,12 @@ model Organisation {
   taxSettings             Json?
   createdAt               DateTime @default(now())
 
+  subscriptionActions SubscriptionAction[]
   memberships          OrganisationMembership[]
   invitations          Invitation[]
   locations            BusinessLocation[]
   subscription         Subscription?
+  subscriptionConfiguration SubscriptionConfiguration?
   onboarding           OnboardingProgress?
   moduleConfigurations OrganisationModuleConfiguration[]
   auditEvents          AuditEvent[]
@@ -367,6 +371,11 @@ model SubscriptionPlan {
 }
 
 model Subscription {
+  activationPaymentId String?
+  renewalCancelledAt DateTime?
+  effectiveEntitlements Json?
+  recurringAmountMinor Int?
+  configurationVersion String?
   id                 String             @id @default(cuid())
   organisationId     String             @unique
   planId             String
@@ -401,6 +410,9 @@ model Subscription {
 }
 
 model PaymentAttempt {
+  consent Json?
+  configurationSnapshot Json?
+  configurationQuoteId String?
   id                String        @id @default(cuid())
   /// Nullable: a payment can be recorded before a subscription exists -- a
   /// trial whose verification debit is taken first, for example. Requiring one
@@ -527,4 +539,49 @@ model WaitlistSignup {
   id        String   @id @default(cuid())
   email     String   @unique
   createdAt DateTime @default(now())
+}
+
+model SubscriptionConfiguration {
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  organisationId String @id
+  stage String @default("CONFIGURATION")
+  draft Json
+  quote Json?
+  acceptedAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+model RateLimitBucket {
+  key String @id
+  count Int
+  resetAt DateTime
+  @@index([resetAt])
+}
+
+model SubscriptionAction {
+  organisation Organisation @relation(fields: [organisationId], references: [id])
+  account Account @relation(fields: [accountId], references: [id])
+  id String @id @default(cuid())
+  organisationId String
+  accountId String
+  action String
+  idempotencyKey String
+  response Json
+  createdAt DateTime @default(now())
+  @@unique([organisationId, idempotencyKey])
+}
+
+/// Durable billing timeline and notification outbox. No refund automation.
+model BillingEvent {
+  id String @id @default(cuid())
+  key String @unique
+  organisationId String
+  type String
+  payload Json
+  at DateTime @default(now())
+  deliveryStatus String @default("PENDING")
+  deliveryAttempts Int @default(0)
+  nextAttemptAt DateTime?
+  @@index([organisationId, at])
+  @@index([deliveryStatus, nextAttemptAt])
 }

@@ -1,6 +1,6 @@
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { parseOrThrow } from './validation.js'
-import { parseSignup, parseChallengeId, parseVerification, parseSignIn } from './auth.validation.js'
+import { parseSignup, parseChallengeId, parseVerification, parseSignIn, parseProfile } from './auth.validation.js'
 import * as service from './auth.service.js'
 import { setSessionCookie } from './session.cookie.js'
 import { csrfTokenFor } from '../../middleware/csrf.js'
@@ -67,4 +67,9 @@ export const session = asyncHandler(async (request, response) => {
     ...body,
     csrfToken: csrfTokenFor(request.session.token),
   })
+})
+
+export const updateProfile = asyncHandler(async (request, response) => {
+  const input = parseOrThrow(parseProfile(request.body))
+  response.status(200).json(await service.updateProfile(request.session, input))
 })

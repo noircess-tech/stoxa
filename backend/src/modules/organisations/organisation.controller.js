@@ -21,7 +21,7 @@ export const getOnboarding = asyncHandler(async (request, response) => {
  * caller before either of these runs.
  */
 export const getSubscription = asyncHandler(async (request, response) => {
-  const result = await subscriptionService.getSubscription(request.organisation.id)
+  const result = await subscriptionService.getSubscription(request.organisation.id, { owner: request.membership.role === 'OWNER' })
   response.status(200).json(result)
 })
 
@@ -48,6 +48,6 @@ export const setSubscription = asyncHandler(async (request, response) => {
  * so a caller only ever reads a workspace they belong to.
  */
 export const getWorkspace = asyncHandler(async (request, response) => {
-  const result = await subscriptionService.getWorkspace(request.organisation.id)
+  const result = await subscriptionService.getWorkspace(request.organisation.id, request.membership.role)
   response.status(200).json(result)
 })

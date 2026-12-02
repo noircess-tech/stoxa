@@ -12,14 +12,14 @@ const router = Router()
  * sends mail to an address chosen by the caller, so it is the one an attacker
  * would use to flood someone's inbox.
  */
-const requestLimiter = createRateLimiter({
+const requestLimiter = createRateLimiter({ scope: 'password-recovery:requestLimiter',
   windowMs: 60 * 60 * 1000,
   max: 5,
   code: 'RESET_RATE_LIMITED',
   message: 'Too many reset requests. Wait before trying again.',
 })
 
-const resendLimiter = createRateLimiter({
+const resendLimiter = createRateLimiter({ scope: 'password-recovery:resendLimiter',
   windowMs: 15 * 60 * 1000,
   max: 5,
   code: 'RESET_RATE_LIMITED',
@@ -27,7 +27,7 @@ const resendLimiter = createRateLimiter({
 })
 
 // The wall in front of a 10^6 code space, matching email verification.
-const verifyLimiter = createRateLimiter({
+const verifyLimiter = createRateLimiter({ scope: 'password-recovery:verifyLimiter',
   windowMs: 15 * 60 * 1000,
   max: 20,
   code: 'RESET_RATE_LIMITED',

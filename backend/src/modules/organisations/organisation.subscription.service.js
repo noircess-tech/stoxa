@@ -1,3 +1,7 @@
+import { billingHistory } from '../subscriptions/billing-history.service.js'
+import { subscriptionView } from '../subscriptions/subscription-view.js'
+import { getConfiguration } from '../subscriptions/configuration.service.js'
+import { configurationCatalogue } from '../subscriptions/configuration.catalogue.js'
 import { conflict, notFound } from '../../utils/AppError.js'
 import * as repository from './organisation.repository.js'
 import { findPlan, publicPlan, totalMinorFor } from './organisation.subscription.validation.js'
@@ -30,7 +34,7 @@ function present(plan, billingCycle, status) {
   }
 }
 
-export async function getSubscription(organisationId) {
+export async function getSubscription(organisationId, { owner = false } = {}) {
   const subscription = await repository.findSubscription(organisationId)
 
   // A 200 carrying `{ subscription: null }` rather than a 404: "you have not
@@ -45,16 +49,26 @@ export async function getSubscription(organisationId) {
     throw notFound('PLAN_UNAVAILABLE', 'The plan on this subscription is no longer available.')
   }
 
-  return { subscription: present(plan, subscription.billingCycle, subscription.status) }
+  return { subscription: {
+    ...present(plan, subscription.billingCycle, subscription.status),
+    lifecycle: subscriptionView((await repository.findWorkspace(organisationId))?.subscription, { owner }),
+    ...(owner ? { billing: await billingHistory(organisationId) } : {}),
+    arrangement: subscription.arrangement,
+    configurationStage: subscription.configurationVersion ? (await getConfiguration(organisationId)).configuration.stage : null,
+    trialOffer: subscription.arrangement === 'TRIAL_PENDING' ? trialOffer() : null,
+  } }
 }
 
 export async function setSubscription(organisationId, selection) {
+  if (selection.configurationVersion && !configurationCatalogue().enabled) {
+    throw conflict('CONFIGURATION_UNAVAILABLE', 'Expanded pricing awaits approved product settings.')
+  }
   const current = await repository.findSubscription(organisationId)
 
   // Once money has been taken the plan stops being a preference. Allowing this
   // would let a client move an ACTIVE subscription to a cheaper plan without any
   // payment flow; a change of plan has to go through billing.
-  if (current && current.status === 'ACTIVE') {
+  if (current && ['ACTIVE', 'ACTIVE_TRIAL'].includes(current.status)) {
     throw conflict(
       'SUBSCRIPTION_LOCKED',
       'This subscription is already active. Contact support to change your plan.',
@@ -83,13 +97,15 @@ export async function setSubscription(organisationId, selection) {
     plan,
     selection.billingCycle,
     trial
-      ? { arrangement: selection.arrangement, offerId: selection.offerId, termsVersion: TRIAL_TERMS_VERSION }
-      : { arrangement: 'PAID' },
+      ? { arrangement: selection.arrangement, offerId: selection.offerId, termsVersion: TRIAL_TERMS_VERSION, configurationVersion: selection.configurationVersion }
+      : { arrangement: 'PAID', configurationVersion: selection.configurationVersion },
   )
 
   return {
     organisationId,
     ...present(plan, subscription.billingCycle, subscription.status),
+    lifecycle: subscriptionView((await repository.findWorkspace(organisationId))?.subscription, { owner }),
+    ...(owner ? { billing: await billingHistory(organisationId) } : {}),
     /**
      * The arrangement is returned so the client can confirm what was stored.
      *
@@ -99,6 +115,7 @@ export async function setSubscription(organisationId, selection) {
      * passed validation and the mismatch surfaced much later, as the wrong price.
      */
     arrangement: subscription.arrangement,
+    configurationStage: selection.configurationVersion ? (await getConfiguration(organisationId)).configuration.stage : null,
     trialOffer: trial ? trialOffer() : null,
     onboarding: {
       nextStep: onboarding.nextStep,
@@ -182,7 +199,7 @@ export async function getTrialOffer(organisationId) {
  * half-filled — a partial object would surface as "couldn't load the workspace"
  * with no clue why.
  */
-export async function getWorkspace(organisationId) {
+export async function getWorkspace(organisationId, role) {
   const workspace = await repository.findWorkspace(organisationId)
   if (!workspace) {
     throw notFound('ORGANISATION_NOT_FOUND', 'We could not find that organisation.')
@@ -200,15 +217,7 @@ export async function getWorkspace(organisationId) {
       businessEmail: workspace.businessEmail,
       businessPhone: workspace.businessPhone,
     },
-    subscription: subscription
-      ? {
-        planName: subscription.plan.name,
-        status: subscription.status,
-        billingCycle: subscription.billingCycle,
-        includedUsers: subscription.plan.includedUsers,
-        moduleCodes: subscription.plan.moduleCodes,
-      }
-      : null,
+    subscription: subscriptionView(subscription, { owner: role === 'OWNER' }),
     onboarding: { nextStep: workspace.onboarding?.nextStep ?? null },
   }
 }

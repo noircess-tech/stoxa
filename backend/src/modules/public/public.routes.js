@@ -14,14 +14,14 @@ import * as controller from './public.controller.js'
  * serverless instances the effective limit is per instance, which is acceptable
  * for these forms but is the reason a shared store is on the list for later.
  */
-const contactLimiter = createRateLimiter({
+const contactLimiter = createRateLimiter({ scope: 'public:contactLimiter',
   windowMs: 60 * 60 * 1000,
   max: 5,
   code: 'CONTACT_RATE_LIMITED',
   message: 'You have sent several messages already. Try again later.',
 })
 
-const waitlistLimiter = createRateLimiter({
+const waitlistLimiter = createRateLimiter({ scope: 'public:waitlistLimiter',
   windowMs: 60 * 60 * 1000,
   max: 10,
   code: 'WAITLIST_RATE_LIMITED',
