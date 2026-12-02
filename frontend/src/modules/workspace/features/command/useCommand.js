@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { workspaceDestinations } from '../../config/navigation.config.js'
+import { workspaceDockDestinations } from '../../config/navigation.config.js'
 import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
@@ -8,15 +8,21 @@ import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 export function useCommand() {
   const [query, setQuery] = useState('')
   const [selection, setSelection] = useState(0)
-  const { setPanel } = useWorkspace()
+  const { demo, setPanel } = useWorkspace()
   const navigate = useNavigate()
   const path = useWorkspaceNavigation()
   const applications = useApplicationAccess()
-  const entries = [
-    ...workspaceDestinations,
-    ...applications.filter(app => app.canOpen).map(app => ({ ...app, label: app.name })),
-  ]
   const search = query.trim().toLowerCase()
+  const records = search && demo ? demo.records.flatMap(record => {
+    const app = applications.find(item => item.canOpen && item.id === record.applicationId)
+    return app ? [{ path: app.path + '?record=' + encodeURIComponent(record.id), label: record.title,
+      description: app.name + ' · ' + record.reference, icon: app.icon, type: app.type }] : []
+  }) : []
+  const entries = [
+    ...workspaceDockDestinations,
+    ...applications.filter(app => app.canOpen && app.id !== 'account').map(app => ({ ...app, label: app.name })),
+    ...records,
+  ]
   const results = entries.filter(({ label, description }) => (label + ' ' + description).toLowerCase().includes(search))
   const active = results.length ? Math.min(selection, results.length - 1) : -1
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { workspaceEndpoint, workspacePath, workspaceSession } from './fixtures.js'
+import { subscription, workspaceEndpoint, workspacePath, workspaceSession } from './fixtures.js'
 
 test('signed-out workspace deep links go to sign in', async ({ page }) => {
   await workspaceSession(page, { signedOut: true })
@@ -34,4 +34,32 @@ test('a temporary workspace failure can recover without leaving the page', async
   await expect(page.getByRole('heading', { name: /Workspace details unavailable/ })).toBeVisible()
   await page.getByRole('button', { name: 'Check again' }).click()
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), Test/ })).toBeVisible()
+})
+
+test('the workspace refreshes scoped app access and hides work from other apps', async ({ page }) => {
+  await workspaceSession(page)
+  const access = { revision: 'initial', applicationIds: ['inventory'], branchName: 'Central', departmentName: 'Stock team', roleName: 'Stock coordinator',
+    resources: { work: true } }
+  await page.route('**' + workspaceEndpoint, route => route.fulfill({ json: {
+    organisation: { id: 'test-organisation', name: 'Test organisation' }, subscription, access,
+  } }))
+  await page.route('**' + workspaceEndpoint + '/work', route => route.fulfill({ json: { items: [
+    { id: 'count-1', title: 'Count items on shelf A', applicationId: 'inventory' },
+    { id: 'sale-1', title: 'Review a sales order', applicationId: 'sales' },
+  ] } }))
+  await page.goto(workspacePath)
+  await expect(page.getByText('Stock team · Stock coordinator · Central')).toBeVisible()
+  await page.getByRole('button', { name: 'Pin Inventory' }).click()
+  const dock = page.getByRole('navigation', { name: 'Workspace navigation' })
+  await dock.getByRole('link', { name: 'Work' }).click()
+  await expect(page.getByRole('heading', { name: 'Count items on shelf A' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review a sales order' })).toHaveCount(0)
+  access.applicationIds = []
+  access.revision = 'revoked'
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('heading', { name: 'Count items on shelf A' })).toHaveCount(0)
+  await dock.getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('link', { name: 'Open Inventory introduction' })).toHaveCount(0)
+  await page.goto(workspacePath + '/apps/inventory')
+  await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible()
 })

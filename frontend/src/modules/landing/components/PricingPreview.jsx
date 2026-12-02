@@ -1,31 +1,54 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { previewPlans } from '../../../../../shared/onboarding/plans.mjs'
 import { publicPaths } from '../../../constants/routePaths.js'
+import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
+import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
+import BillingToggle from './BillingToggle.jsx'
 import PricingCard from './PricingCard.jsx'
 
 export default function PricingPreview() {
+  const { publicCatalogue, billingCycle, setBillingCycle } = useSubscriptionConfiguration()
+  const annual = billingCycle === billingCycles.annual
   const reduceMotion = useReducedMotion()
 
   return (
     <section id="pricing" aria-labelledby="pricing-title" className="section-spacing scroll-mt-6">
-      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <h2 id="pricing-title" className="section-heading">Subscription plans</h2>
-        <Link className="public-action public-action-secondary shrink-0" to={publicPaths.pricing}>Compare plans</Link>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h2 id="pricing-title" className="section-heading">Simple plans</h2>
+          <p className="mt-2 text-sm text-body sm:text-base">
+            Every price is per organisation. Switch between monthly and annual billing anytime.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <BillingToggle annual={annual} onChange={nextAnnual => setBillingCycle(nextAnnual ? billingCycles.annual : billingCycles.monthly)} />
+          <Link
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent transition-colors hover:text-heading"
+            to={publicPaths.pricing}
+          >
+            Compare plans
+          </Link>
+        </div>
       </div>
 
       <LazyMotion features={domAnimation}>
         <m.ul
           aria-label="STOXA plans"
-          className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="mt-6 grid gap-4 min-[560px]:grid-cols-2 min-[1100px]:grid-cols-4"
           initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: reduceMotion ? 0 : 0.3, ease: 'easeOut' }}
         >
-          {previewPlans.map(plan => (
+          {publicCatalogue.plans.map(plan => (
             <li key={plan.code} className="min-w-0">
-              <PricingCard plan={plan} />
+              <PricingCard
+                plan={plan}
+                annual={annual}
+                highlighted={plan.code === 'GROWTH'}
+                catalogueModules={publicCatalogue.modules}
+                comparisonTo={publicPaths.pricing + '#platform-comparison'}
+              />
             </li>
           ))}
         </m.ul>

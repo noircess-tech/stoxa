@@ -9,11 +9,15 @@ export const workspaceDestinations = [
 
 export const accountSessions = 'account/sessions'
 
+export const workspaceDockDestinations = [
+  workspaceDestinations[0],
+  { id: 'space', path: 'space', label: 'Space', icon: 'spaces', description: 'Your authorised spaces' },
+  { id: 'work', path: 'work', label: 'Work', icon: 'work', description: 'Your tasks and approvals' },
+  { id: 'account', path: 'account', label: 'Account', icon: 'account', description: 'Profile, appearance, and security' },
+]
+
 export const workspacePanels = {
-  command: 'Command',
-  continuity: 'Continuity',
+  command: 'Search workspace',
   notifications: 'Notifications',
   account: 'Account',
-  personalisation: 'Customise workspace',
-  create: 'Quick Create',
 }

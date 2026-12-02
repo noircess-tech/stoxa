@@ -11,7 +11,7 @@ export default function ComingSoon({ title, description, capabilities, back = ''
         <p className="mt-2 max-w-md text-sm leading-relaxed">{description}</p>
         <Link className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold text-accent hover:bg-panel/65"
           to={workspacePath(back)}>
-          <WorkspaceIcon name="arrow" className="size-4 rotate-180" />{back ? 'Back to Apps' : 'Back to Home'}
+          {back ? 'Back to Apps' : 'Back to Home'}
         </Link>
       </div>
       {capabilities && <ul className="divide-y divide-accent/15">

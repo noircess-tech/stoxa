@@ -1,66 +1,34 @@
-import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
-import { useId, useState } from 'react'
-import { faqEntries } from '../data/faq.js'
+import { useId } from 'react'
+import { getFaqGroups } from '../data/faq.js'
 
-export default function FAQSection() {
-  const [expandedId, setExpandedId] = useState(null)
-  const accordionId = useId()
-  const reduceMotion = useReducedMotion()
+export default function FAQSection({ catalogue }) {
+  const accordion = useId()
 
   return (
-    <section
-      id="faq"
-      aria-labelledby="faq-title"
-      className="public-glass section-spacing grid gap-6 rounded-card p-[clamp(1.125rem,4.5vw,3.25rem)]
-        sm:rounded-panel lg:grid-cols-[minmax(12rem,0.42fr)_minmax(0,1fr)] lg:gap-10"
-    >
+    <section id="faq" tabIndex={-1} aria-labelledby="faq-title"
+      className="public-glass section-spacing scroll-mt-8 rounded-card p-[clamp(1.125rem,4.5vw,3.25rem)] outline-none sm:rounded-panel">
       <h2 id="faq-title" className="section-heading">Frequently asked questions</h2>
-
-      <LazyMotion features={domAnimation}>
-        <ul className="grid min-w-0 gap-3">
-          {faqEntries.map(({ id, question, answer }) => {
-            const isExpanded = expandedId === id
-            const answerId = `${accordionId}-${id}`
-
-            return (
-              <li key={id} className="public-inset rounded-card">
-                <h3>
-                  <button
-                    type="button"
-                    className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-card
-                      px-4 py-3 text-left font-semibold text-heading hover:bg-raised/40 aria-expanded:bg-panel/50
-                      sm:gap-4 sm:px-5"
-                    aria-expanded={isExpanded}
-                    aria-controls={answerId}
-                    onClick={() => setExpandedId(current => current === id ? null : id)}
-                  >
-                    <span>{question}</span>
-                    <span
-                      aria-hidden="true"
-                      className="public-raised grid size-8 shrink-0 place-items-center rounded-control text-lg leading-none"
-                    >
-                      {isExpanded ? '−' : '+'}
+      <div className="mt-6 grid gap-6 lg:grid-cols-3 lg:items-start">
+        {getFaqGroups(catalogue).map(({ id, title, entries }) => (
+          <section key={id} aria-labelledby={'faq-' + id} className="min-w-0">
+            <h3 id={'faq-' + id} className="mb-3 text-base font-semibold text-heading">{title}</h3>
+            <div className="divide-y divide-accent/25 border-y border-accent/25">
+              {entries.map(([questionId, question, answer]) => (
+                <details key={questionId} name={accordion} className="group">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-control px-1
+                    py-3 text-sm font-semibold text-heading hover:text-accent focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+                    {question}
+                    <span aria-hidden="true" className="shrink-0 text-base text-accent">
+                      <span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span>
                     </span>
-                  </button>
-                </h3>
-                <m.div
-                  id={answerId}
-                  aria-hidden={!isExpanded}
-                  inert={!isExpanded}
-                  className="overflow-hidden"
-                  initial={false}
-                  animate={{ height: isExpanded ? 'auto' : 0, opacity: isExpanded ? 1 : 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.22, ease: 'easeOut' }}
-                >
-                  <p className="max-w-[68ch] px-4 pt-2 pb-5 text-sm leading-relaxed text-body/90 sm:px-5">
-                    {answer}
-                  </p>
-                </m.div>
-              </li>
-            )
-          })}
-        </ul>
-      </LazyMotion>
+                  </summary>
+                  <p className="px-1 pb-4 text-sm leading-relaxed text-body">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </section>
   )
 }

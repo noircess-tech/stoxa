@@ -1,4 +1,5 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
+import Button from '../../../components/ui/Button.jsx'
 
 const benefits = [
   {
@@ -70,8 +71,8 @@ export default function BenefitsSection() {
       </LazyMotion>
 
       <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:flex-wrap">
-        <a className="public-action public-action-primary" href="#modules">Discover What STOXA Can Do</a>
-        <a className="public-action public-action-secondary" href="#product">Explore Solutions</a>
+        <Button href="#modules">Discover What STOXA Can Do</Button>
+        <Button variant="secondary" href="#product">Explore Solutions</Button>
       </div>
     </section>
   )

@@ -1,41 +1,116 @@
+import { m, useReducedMotion } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import { formatKes, getAnnualPriceMinor } from '../../../../../shared/onboarding/plans.mjs'
+import Button from '../../../components/ui/Button.jsx'
+import { businessModulePresentation, capacityItems, includedCapacity, tierIcons } from '../../subscriptions/data/planPresentation.js'
+const highlightedModules = {
+  STARTER: ['POINT_OF_SALE', 'INVENTORY', 'SALES', 'PROCUREMENT'],
+  GROWTH: ['CRM', 'SRM', 'WAREHOUSE', 'PRODUCT', 'PROCUREMENT'],
+  BUSINESS: ['LOGISTICS', 'HUMAN_RESOURCES', 'FINANCE', 'WAREHOUSE', 'SRM'],
+  ENTERPRISE: ['PROJECT', 'HUMAN_RESOURCES', 'LOGISTICS', 'FINANCE'],
+}
 
-export default function PricingCard({ plan, annual = false, children }) {
-  const { name, monthlyPriceMinor, includedUsers, modules, audience, capacity, moduleCodes } = plan
+function listHighlights(plan, catalogueModules) {
+  return (highlightedModules[plan.code] ?? []).flatMap(code => {
+    const [name, Icon] = businessModulePresentation[code]
+    if (!plan.moduleCodes) return plan.modules?.includes(name) ? [{ code, name, Icon }] : []
+    const module = catalogueModules?.find(item => item.code === code)
+    return module && plan.moduleCodes.includes(code) ? [{ ...module, Icon }] : []
+  }).slice(0, 4)
+}
+
+export default function PricingCard({
+  plan, annual = false, highlighted = false, catalogueModules, chooseAction, comparisonTo = '#platform-comparison', children,
+}) {
+  const { name, monthlyPriceMinor, audience, capacity } = plan
   const annualPriceMinor = plan.annualPriceMinor ?? getAnnualPriceMinor(monthlyPriceMinor)
   const priceMinor = annual ? annualPriceMinor : monthlyPriceMinor
-  const inclusions = [
-    ['Included users', capacity?.users ?? includedUsers],
-    ['Included modules', moduleCodes?.length ?? modules?.length],
-    ...(capacity ? [['Branches', capacity.branches], ['POS registers', capacity.registers],
-      ['Warehouses', capacity.warehouses ?? 'With add-on']] : []),
-  ]
+  const [currency, amount] = formatKes(priceMinor).split(' ')
   const saving = monthlyPriceMinor * 12 - annualPriceMinor
+  const TierIcon = tierIcons[plan.code]
+  const highlights = listHighlights(plan, catalogueModules)
+  const reducedMotion = useReducedMotion()
 
   return (
-    <article className="public-glass flex h-full min-w-0 flex-col rounded-card p-5 sm:p-6 lg:p-5">
-      <h3 className="text-xl leading-tight font-bold text-heading">{name}</h3>
-      <p className={'mt-1.5 text-sm leading-relaxed text-body/90' + (capacity ? ' sm:min-h-10 xl:min-h-0' : '')}>{audience}</p>
+    <m.article
+      className={'stoxa-original-theme stoxa-nav-glass flex h-full min-w-0 flex-col p-5 text-body ' +
+        'motion-safe:transition-colors hover:border-accent/70 focus-within:border-accent/70 ' +
+        (highlighted ? 'border-accent/55!' : '')}
+      whileHover={reducedMotion ? undefined : { y: -3 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+    >
+      <div className="grid size-12 place-items-center rounded-control border border-accent/30 bg-surface/55 text-accent">
+        <TierIcon size={28} strokeWidth={1.5} aria-hidden="true" />
+      </div>
+      <h3 className="mt-3 text-xl leading-tight font-semibold tracking-tight text-heading">{name}</h3>
+      <p className="mt-1 min-h-10 text-sm leading-5">{audience}</p>
 
-      <div className="mt-auto pt-5">
-        <p className="text-[clamp(1.45rem,2.35vw,2.1rem)] leading-tight font-[750] tracking-[-.04em] text-heading tabular-nums">
-          {formatKes(priceMinor)}
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-body/90">per {annual ? 'year' : 'month'} / organisation</p>
-        {capacity && annual && saving > 0 && (
-          <p className="mt-2 text-xs font-semibold text-heading">Save {formatKes(saving)} per year</p>
+      <div className="mt-4">
+        <m.p key={priceMinor} initial={reducedMotion ? false : { opacity: 0.65, y: 2 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
+          className="flex items-baseline gap-1.5 whitespace-nowrap leading-none">
+          <span className="text-xs font-semibold">{currency}</span>{' '}
+          <span className="text-[clamp(1.75rem,3vw,2.25rem)] font-semibold tracking-[-.05em] tabular-nums text-heading">{amount}</span>
+        </m.p>
+        <p className="mt-1.5 text-xs leading-4">Per {annual ? 'year' : 'month'} / organisation</p>
+        {capacity && annual && (
+          <div className="mt-1 min-h-4 text-xs leading-4">
+            {saving > 0 && <p>Save {formatKes(saving)} per year</p>}
+          </div>
         )}
+      </div>
 
-        <dl className="mt-5 divide-y divide-accent/20 border-y border-accent/30 text-sm">
-          {inclusions.map(([label, value]) => (
-            <div key={label} className="flex items-baseline justify-between gap-2 py-2">
-              <dt>{label}</dt>
-              <dd className="text-right font-semibold text-heading tabular-nums">{value}</dd>
-            </div>
-          ))}
+      {(chooseAction || children) && (
+        <div className="mt-4 space-y-2">
+          {chooseAction && (
+            <Button {...chooseAction} className="w-full">Choose {name}</Button>
+          )}
+          {children}
+        </div>
+      )}
+
+      <div className="mt-5 border-t border-accent/25 pt-4">
+        <h4 className="text-xs font-semibold text-heading">Included capacity</h4>
+        <dl className="mt-3 grid grid-cols-3 divide-x divide-accent/25 text-center">
+          {capacityItems.map(({ key, label, Icon }) => {
+            const value = includedCapacity(plan, key)
+            return (
+              <div key={key} className="flex min-w-0 flex-col items-center">
+                <dt className="order-last mt-0.5 text-xs">{label}</dt>
+                <dd className="grid justify-items-center gap-1.5">
+                  <Icon className="text-accent" size={22} strokeWidth={1.5} aria-hidden="true" />
+                  <span className="text-lg leading-5 font-semibold tabular-nums text-heading">
+                    {value ?? <><span aria-hidden="true">—</span><span className="sr-only">Not published</span></>}
+                  </span>
+                </dd>
+              </div>
+            )
+          })}
         </dl>
       </div>
-      {children}
-    </article>
+
+      {highlights.length > 0 && (
+        <div className="mt-5 border-t border-accent/25 pt-4">
+          <h4 className="text-xs font-semibold text-heading">Plan highlights</h4>
+          <ul className="mt-2.5 space-y-2 text-sm leading-snug">
+            {highlights.map(({ code, name, Icon }) => (
+              <li key={code} className="flex items-start gap-2">
+                <Icon size={18} strokeWidth={1.5} className="shrink-0 text-accent" aria-hidden="true" />
+                <span>{name}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="mt-auto pt-3">
+        <Link to={comparisonTo} preventScrollReset
+          className="inline-flex min-h-11 items-center gap-1 rounded-sm text-xs font-semibold text-body hover:text-heading hover:underline
+            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-body">
+          Explore plan capabilities
+          <span className="sr-only"> for {name}</span>
+        </Link>
+      </div>
+    </m.article>
   )
 }

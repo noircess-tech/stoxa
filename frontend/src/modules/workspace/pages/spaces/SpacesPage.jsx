@@ -1,11 +1,11 @@
 import PageHeader from '../../components/PageHeader.jsx'
-import SpacesOverview from './components/SpacesOverview.jsx'
+import WorkspaceItems from '../../components/WorkspaceItems.jsx'
 
 export default function SpacesPage() {
   return (
     <div className="space-y-7">
-      <PageHeader icon="spaces" title="Spaces" description="Bring colleagues and shared resources together around a team or initiative." />
-      <SpacesOverview />
+      <PageHeader title="Space" description="Shared spaces you can access in this organisation." />
+      <WorkspaceItems resource="spaces" />
     </div>
   )
 }

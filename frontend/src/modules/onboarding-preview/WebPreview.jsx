@@ -1,5 +1,5 @@
 import {
-  isDirectWorkspacePreview, isSitePreview, onboardingPreviewBase, previewHubPath, sitePreviewBase, workspacePreviewUrl,
+  isDirectWorkspacePreview, isSitePreview, onboardingPreviewBase, previewHubPath, sitePreviewBase,
 } from './previewConfig.js'
 
 const options = [
@@ -16,10 +16,10 @@ const options = [
     href: onboardingPreviewBase,
   },
   {
-    title: 'Organisation workspace',
-    description: 'Explore the dock, available apps, and customisation in an activated Growth workspace.',
-    action: 'Open sample workspace',
-    href: workspacePreviewUrl,
+    title: 'Interactive Demo',
+    description: 'Explore the workspace through sample organisations, roles, and subscriptions.',
+    action: 'View Demo',
+    href: import.meta.env.BASE_URL + 'demo',
   },
 ]
 

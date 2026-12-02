@@ -10,14 +10,14 @@ import { enterprisePlanCode } from '../services/subscriptionLifecycle.js'
 export function useSelectSubscription(preferredPlan, { autoStartTrial = false } = {}) {
   const { plans, loadingPlans, plansError, retryPlans, selectedPlan, choosePlan } = useSubscription()
   const { state: { organisation } } = useRegistration()
-  const { changePlan } = useSubscriptionConfiguration()
+  const { draft, changePlan } = useSubscriptionConfiguration()
   const [selection, setChoice] = useState(null)
   const [trialCheck, setTrialCheck] = useState({ checking: false, error: '' })
   const request = useRef(null)
   const navigate = useNavigate()
-  const choice = selection ?? selectedPlan?.code ?? preferredPlan?.code ?? ''
+  const choice = selection ?? selectedPlan?.code ?? draft?.planCode ?? preferredPlan?.code ?? ''
   const chosenPlan = plans.find(plan => plan.code === choice)
-  const next = withPreferredPlan(registrationPaths.billing, preferredPlan?.code)
+  const next = withPreferredPlan(registrationPaths.billing, choice || preferredPlan?.code)
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -41,7 +41,7 @@ export function useSelectSubscription(preferredPlan, { autoStartTrial = false } 
 
   function submit(event) {
     event.preventDefault()
-    if (!request.current && choosePlan(choice)) {
+    if (!request.current && choosePlan(choice, null, draft?.billingCycle)) {
       changePlan(choice)
       navigate(next)
     }
@@ -55,7 +55,7 @@ export function useSelectSubscription(preferredPlan, { autoStartTrial = false } 
     try {
       const result = await getEnterpriseTrialOffer(organisation.organisationId, controller.signal)
       if (controller.signal.aborted) return
-      if (result.eligible && choosePlan(enterprisePlanCode, result.offer)) {
+      if (result.eligible && choosePlan(enterprisePlanCode, result.offer, draft?.billingCycle)) {
         changePlan(enterprisePlanCode)
         navigate(next)
         return

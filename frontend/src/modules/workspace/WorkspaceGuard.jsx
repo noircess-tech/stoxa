@@ -11,7 +11,7 @@ import { useWorkspaceData } from './hooks/useWorkspaceData.js'
 export default function WorkspaceGuard() {
   const { organisationId } = useParams()
   const { pathname, search, hash } = useLocation()
-  const { state: { csrfToken } } = useAuth()
+  const { state: { csrfToken, account, signInSession } } = useAuth()
   const { state: { organisation } } = useRegistration()
   const allowedPreview = !isOnboardingPreview || organisation?.organisationId === organisationId
   const { workspace, status, retry } = useWorkspaceData(allowedPreview && csrfToken ? organisationId : undefined)
@@ -24,7 +24,8 @@ export default function WorkspaceGuard() {
   if (!workspace) return <WorkspaceError status={status} onRetry={status === 'forbidden' ? undefined : retry} />
 
   return (
-    <WorkspaceProvider key={organisationId} workspace={workspace} retry={retry}>
+    <WorkspaceProvider key={organisationId} workspace={workspace} retry={retry} account={account}
+      memberRole={signInSession?.organisationId === organisationId ? signInSession.role : null}>
       <Outlet />
     </WorkspaceProvider>
   )

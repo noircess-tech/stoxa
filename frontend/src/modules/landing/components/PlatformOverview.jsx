@@ -1,5 +1,5 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
-import { Link } from 'react-router-dom'
+import Button from '../../../components/ui/Button.jsx'
 import { registrationPaths } from '../../../constants/routePaths.js'
 
 const retailWorkflow = [
@@ -64,9 +64,9 @@ export default function PlatformOverview() {
         <p className="text-sm leading-relaxed text-body/90">
           Point of Sale, Inventory, and Sales are included in all four plans.
         </p>
-        <Link className="public-action public-action-primary shrink-0" to={registrationPaths.account}>
-          Get Started 
-        </Link>
+        <Button className="shrink-0" to={registrationPaths.account}>
+          Get Started
+        </Button>
       </div>
     </section>
   )

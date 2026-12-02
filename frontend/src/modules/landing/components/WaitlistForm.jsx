@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import Button from '../../../components/ui/Button.jsx'
 import { legalPaths } from '../../../constants/routePaths.js'
 import { usePublicSubmission } from '../hooks/usePublicSubmission.js'
 
@@ -20,9 +21,9 @@ export default function WaitlistForm() {
           <input className="min-h-12 w-full rounded-control border border-accent/65 bg-surface px-3 text-sm font-normal text-heading"
             name="email" type="email" autoComplete="email" maxLength={254} required />
         </label>
-        <button className="public-action public-action-primary shrink-0 cursor-pointer disabled:cursor-wait disabled:opacity-70" type="submit">
+        <Button className="shrink-0 disabled:cursor-wait" type="submit" disabled={submitting}>
           {submitting ? 'Joining…' : 'Join the Waitlist'}
-        </button>
+        </Button>
       </fieldset>
       <Link className="mt-2 inline-block text-sm text-body/90 underline underline-offset-2"
         to={legalPaths.privacy} target="_blank" rel="noreferrer">Privacy Policy</Link>

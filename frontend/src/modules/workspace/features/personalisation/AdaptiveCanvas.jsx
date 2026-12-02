@@ -1,26 +1,24 @@
-import { useAuth } from '../../../../context/AuthContext.jsx'
+import { MotionConfig } from 'framer-motion'
+import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
-import AmbientBackground from './AmbientBackground.jsx'
-import { PersonalisationContext, usePersonalisationState } from './usePersonalisation.js'
+import { PersonalisationContext, usePersonalisationState, workspacePreferenceKey } from './usePersonalisation.js'
 
 function PersonalisedWorkspace({ storageKey, children }) {
-  const personalisation = usePersonalisationState(storageKey)
-  const { background, ambient } = personalisation.preferences
+  const availableIds = new Set(useApplicationAccess().filter(app => app.canOpen).map(app => app.id))
+  const personalisation = usePersonalisationState(storageKey, availableIds)
+  const { theme, reduceMotion } = personalisation.preferences
   return (
     <PersonalisationContext.Provider value={personalisation}>
-      <div className="organisation-workspace workspace-shell relative isolate min-h-dvh bg-canvas text-body"
-        data-background={background}>
-        {ambient && <AmbientBackground />}
-        {children}
+      <div className="workspace-shell relative isolate min-h-dvh bg-canvas text-body" data-theme={theme}
+        data-reduced-motion={reduceMotion || undefined}>
+        <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>{children}</MotionConfig>
       </div>
     </PersonalisationContext.Provider>
   )
 }
 
 export default function AdaptiveCanvas({ children }) {
-  const { workspace: { organisation } } = useWorkspace()
-  const { state: { account } } = useAuth()
-  const identity = account?.email?.trim().toLowerCase() ?? ''
-  const storageKey = 'stoxa:workspace:' + JSON.stringify([organisation.id, identity])
+  const { workspace: { organisation }, account, demo } = useWorkspace()
+  const storageKey = demo ? null : workspacePreferenceKey(organisation.id, account?.email)
   return <PersonalisedWorkspace key={storageKey} storageKey={storageKey}>{children}</PersonalisedWorkspace>
 }

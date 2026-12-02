@@ -8,8 +8,16 @@
         "page": "modules/landing/pages/LandingPage.jsx"
       },
       {
+        "path": "/product",
+        "page": "modules/landing/pages/ProductPage.jsx"
+      },
+      {
+        "path": "/industries",
+        "page": "modules/landing/pages/IndustriesPage.jsx"
+      },
+      {
         "path": "/features",
-        "page": "modules/landing/pages/FeaturesPage.jsx"
+        "redirect": "/product#modules"
       },
       {
         "path": "/pricing",
@@ -22,6 +30,10 @@
       {
         "path": "/contact",
         "page": "modules/landing/pages/ContactPage.jsx"
+      },
+      {
+        "path": "/demo/*",
+        "page": "modules/interactive-demo/InteractiveDemo.jsx"
       },
       {
         "path": "/legal/terms",

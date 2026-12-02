@@ -4,7 +4,7 @@ import { trialVerificationAmountMinor } from '../services/subscriptionLifecycle.
 export const catalogueVersion = '2026-12-expansion'
 export const cycles = ['MONTHLY', 'ANNUAL']
 const warehouse = 'WAREHOUSE'
-const maxPaymentMinor = 2_147_483_647
+export const maxPaymentMinor = 2_147_483_647
 export const moduleAddonCodes = {
   'MA-01': 'SRM', 'MA-02': warehouse, 'MA-03': 'CRM',
   'MA-04': 'LOGISTICS', 'MA-05': 'HUMAN_RESOURCES', 'MA-06': 'PROJECT',
@@ -12,6 +12,7 @@ export const moduleAddonCodes = {
 export const capacityAddonKeys = {
   'CA-01': 'users', 'CA-02': 'branches', 'CA-03': 'warehouses', 'CA-04': 'registers',
 }
+export const configurableCapacityKeys = ['users', 'branches', 'registers']
 const capacityKeys = new Set(Object.values(capacityAddonKeys))
 
 export const businessModules = [
@@ -170,3 +171,5 @@ export function calculateConfiguration(catalogue, configuration) {
     baseMinor, moduleMinor, capacityMinor, subtotalMinor, taxMinor, totalMinor,
     savingsMinor: billingCycle === 'ANNUAL' ? monthlyMinor * 12 - subtotalMinor : 0, issues, gates }
 }
+
+export const defaultCatalogue = createCatalogue()
