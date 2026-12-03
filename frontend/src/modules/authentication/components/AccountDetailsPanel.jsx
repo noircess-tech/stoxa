@@ -5,18 +5,20 @@ import Card from '../../../components/ui/Card.jsx'
 import RegistrationForm from '../../../components/ui/RegistrationForm.jsx'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { validateAccountProfile } from '../validation/registerSchema.js'
+import { maximumUsernameLength, usernameHint } from '../validation/usernameSchema.js'
 import PhoneInput from './PhoneInput.jsx'
 
 const profileFields = [
   ...accountFields
     .filter(({ name }) => ['firstName', 'lastName', 'phoneNumber'].includes(name))
     .map(field => field.name === 'phoneNumber' ? { ...field, inputComponent: PhoneInput } : field),
-  { name: 'username', label: 'Username', readOnly: true, placeholder: 'No username set', hint: 'Read-only' },
+  { name: 'username', label: 'Username', maxLength: maximumUsernameLength, autoComplete: 'username', hint: usernameHint,
+    inputProps: { autoCapitalize: 'none', spellCheck: false } },
 ]
 
-export default function AccountDetailsPanel({ onUseDifferentEmail }) {
+export default function AccountDetailsPanel({ onUseDifferentEmail, initialEditing = false, className = 'mt-5' }) {
   const { state: { account, emailVerified, csrfToken }, updateAccountDetails } = useAuth()
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(initialEditing)
   const [saving, setSaving] = useState(false)
   const canSave = emailVerified && Boolean(csrfToken)
   const name = [account.firstName, account.lastName].filter(Boolean).join(' ')
@@ -33,7 +35,7 @@ export default function AccountDetailsPanel({ onUseDifferentEmail }) {
   }
 
   return (
-    <Card surface="inset" className="mt-5">
+    <Card surface="inset" className={className}>
       <div className="mb-2 flex justify-end">
         <Button variant="text" className="text-xs sm:text-sm" disabled={saving} onClick={() => setEditing(value => !value)}>
           {editing ? 'Cancel edit' : 'Edit details'}
@@ -41,7 +43,7 @@ export default function AccountDetailsPanel({ onUseDifferentEmail }) {
       </div>
       {editing && canSave ? (
         <>
-          <p className="wrap-anywhere text-sm"><span className="font-semibold">Verified sign-in email</span> · {account.email}</p>
+          <p className="wrap-anywhere text-sm"><span className="font-semibold">Verified email</span> · {account.email}</p>
           <RegistrationForm fields={profileFields} initialValues={account} validate={validateAccountProfile}
             onSubmit={save} submitLabel="Save changes" pendingLabel="Saving…" />
         </>

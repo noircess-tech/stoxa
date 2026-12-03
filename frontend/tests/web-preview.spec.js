@@ -39,11 +39,25 @@ test('preview menu opens the public website and activated sample workspace', asy
 test('sample sign-in opens the workspace through the real login form', async ({ page }) => {
   const calls = recordApiRequests(page)
   await page.goto('/preview/site/auth/login')
-  await expect(page.getByLabel('Username')).toHaveValue('amani@example.com')
+  await expect(page.getByLabel('Username')).toHaveValue('amani.mwangi')
+  await expect(page.getByLabel('Username')).toHaveAttribute('type', 'text')
+  await page.getByLabel('Username').fill('not a username')
+  await expect(page.locator('.field-error').filter({ hasText: 'Enter your username or registered email.' })).toBeVisible()
+  await page.getByLabel('Username').fill('AMANI.MWANGI')
   await page.getByLabel('Password', { exact: true }).fill('StoxaPreview1!')
   await page.getByRole('button', { name: 'Sign In', exact: true }).click()
   await expect(page).toHaveURL('/preview/site/organisations/preview-workspace/dashboard')
   await expect(page.getByRole('region', { name: 'Apps', exact: true }).getByRole('link', { name: 'Open Inventory introduction' })).toBeVisible()
+  expect(calls).toHaveLength(0)
+})
+
+test('registered email remains a sign-in fallback', async ({ page }) => {
+  const calls = recordApiRequests(page)
+  await page.goto('/preview/site/auth/login')
+  await page.getByLabel('Username').fill('AMANI@EXAMPLE.COM')
+  await page.getByLabel('Password', { exact: true }).fill('StoxaPreview1!')
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+  await expect(page).toHaveURL('/preview/site/organisations/preview-workspace/dashboard')
   expect(calls).toHaveLength(0)
 })
 

@@ -101,7 +101,7 @@ export function AuthProvider({ children }) {
       setState(current => current.accountKey === accountKey ? { ...current, account: { ...current.account, ...profile } } : current)
       return {}
     } catch (error) {
-      return { form: error.message }
+      return { [error.field === 'username' ? 'username' : 'form']: error.message }
     }
   }
 

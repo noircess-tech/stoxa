@@ -2,6 +2,8 @@ import { typeCheckFailed } from './validation.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phonePattern = /^\+?[\d ()-]+$/
+const usernamePattern = /^[a-z\d][a-z\d._-]{2,29}$/
+const usernameError = 'Enter a username with 3–30 characters that starts with a letter or number.'
 
 // Mirrors frontend/src/modules/authentication/validation/registerSchema.js
 export const minimumPasswordLength = 8
@@ -27,7 +29,7 @@ export function isEmail(value) {
 }
 
 /**
- * Client sends { firstName, lastName, email, phoneNumber, password,
+ * Client sends { username, firstName, lastName, email, phoneNumber, password,
  * termsAccepted }. Confirm password is intentionally not sent — it is a
  * client-side concern.
  *
@@ -45,7 +47,7 @@ export function parseSignup(body) {
   const password = typeof body.password === 'string' ? body.password : ''
 
   const fields = {}
-  if (!/^[a-z\d][a-z\d._-]{2,29}$/.test(username)) fields.username = 'Enter a username with 3–30 characters that starts with a letter or number.'
+  if (!usernamePattern.test(username)) fields.username = usernameError
 
   if (firstName === '' || firstName.length > 100) fields.firstName = 'Enter your first name.'
   if (lastName === '' || lastName.length > 100) fields.lastName = 'Enter your last name.'
@@ -102,34 +104,30 @@ export function parseVerification(body) {
  * the length so a huge body cannot force an expensive scrypt run.
  */
 export function parseSignIn(body) {
-  if (typeof body !== 'object' || body === null) return typeCheckFailed()
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return typeCheckFailed()
 
-  const email = text(body.email).toLowerCase()
+  const field = Object.hasOwn(body, 'username') ? 'username' : 'email'
+  const identifier = text(body[field]).toLowerCase()
   const password = typeof body.password === 'string' ? body.password : ''
-
-  if (email === '' || email.length > 254) {
-    return {
-      ok: false,
-      fields: {
-        email: 'Enter the email address you registered with, or your username.',
-        password: 'Enter your password.',
-      },
-    }
+  const fields = {}
+  if (field === 'username' && !usernamePattern.test(identifier) && !(isEmail(identifier) && identifier.length <= 254)) {
+    fields.username = 'Enter your username or registered email address.'
   }
-
-  if (password === '') {
-    return { ok: false, fields: { password: 'Enter your password.' } }
-  }
-
+  if (field === 'email' && (!identifier || identifier.length > 254)) fields.email = 'Enter your registered email address.'
+  if (!password) fields.password = 'Enter your password.'
+  if (Object.keys(fields).length) return { ok: false, fields }
   if ([...password].length > maximumPasswordLength) return typeCheckFailed()
-
-  return { ok: true, value: { email, password } }
+  return { ok: true, value: { [field]: identifier, password } }
 }
 
 export function parseProfile(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return typeCheckFailed()
   const value = { firstName: text(body.firstName), lastName: text(body.lastName), phoneNumber: text(body.phoneNumber) }
   const fields = {}
+  if (Object.hasOwn(body, 'username')) {
+    value.username = text(body.username).toLowerCase()
+    if (!usernamePattern.test(value.username)) fields.username = usernameError
+  }
   for (const field of ['firstName', 'lastName']) {
     if (!value[field] || value[field].length > 100) fields[field] = 'Enter a name of at most 100 characters.'
   }

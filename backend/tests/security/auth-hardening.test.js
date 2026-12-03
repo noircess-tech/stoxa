@@ -55,6 +55,51 @@ after(async () => {
 })
 
 describe('session material', () => {
+  it('shares one login limit between a username and its registered email', async () => {
+    await verifiedSession()
+    const account = await prisma.account.findFirstOrThrow()
+    const login = (identifier) => request(app).post('/api/auth/organisation/login')
+      .send({ ...identifier, password: 'wrong-password' })
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      assert.equal((await login({ username: account.username })).status, 401)
+      assert.equal((await login({ username: account.email })).status, 401)
+    }
+    const limited = await login({ email: account.email })
+    assert.equal(limited.status, 429)
+    assert.equal(limited.body.code, 'SIGN_IN_RATE_LIMITED')
+  })
+
+  it('sets up a legacy username, rejects duplicates and signs in only with the current username', async () => {
+    await verifiedSession()
+    const firstAccount = await prisma.account.findFirstOrThrow()
+    const second = await verifiedSession()
+    const profile = { firstName: 'Test', lastName: 'Owner', phoneNumber: validSignup.phoneNumber }
+    const update = (session, username) => request(app).post('/api/auth/organisation/profile')
+      .set('Cookie', session.cookie).set('X-CSRF-Token', session.csrfToken).send({ ...profile, username })
+    const login = (identifier) => request(app).post('/api/auth/organisation/login').send({ ...identifier, password: validSignup.password })
+
+    await prisma.account.update({ where: { id: firstAccount.id }, data: { username: null } })
+    const legacyLogin = await login({ username: firstAccount.email })
+    assert.equal(legacyLogin.status, 200)
+    const legacySession = { cookie: legacyLogin.headers['set-cookie'], csrfToken: legacyLogin.body.csrfToken }
+    const chosen = await update(legacySession, ' First.Owner ')
+    assert.equal(chosen.status, 200, JSON.stringify(chosen.body))
+    assert.equal(chosen.body.account.username, 'first.owner')
+    const duplicate = await update(second, 'FIRST.OWNER')
+    assert.equal(duplicate.status, 409)
+    assert.equal(duplicate.body.code, 'USERNAME_ALREADY_REGISTERED')
+    assert.equal((await login({ username: firstAccount.email })).status, 200)
+    const currentLogin = await login({ username: 'FIRST.OWNER' })
+    assert.equal(currentLogin.status, 200)
+    const currentSession = { cookie: currentLogin.headers['set-cookie'], csrfToken: currentLogin.body.csrfToken }
+    assert.equal((await update(currentSession, 'new.owner')).status, 200)
+    assert.equal((await login({ username: 'first.owner' })).status, 401)
+    const signedIn = await login({ username: 'new.owner' })
+    assert.equal(signedIn.status, 200, JSON.stringify(signedIn.body))
+    assert.equal(signedIn.body.account.username, 'new.owner')
+    assert.equal((await login({ email: firstAccount.email })).status, 200)
+  })
+
   it('issues a session whose token is stored only as a hash', async () => {
     const { sessionToken } = await verifiedSession()
 

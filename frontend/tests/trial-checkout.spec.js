@@ -311,7 +311,7 @@ test('previous registration steps can be reviewed without reopening account or p
 
 test('an authenticated profile update retains the saved plan and pending payment', async ({ page }) => {
   const api = await mockCheckout(page)
-  const updated = { firstName: 'Revised', lastName: 'Owner', phoneNumber: '+254712345679' }
+  const updated = { firstName: 'Revised', lastName: 'Owner', phoneNumber: '+254712345679', username: 'revised.owner' }
   await page.route('**/api/auth/organisation/profile', async route => {
     expect(route.request().method()).toBe('POST')
     expect(route.request().headers()['x-csrf-token']).toBe('test-csrf')
@@ -322,17 +322,18 @@ test('an authenticated profile update retains the saved plan and pending payment
   await startPaidCard(page)
   await completedStep(page, 'Create account').click()
   await page.getByRole('button', { name: 'Edit details', exact: true }).click()
-  await expect(page.getByText('Verified sign-in email')).toBeVisible()
+  await expect(page.getByText('Verified email', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Email address', { exact: true })).toHaveCount(0)
   const username = page.getByLabel('Username', { exact: true })
   await expect(username).toHaveValue('test.owner')
-  await expect(username).not.toBeEditable()
+  await expect(username).toBeEditable()
+  await username.fill('Revised.Owner')
   await page.getByLabel('First name', { exact: true }).fill(updated.firstName)
   await page.getByLabel('Last name', { exact: true }).fill(updated.lastName)
   await page.getByLabel('Phone number', { exact: true }).fill(updated.phoneNumber)
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('Revised Owner', { exact: true })).toBeVisible()
-  await expect(page.getByText('test.owner', { exact: true })).toBeVisible()
+  await expect(page.getByText('revised.owner', { exact: true })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Payment status', exact: true })).toBeVisible()
   await completedStep(page, 'Payment').click()

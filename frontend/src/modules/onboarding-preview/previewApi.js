@@ -128,7 +128,7 @@ export async function previewRequest(method, path, data) {
     if (method === 'GET' && path.startsWith(sampleOrganisationPath + '/')) return readWorkspacePreview(path)
     if (method === 'GET' && path === authPath + '/session') return new Response(null, { status: 401 })
     if (method === 'POST' && path === authPath + '/login') {
-      return data.email.toLowerCase() === sampleAccount.email && data.password === demoPassword
+      return [sampleAccount.username, sampleAccount.email].includes(data.username?.toLowerCase()) && data.password === demoPassword
         ? sampleSession() : new Response(null, { status: 401 })
     }
     if (method === 'POST' && path.startsWith(recoveryPath)) {

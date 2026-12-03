@@ -2,6 +2,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js'
 import { parseOrThrow } from './validation.js'
 import { parseSignup, parseChallengeId, parseVerification, parseSignIn, parseProfile } from './auth.validation.js'
 import * as service from './auth.service.js'
+import { findAccountForSignIn } from './auth.repository.js'
 import { setSessionCookie } from './session.cookie.js'
 import { csrfTokenFor } from '../../middleware/csrf.js'
 
@@ -37,9 +38,15 @@ export const verify = asyncHandler(async (request, response) => {
  * for the browser, and the token plus CSRF value in the body for the mobile
  * client. Keeping the shapes identical means the client has one session model.
  */
-export const signIn = asyncHandler(async (request, response) => {
+export const prepareSignIn = asyncHandler(async (request, response, next) => {
   const input = parseOrThrow(parseSignIn(request.body))
-  const { body, sessionToken, sessionExpiresAt } = await service.signIn(input)
+  response.locals.signIn = { input, account: await findAccountForSignIn(input) }
+  next()
+})
+
+export const signIn = asyncHandler(async (request, response) => {
+  const { input, account } = response.locals.signIn
+  const { body, sessionToken, sessionExpiresAt } = await service.signIn(input, account)
 
   setSessionCookie(response, sessionToken, sessionExpiresAt)
 
