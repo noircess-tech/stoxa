@@ -248,7 +248,7 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
               </AnimatePresence>
             </LazyMotion>
             {loadingQuote && <p className="flex items-center gap-2 text-sm" role="status"><Spinner label={null} /> Checking amount and payment methods…</p>}
-            {unavailable && <p className="text-sm text-body">No payment methods are available for this amount.</p>}
+            {unavailable && <p className="text-sm text-body">No payment methods are currently available for this checkout. Review the reasons above or check again.</p>}
             {quote && selectedMethod && !method && !unavailable &&
               <p role="status" className="text-sm">Your previous payment method is unavailable for this amount. Choose another method.</p>}
           </div>
