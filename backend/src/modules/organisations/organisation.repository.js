@@ -16,11 +16,11 @@ export async function createOrganisationWithOwner(accountId, details, audit) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${accountId}, 0))::text`
     const owned = await tx.organisationMembership.findFirst({
       where: { accountId, role: 'OWNER', status: 'ACTIVE' },
-      select: { role: true, status: true, organisation: { select: { id: true, name: true, onboarding: true } } },
+      select: { id: true, publicId: true, role: true, status: true, organisation: { select: { id: true, publicId: true, tenantId: true, name: true, onboarding: true } } },
     })
     if (owned) {
       if (owned.organisation.name !== details.name) throw conflict('ORGANISATION_ALREADY_EXISTS', 'Resume your existing organisation.')
-      return { organisation: { id: owned.organisation.id }, membership: owned, onboarding: owned.organisation.onboarding }
+      return { organisation: owned.organisation, membership: owned, onboarding: owned.organisation.onboarding }
     }
     const organisation = await tx.organisation.create({
       data: {
@@ -35,7 +35,7 @@ export async function createOrganisationWithOwner(accountId, details, audit) {
         taxIdentificationNumber: details.taxIdentificationNumber,
         defaultCurrency: 'KES',
       },
-      select: { id: true },
+      select: { id: true, publicId: true, tenantId: true },
     })
 
     const membership = await tx.organisationMembership.create({
@@ -45,7 +45,7 @@ export async function createOrganisationWithOwner(accountId, details, audit) {
         role: 'OWNER',
         status: 'ACTIVE',
       },
-      select: { id: true, role: true, status: true },
+      select: { id: true, publicId: true, role: true, status: true },
     })
 
     const onboarding = await tx.onboardingProgress.create({
@@ -69,7 +69,7 @@ export async function createOrganisationWithOwner(accountId, details, audit) {
 export function findMembership(organisationId, accountId) {
   return prisma.organisationMembership.findUnique({
     where: { organisationId_accountId: { organisationId, accountId } },
-    select: { id: true, role: true, status: true },
+    select: { id: true, publicId: true, role: true, status: true },
   })
 }
 
@@ -247,6 +247,8 @@ export function findWorkspace(organisationId) {
     where: { id: organisationId },
     select: {
       id: true,
+      publicId: true,
+      tenantId: true,
       name: true,
       type: true,
       industry: true,

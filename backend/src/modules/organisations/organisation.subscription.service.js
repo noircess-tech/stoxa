@@ -209,6 +209,8 @@ export async function getWorkspace(organisationId, role) {
   return {
     organisation: {
       id: workspace.id,
+      publicId: workspace.publicId,
+      tenantId: workspace.tenantId,
       name: workspace.name,
       type: workspace.type,
       industry: workspace.industry,

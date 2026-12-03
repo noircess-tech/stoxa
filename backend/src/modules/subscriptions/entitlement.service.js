@@ -44,10 +44,10 @@ export async function addEntitledMember(organisationId, accountId) {
   return prisma.$transaction(async tx => {
     await lockBilling(tx, organisationId)
     const existing = await tx.organisationMembership.findUnique({ where: { organisationId_accountId: { organisationId, accountId } } })
-    if (existing) return { id: existing.id, role: existing.role, status: existing.status }
+    if (existing) return { id: existing.id, publicId: existing.publicId, role: existing.role, status: existing.status }
     const account = await tx.account.findUnique({ where: { id: accountId } })
     if (!account?.emailVerifiedAt || account.status !== 'ACTIVE') throw conflict('INVALID_MEMBER', 'A verified active account is required.')
     await assertEntitlement(tx, organisationId, { capacity: 'users' })
-    return tx.organisationMembership.create({ data: { organisationId, accountId, role: 'STAFF', status: 'PENDING' }, select: { id: true, role: true, status: true } })
+    return tx.organisationMembership.create({ data: { organisationId, accountId, role: 'STAFF', status: 'PENDING' }, select: { id: true, publicId: true, role: true, status: true } })
   })
 }

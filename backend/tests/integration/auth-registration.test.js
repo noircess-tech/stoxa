@@ -55,7 +55,7 @@ describe('POST /api/auth/organisation/signup', () => {
     const response = await request(app).post('/api/auth/organisation/signup').send({ ...validSignup, email })
 
     assert.equal(response.status, 202)
-    assert.match(response.body.challengeId, /^[a-z0-9]{20,}$/)
+    assert.match(response.body.challengeId, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     assert.equal(response.body.nextStep, 'VERIFY_EMAIL')
     assert.ok(!Number.isNaN(Date.parse(response.body.expiresAt)))
   })
