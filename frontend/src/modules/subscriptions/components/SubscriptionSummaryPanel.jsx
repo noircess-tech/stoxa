@@ -8,6 +8,7 @@ export default function SubscriptionSummaryPanel({
   quote,
   primaryAction,
   onReset,
+  resetLabel = 'Reset configuration',
   resetDisabled = false,
   footerNote,
   extraContent,
@@ -43,7 +44,8 @@ export default function SubscriptionSummaryPanel({
 
       <dl
         aria-label="Configured capacity"
-        className="grid grid-cols-3 divide-x divide-accent/20 border-b border-accent/20 py-4 text-center"
+        className={`grid ${capacities.length === 1 ? 'w-fit' : capacities.length === 4 ? 'grid-cols-2 gap-y-3 sm:grid-cols-4' : 'grid-cols-3'}
+          divide-x divide-accent/20 border-b border-accent/20 py-4 text-center`}
       >
         {capacities.map(({ key, label, Icon, total, additional }) => (
           <div key={key} className="flex min-w-0 flex-col items-center px-1.5">
@@ -104,7 +106,7 @@ export default function SubscriptionSummaryPanel({
               <span className="font-semibold text-heading tabular-nums">{formatKes(trial.subscriptionTodayMinor)}</span>
             </div>
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="text-body">Card verification charge</span>
+              <span className="text-body">Payment-method verification charge</span>
               <span className="font-semibold text-heading tabular-nums">{formatKes(trial.verificationMinor)}</span>
             </div>
             <div className="border-t border-accent/20 pt-3">
@@ -182,7 +184,7 @@ export default function SubscriptionSummaryPanel({
               className="w-full text-xs sm:text-sm"
             >
               <RotateCcw size={15} strokeWidth={1.5} aria-hidden="true" />
-              Reset configuration
+              {resetLabel}
             </Button>
           )}
         </div>

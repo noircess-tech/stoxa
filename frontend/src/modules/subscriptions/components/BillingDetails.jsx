@@ -68,7 +68,7 @@ export default function BillingDetails({ subscription, csrfToken, organisationId
   const notices = Array.isArray(subscription.notices) ? subscription.notices.filter(item =>
     typeof item?.id === 'string' && Object.hasOwn(billingEventLabels, item.type) && validDate(item.at),
   ) : []
-  const managed = subscription.arrangement === arrangements.trial || subscription.arrangement === arrangements.complimentary
+  const managed = subscription.arrangement === arrangements.trial && subscription.billingManagement
 
   if (!subscription.billingManagement && !rows.length && !actions.length && !history && !notices.length && !managed) return null
 
@@ -144,6 +144,7 @@ export default function BillingDetails({ subscription, csrfToken, organisationId
       <Modal open={Boolean(action)} title={billingActionLabels[action] ?? 'Manage billing'}
         onClose={() => { if (!pending) setAction(null) }}>
         <p className="text-sm">Confirm this request for {subscription.planName}.</p>
+        {action === 'CANCEL_RENEWAL' && <p className="mt-2 text-sm">This cancels unpaid renewal invoices and stops automatic renewal. You can request a manual renewal when eligible.</p>}
         <ErrorMessage className="mt-3">{error}</ErrorMessage>
         <Button className="mt-4" onClick={confirm} disabled={pending || !csrfToken}>{pending ? 'Submitting…' : 'Confirm'}</Button>
       </Modal>

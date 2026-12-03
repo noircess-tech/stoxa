@@ -20,7 +20,8 @@ function listHighlights(plan, catalogueModules) {
 }
 
 export default function PricingCard({
-  plan, annual = false, highlighted = false, catalogueModules, chooseAction, comparisonTo = '#platform-comparison', children,
+  plan, annual = false, highlighted = false, taxMode, catalogueModules, chooseAction, comparisonTo = '#platform-comparison',
+  selection, children,
 }) {
   const { name, monthlyPriceMinor, audience, capacity } = plan
   const annualPriceMinor = plan.annualPriceMinor ?? getAnnualPriceMinor(monthlyPriceMinor)
@@ -29,13 +30,15 @@ export default function PricingCard({
   const saving = monthlyPriceMinor * 12 - annualPriceMinor
   const TierIcon = tierIcons[plan.code]
   const highlights = listHighlights(plan, catalogueModules)
+  const includedModules = selection ? catalogueModules?.filter(module => plan.moduleCodes?.includes(module.code)) ?? [] : []
+  const capacities = capacityItems.filter(({ key }) => Number.isSafeInteger(includedCapacity(plan, key)))
   const reducedMotion = useReducedMotion()
 
   return (
     <m.article
       className={'stoxa-original-theme stoxa-nav-glass flex h-full min-w-0 flex-col p-5 text-body ' +
         'motion-safe:transition-colors hover:border-accent/70 focus-within:border-accent/70 ' +
-        (highlighted ? 'border-accent/55!' : '')}
+        (selection?.selected ? 'border-accent! ring-1 ring-accent/65' : highlighted ? 'border-accent/55!' : '')}
       whileHover={reducedMotion ? undefined : { y: -3 }}
       transition={{ duration: 0.18, ease: 'easeOut' }}
     >
@@ -43,7 +46,7 @@ export default function PricingCard({
         <TierIcon size={28} strokeWidth={1.5} aria-hidden="true" />
       </div>
       <h3 className="mt-3 text-xl leading-tight font-semibold tracking-tight text-heading">{name}</h3>
-      <p className="mt-1 min-h-10 text-sm leading-5">{audience}</p>
+      <p className="mt-1 min-h-10 text-sm leading-5">{audience ?? plan.description}</p>
 
       <div className="mt-4">
         <m.p key={priceMinor} initial={reducedMotion ? false : { opacity: 0.65, y: 2 }} animate={{ opacity: 1, y: 0 }}
@@ -53,6 +56,7 @@ export default function PricingCard({
           <span className="text-[clamp(1.75rem,3vw,2.25rem)] font-semibold tracking-[-.05em] tabular-nums text-heading">{amount}</span>
         </m.p>
         <p className="mt-1.5 text-xs leading-4">Per {annual ? 'year' : 'month'} / organisation</p>
+        {taxMode && <p className="mt-1 text-xs">{taxMode === 'INCLUSIVE' ? 'Tax included' : 'Before tax'}</p>}
         {capacity && annual && (
           <div className="mt-1 min-h-4 text-xs leading-4">
             {saving > 0 && <p>Save {formatKes(saving)} per year</p>}
@@ -60,19 +64,27 @@ export default function PricingCard({
         )}
       </div>
 
-      {(chooseAction || children) && (
+      {(chooseAction || selection || children) && (
         <div className="mt-4 space-y-2">
           {chooseAction && (
             <Button {...chooseAction} className="w-full">Choose {name}</Button>
           )}
+          {selection && <label className={`public-action relative w-full ${selection.selected ? 'public-action-primary' : 'public-action-outline'}
+            has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent
+            ${selection.disabled ? 'opacity-60' : 'cursor-pointer'}`}>
+            <input type="radio" name="plan" value={plan.code} aria-label={name} checked={selection.selected}
+              disabled={selection.disabled} onChange={() => selection.onSelect(plan.code)}
+              className="absolute inset-0 m-0 size-full cursor-pointer opacity-0 disabled:cursor-default" />
+            {selection.unavailable ? 'Unavailable for checkout' : selection.selected ? 'Selected' : `Choose ${name}`}
+          </label>}
           {children}
         </div>
       )}
 
       <div className="mt-5 border-t border-accent/25 pt-4">
         <h4 className="text-xs font-semibold text-heading">Included capacity</h4>
-        <dl className="mt-3 grid grid-cols-3 divide-x divide-accent/25 text-center">
-          {capacityItems.map(({ key, label, Icon }) => {
+        <dl className={`mt-3 grid divide-x divide-accent/25 text-center ${capacities.length > 1 ? 'grid-cols-3' : 'w-fit'}`}>
+          {capacities.map(({ key, label, Icon }) => {
             const value = includedCapacity(plan, key)
             return (
               <div key={key} className="flex min-w-0 flex-col items-center">
@@ -80,7 +92,7 @@ export default function PricingCard({
                 <dd className="grid justify-items-center gap-1.5">
                   <Icon className="text-accent" size={22} strokeWidth={1.5} aria-hidden="true" />
                   <span className="text-lg leading-5 font-semibold tabular-nums text-heading">
-                    {value ?? <><span aria-hidden="true">—</span><span className="sr-only">Not published</span></>}
+                    {value}
                   </span>
                 </dd>
               </div>
@@ -104,12 +116,17 @@ export default function PricingCard({
       )}
 
       <div className="mt-auto pt-3">
-        <Link to={comparisonTo} preventScrollReset
+        {selection ? includedModules.length > 0 && <details className="text-xs">
+          <summary className="flex min-h-11 cursor-pointer items-center rounded-sm font-semibold text-body hover:text-heading">
+            Included modules ({includedModules.length})
+          </summary>
+          <ul className="space-y-1 pb-2 text-sm">{includedModules.map(module => <li key={module.code}>{module.name}</li>)}</ul>
+        </details> : <Link to={comparisonTo} preventScrollReset
           className="inline-flex min-h-11 items-center gap-1 rounded-sm text-xs font-semibold text-body hover:text-heading hover:underline
             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-body">
           Explore plan capabilities
           <span className="sr-only"> for {name}</span>
-        </Link>
+        </Link>}
       </div>
     </m.article>
   )

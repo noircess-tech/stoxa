@@ -14,7 +14,10 @@ it('normalizes and validates the actual frontend username rules', () => {
 })
 it('allows only profile fields and never changes identity, status or credentials', () => {
   const parsed = parseProfile({ ...signup, firstName: ' Updated ', status: 'ACTIVE', accountId: 'victim' })
-  assert.deepEqual(parsed.value, { firstName: 'Updated', lastName: 'Last', phoneNumber: '+254700000000' })
+  assert.deepEqual(parsed.value, { firstName: 'Updated', lastName: 'Last', phoneNumber: '+254700000000', username: 'mixed.name' })
+  assert.ok(parseProfile({ ...signup, username: 'not an identifier' }).fields.username)
+  const legacyProfile = { firstName: signup.firstName, lastName: signup.lastName, phoneNumber: signup.phoneNumber }
+  assert.equal(Object.hasOwn(parseProfile(legacyProfile).value, 'username'), false)
   for (const field of ['firstName', 'lastName', 'phoneNumber']) assert.equal(parseProfile({ ...signup, [field]: '' }).ok, false)
 })
 it('presents username and tolerates nullable legacy usernames', () => {

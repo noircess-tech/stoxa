@@ -5,7 +5,7 @@ import StepNavigation from '../navigation/StepNavigation.jsx'
 import Button from './Button.jsx'
 import Input from './Input.jsx'
 
-export default function RegistrationForm({ fields, initialValues = {}, terms: Terms, renderFields, backTo, submitLabel,
+export default function RegistrationForm({ fields, initialValues = {}, terms: Terms, renderFields, backTo, submitLabel, submitClassName,
   pendingLabel = 'Submitting…', validate, onSubmit }) {
   const [values, setValues] = useState(initialValues)
   const [submitErrors, setSubmitErrors] = useState({})
@@ -59,7 +59,7 @@ export default function RegistrationForm({ fields, initialValues = {}, terms: Te
         {controlProps => (
           <Control {...field.inputProps} {...controlProps} name={field.name} type={field.type}
             value={values[field.name] ?? ''} placeholder={field.placeholder} autoComplete={field.autoComplete}
-            maxLength={field.maxLength} readOnly={submitting} required={!field.optional}
+            maxLength={field.maxLength} readOnly={submitting || field.readOnly} required={!field.optional && !field.readOnly}
             onChange={event => change(field.name, event.target.value)} />
         )}
       </FormField>
@@ -73,7 +73,7 @@ export default function RegistrationForm({ fields, initialValues = {}, terms: Te
         onChange={checked => change('termsAccepted', checked)} />}
       <FormError>{submitErrors.form}</FormError>
       <StepNavigation backTo={backTo}>
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={submitting} className={submitClassName}>
           {submitting ? pendingLabel : submitLabel}
         </Button>
       </StepNavigation>

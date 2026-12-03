@@ -364,3 +364,33 @@ it('explicit owner manual renewal after opting out never restores automatic cons
   assert.ok((await prisma.billingAuthorization.findUnique({ where: { organisationId: f.org.id } })).revokedAt)
   assert.ok((await prisma.subscription.findUnique({ where: { id: f.sub.id } })).renewalCancelledAt)
 })
+
+it('returns a readable saved billing selection on first save and retry without workspace-only owner projection', async () => {
+  const { setSubscription, getSubscription } = await import('../../src/modules/organisations/organisation.subscription.service.js')
+  const f = await fixture({ status: 'PENDING_PAYMENT', currentPeriodEnd: null })
+  const previous = process.env.ENTERPRISE_TRIAL_ENABLED
+  process.env.ENTERPRISE_TRIAL_ENABLED = 'true'
+  try {
+    const { trialOffer } = await import('../../src/modules/subscriptions/trial.catalogue.js')
+    for (const selection of [
+      { planCode: 'ENTERPRISE', billingCycle: 'MONTHLY', arrangement: 'PAID' },
+      { planCode: 'ENTERPRISE', billingCycle: 'MONTHLY', arrangement: 'ENTERPRISE_TRIAL', offerId: trialOffer().offerId },
+    ]) {
+      for (let retry = 0; retry < 2; retry++) {
+        const saved = await setSubscription(f.org.id, selection)
+        assert.equal(saved.organisationId, f.org.id)
+        assert.equal(saved.plan.code, 'ENTERPRISE')
+        assert.equal(saved.billingCycle, 'MONTHLY')
+        assert.equal(saved.status, 'PENDING_PAYMENT')
+        assert.equal(saved.arrangement, selection.arrangement === 'PAID' ? 'PAID' : 'TRIAL_PENDING')
+        assert.equal(saved.onboarding.nextStep, 'COMPLETE_PAYMENT')
+        const restored = await getSubscription(f.org.id)
+        assert.equal(restored.subscription.arrangement, saved.arrangement)
+        assert.equal(restored.subscription.lifecycle.accessGranted, false)
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env.ENTERPRISE_TRIAL_ENABLED
+    else process.env.ENTERPRISE_TRIAL_ENABLED = previous
+  }
+})

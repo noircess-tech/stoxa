@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
-  accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, productModulesPath, publicPaths, registrationPaths,
+  accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationDashboardPath, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, productModulesPath, publicPaths, registrationPaths, renewalReturnRoute,
   registrationStepFor, webRegistrationSteps, withPreferredPlan,
 } from './constants/routePaths.js'
 import Button from './components/ui/Button.jsx'
@@ -178,6 +178,7 @@ function AppRoutes() {
       <Route path={organisationWorkspaceRoute} element={
         <Suspense fallback={<WorkspaceLoading />}><OrganisationWorkspace /></Suspense>
       } />
+      {!isOnboardingPreview && <Route path={renewalReturnRoute} element={<RenewalReturn />} />}
       <Route element={<OrganisationLayout />}>
         {!isOnboardingPreview && <Route path={accountPaths.sessions} element={<SessionsPage />} />}
         <Route path={accountPaths.subscription} element={<SubscriptionDetailsPage />} />
@@ -190,6 +191,11 @@ function AppRoutes() {
       </Route>
     </Routes>
   )
+}
+
+function RenewalReturn() {
+  const { organisationId } = useParams()
+  return <Navigate to={organisationDashboardPath(organisationId) + '/subscription'} replace />
 }
 
 function OrganisationPreviewGuard({ children }) {

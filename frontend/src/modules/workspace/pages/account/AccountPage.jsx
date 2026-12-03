@@ -1,5 +1,7 @@
 import Button from '../../../../components/ui/Button.jsx'
 import { contactFaqPath, publicPaths } from '../../../../constants/routePaths.js'
+import { useAuth } from '../../../../context/AuthContext.jsx'
+import AccountDetailsPanel from '../../../authentication/components/AccountDetailsPanel.jsx'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
 import SignOutButton from '../../../sessions/components/SignOutButton.jsx'
 import PageHeader from '../../components/PageHeader.jsx'
@@ -12,9 +14,10 @@ import { accountName } from '../../utils/greeting.js'
 
 export default function AccountPage() {
   const { account, demo } = useWorkspace()
+  const { state: auth } = useAuth()
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
-  const details = [['Name', accountName(account)], ['Sign-in email', account?.email], ['Phone', account?.phoneNumber]]
+  const details = [['Name', accountName(account)], ['Username', account?.username], ['Email', account?.email], ['Phone', account?.phoneNumber]]
     .filter(([, value]) => value)
   const assignment = [['Organisation', membership.organisation], ['Role', membership.role],
     ['Department', membership.department], ['Branch', membership.branch]].filter(([, value]) => typeof value === 'string' && value.trim())
@@ -25,12 +28,14 @@ export default function AccountPage() {
         'Manage your workspace preferences and review your profile and security.'} />
       <section className="workspace-frame max-w-2xl space-y-4 rounded-panel p-5 sm:p-7">
         <h2 className="text-xl font-semibold text-heading">Profile</h2>
-        <dl className="space-y-3">
+        {!demo && !isOnboardingPreview && auth.account && auth.emailVerified
+          ? <AccountDetailsPanel className="mt-0" />
+          : <dl className="space-y-3">
           {details.map(([label, value]) => <div key={label} className="grid gap-1 sm:grid-cols-[11rem_1fr]">
             <dt className="text-sm">{label}</dt>
             <dd className="text-sm wrap-anywhere font-semibold text-heading">{value}</dd>
           </div>)}
-        </dl>
+        </dl>}
       </section>
       <section className="workspace-frame max-w-2xl space-y-4 rounded-panel p-5 sm:p-7">
         <h2 className="text-xl font-semibold text-heading">Membership</h2>

@@ -1,28 +1,53 @@
-import { annualDiscountPercent, getAnnualPriceMinor } from '../../../../../shared/onboarding/plans.mjs'
-import { capacityItems, tierIcons } from '../data/planPresentation.js'
+import { getAnnualPriceMinor, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
+import { businessModulePresentation, capacityItems, tierIcons } from '../data/planPresentation.js'
 import {
+  businessModules,
   calculateConfiguration,
   configurableCapacityKeys,
   cycles,
-  defaultCatalogue,
   emptyConfiguration,
   maxPaymentMinor,
-  priceFor,
   reconcileConfiguration,
 } from '../data/subscriptionConfiguration.js'
 import { trialMonths, trialVerificationAmountMinor } from './subscriptionLifecycle.js'
+import { getSubscriptionPrice } from '../utils/pricingFormatter.js'
 
 export const billingCycleOptions = [
   { value: 'MONTHLY', label: 'Monthly', period: 'month', shortPeriod: 'mo' },
-  { value: 'ANNUAL', label: 'Annual', period: 'year', shortPeriod: 'yr', badge: `Save ${annualDiscountPercent}%` },
+  { value: 'ANNUAL', label: 'Annual', period: 'year', shortPeriod: 'yr' },
 ]
 
 export function getBillingCycleMeta(billingCycle) {
   return billingCycleOptions.find(option => option.value === billingCycle) ?? billingCycleOptions[0]
 }
 
-export function resolveCatalogue(remoteCatalogue) {
-  return remoteCatalogue?.enabled ? remoteCatalogue : defaultCatalogue
+export function publishedCatalogue(plans, trialVerificationAmountMinor) {
+  if (!plans.length) return null
+  const moduleNames = new Map(plans.flatMap(plan => plan.moduleCodes.map((code, index) => [code, plan.modules[index]])))
+  return {
+    enabled: false,
+    trialVerificationAmountMinor,
+    plans: plans.map(plan => ({ ...plan,
+      audience: previewPlans.find(item => item.code === plan.code)?.audience,
+      annualPriceMinor: getSubscriptionPrice(plan.monthlyPriceMinor, 'ANNUAL', plan.annualDiscountBps).totalMinor,
+      capacity: { users: plan.includedUsers },
+    })),
+    modules: businessModules.map(module => ({ ...module, name: moduleNames.get(module.code) ?? module.name })),
+    moduleAddons: [],
+    capacityAddons: [],
+    tax: { mode: null, rateBps: null },
+  }
+}
+
+export function commonAnnualDiscount(plans) {
+  const discount = plans[0]?.annualDiscountBps
+  return discount > 0 && plans.every(plan => plan.annualDiscountBps === discount) ? discount / 100 : null
+}
+
+export function canPurchasePlan(catalogue, code, billingCycle) {
+  if (!catalogue?.enabled) return true
+  const { issues, gates } = calculateConfiguration(catalogue, emptyConfiguration(code, billingCycle))
+  return issues.length === 0 && gates?.length === 0
 }
 
 export function getCapacitySliderBounds(included, currentTotal, unitMinor = 20000) {
@@ -56,13 +81,10 @@ export function switchPlanPreservingCapacity(catalogue, currentConfig, nextPlanC
 }
 
 export function updateTotalCapacity(catalogue, currentConfig, key, nextTotal) {
-  if (!configurableCapacityKeys.includes(key)) return currentConfig
-  const plan = catalogue.plans.find(item => item.code === currentConfig?.planCode)
-  if (!plan) return currentConfig
-
-  const included = plan.capacity?.[key] ?? 0
-  const addon = catalogue.capacityAddons?.find(item => item.key === key)
-  const unitMinor = addon ? priceFor(addon, currentConfig.billingCycle) : 20000
+  const { capacityLines, moduleCodes } = calculateConfiguration(catalogue, currentConfig)
+  const line = capacityLines?.find(item => item.key === key)
+  if (!Number.isSafeInteger(line?.included) || (line.requiresModule && !moduleCodes.includes(line.requiresModule))) return currentConfig
+  const { included, unitMinor } = line
   const { max } = getCapacitySliderBounds(included, included, unitMinor)
   const parsed = typeof nextTotal === 'number' ? nextTotal : Number(nextTotal)
   if (!Number.isFinite(parsed)) return currentConfig
@@ -94,27 +116,27 @@ export function hasAdditionalCapacity(configuration) {
   return configurableCapacityKeys.some(key => (configuration?.capacity?.[key] ?? 0) > 0)
 }
 
-export function buildSubscriptionSummary(catalogue, configuration, { trial = false } = {}) {
-  const safeCatalogue = resolveCatalogue(catalogue)
+export function buildSubscriptionSummary(safeCatalogue, configuration, { trial = false, includeWarehouses = false } = {}) {
   const safeConfig = reconcileConfiguration(safeCatalogue, configuration ?? emptyConfiguration())
   const plan = safeCatalogue.plans.find(item => item.code === safeConfig.planCode) ?? safeCatalogue.plans[0]
   const calculation = calculateConfiguration(safeCatalogue, safeConfig)
   const cycleMeta = getBillingCycleMeta(safeConfig.billingCycle)
   const TierIcon = tierIcons[plan.code]
 
-  const capacities = capacityItems.map(({ key, label, Icon }) => {
+  const items = includeWarehouses ? [...capacityItems,
+    { key: 'warehouses', label: 'Warehouses', Icon: businessModulePresentation.WAREHOUSE[1] }] : capacityItems
+  const capacities = items.flatMap(({ key, label, Icon }) => {
     const line = calculation.capacityLines?.find(item => item.key === key)
-    const included = line?.included ?? plan.capacity?.[key] ?? 0
+    if (line?.requiresModule && !calculation.moduleCodes.includes(line.requiresModule)) return []
+    const included = line ? line.included : plan.capacity?.[key]
+    if (!Number.isSafeInteger(included)) return []
     const additional = line?.quantity ?? 0
     const total = line?.final ?? included + additional
-    const unitMinor = line?.unitMinor ?? priceFor(
-      safeCatalogue.capacityAddons.find(addon => addon.key === key) ?? { monthlyPriceMinor: 0, annualPriceMinor: 0 },
-      safeConfig.billingCycle,
-    )
+    const unitMinor = line?.unitMinor ?? 0
     const amountMinor = line?.amountMinor ?? additional * unitMinor
     const bounds = getCapacitySliderBounds(included, total, unitMinor)
 
-    return {
+    return [{
       key,
       label,
       Icon,
@@ -124,7 +146,7 @@ export function buildSubscriptionSummary(catalogue, configuration, { trial = fal
       unitMinor,
       amountMinor,
       ...bounds,
-    }
+    }]
   })
 
   const annualBaseFullMinor = plan.monthlyPriceMinor * 12

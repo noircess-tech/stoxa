@@ -25,6 +25,9 @@ export default function SubscriptionDetailsPage() {
 export function SubscriptionDetails({ organisationId, workspace, status, retry }) {
   const { state: { csrfToken } } = useAuth()
   const subscription = workspace?.subscription
+  const active = hasSubscriptionAccess(subscription)
+  const capacity = [['Branches', subscription?.capacity?.branches], ['Registers', subscription?.capacity?.registers],
+    ['Warehouses', subscription?.capacity?.warehouses]].filter(([, limit]) => Number.isSafeInteger(limit) && limit >= 0)
 
   if (!csrfToken) return <Navigate to={publicPaths.signIn} replace state={{ returnTo: { pathname: accountPaths.subscription } }} />
 
@@ -53,6 +56,9 @@ export function SubscriptionDetails({ organisationId, workspace, status, retry }
                 <div><dt>Billing cycle</dt><dd className="font-semibold text-heading">
                   {subscription.arrangement === arrangements.complimentary ? 'Complimentary' : subscription.billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'}</dd></div>
                 <div><dt>Included seats</dt><dd className="font-semibold text-heading"><UserSeatIndicator users={subscription.includedUsers} /></dd></div>
+                {active && capacity.map(([label, limit]) => (
+                  <div key={label}><dt>{label}</dt><dd className="font-semibold text-heading">{limit}</dd></div>
+                ))}
               </dl>
             </Card>
             <RenewalDateCard renewsAt={subscription.renewsAt} />
@@ -60,7 +66,7 @@ export function SubscriptionDetails({ organisationId, workspace, status, retry }
           <BillingDetails subscription={subscription} csrfToken={csrfToken} organisationId={organisationId} refresh={retry} />
           <section className="mt-8" aria-labelledby="account-module-access">
             <h2 id="account-module-access" className="text-xl font-bold text-heading">Included modules</h2>
-            <ModuleEntitlements active={hasSubscriptionAccess(subscription)} moduleCodes={subscription.moduleCodes} />
+            <ModuleEntitlements active={active} moduleCodes={subscription.moduleCodes} />
           </section>
         </>
       )}

@@ -105,8 +105,6 @@ export async function setSubscription(organisationId, selection) {
   return {
     organisationId,
     ...present(plan, subscription.billingCycle, subscription.status),
-    lifecycle: await billingProjection(organisationId, (await repository.findWorkspace(organisationId))?.subscription, owner),
-    ...(owner ? { billing: await billingHistory(organisationId) } : {}),
     /**
      * The arrangement is returned so the client can confirm what was stored.
      *

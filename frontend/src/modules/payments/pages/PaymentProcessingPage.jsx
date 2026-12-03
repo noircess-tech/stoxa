@@ -91,7 +91,7 @@ export default function PaymentProcessingPage() {
               <dd className="font-semibold text-heading">{payment.planName ?? selectedPlan?.name}</dd>
             </div>}
             <div>
-              <dt className="text-sm">{trial ? 'Card verification charge' : 'Amount'}</dt>
+              <dt className="text-sm">{trial ? 'Verification charge' : 'Amount'}</dt>
               <dd className="font-semibold text-heading">
                 {trial ? formatKes(trial.verificationAmountMinor) : formatKes(payment.amountMinor)}
               </dd>
@@ -106,7 +106,7 @@ export default function PaymentProcessingPage() {
               <dd className="font-semibold text-heading">{paymentDate.format(new Date(payment.createdAt))}</dd>
             </div>}
           </dl>
-          {pending && (!trial || trial.verificationStatus === 'AWAITING_CHECKOUT') &&
+          {pending && (!trial || ['AWAITING_CHECKOUT', 'PENDING'].includes(trial.verificationStatus)) &&
             <PaymentPendingPage payment={payment} preview={isOnboardingPreview} onPaymentUpdate={checkAgain} statusChecking={checking || Boolean(error)} />}
           {failed && <PaymentFailedPage expired={expired} cancelled={payment.status === paymentStatuses.cancelled} />}
           {!trial && payment.status === paymentStatuses.processing && (

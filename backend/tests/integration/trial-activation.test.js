@@ -45,8 +45,8 @@ describe('trial activation', () => {
   it('fixes the trial end date at activation, from the offer', () => {
     assert.match(reconcile, /trialEndsAt: trialEndsAtFrom\(confirmedAt\)/,
       'the term runs from the moment the card was confirmed')
-    assert.match(reconcile, /trialTermsVersion: offer\.terms\.version/,
-      'the version agreed to is stored with the grant')
+    assert.match(reconcile, /trialTermsVersion: attempt\.consent\.termsVersion/,
+      'the version accepted at payment start is stored with the grant')
   })
 
   it('stores the verifying attempt against the trial', () => {

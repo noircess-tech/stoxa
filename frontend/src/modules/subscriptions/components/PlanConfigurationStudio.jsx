@@ -27,6 +27,8 @@ export default function PlanConfigurationStudio({
   trial = false,
   disabled = false,
   lockPlanAndCycle = false,
+  showWarehouses = false,
+  moduleControls,
   quote = null,
   summaryExtra = null,
   summaryFooterNote = null,
@@ -35,8 +37,11 @@ export default function PlanConfigurationStudio({
   const studioId = useId()
   const reduceMotion = useReducedMotion()
   const [statusMessage, setStatusMessage] = useState('')
-  const summary = buildSubscriptionSummary(catalogue, configuration, { trial })
+  const summary = buildSubscriptionSummary(catalogue, configuration, { trial, includeWarehouses: showWarehouses })
   const { plan: selectedPlan, cycleMeta, capacities, hasCustomCapacity } = summary
+  const plans = lockPlanAndCycle ? [selectedPlan] : catalogue.plans
+  const controlledCapacities = capacities.filter(item => catalogue.capacityAddons.some(addon => addon.key === item.key))
+  const hasCapacityControls = controlledCapacities.length > 0
   const HeadingTag = headingAs
 
   function handleSelectPlan(planCode) {
@@ -52,7 +57,8 @@ export default function PlanConfigurationStudio({
   }
 
   function handleCapacityTotal(key, nextTotal) {
-    if (disabled) return
+    const current = capacities.find(item => item.key === key)
+    if (disabled || !current || (trial && nextTotal > current.total)) return
     setStatusMessage('')
     onChange(updateTotalCapacity(catalogue, configuration, key, nextTotal))
   }
@@ -60,7 +66,7 @@ export default function PlanConfigurationStudio({
   function handleReset() {
     if (disabled || !hasCustomCapacity) return
     const next = resetCapacityToIncluded(catalogue, configuration)
-    onChange(next)
+    onChange({ ...next, moduleAddons: configuration.moduleAddons })
     setStatusMessage(`Restored included capacity for ${selectedPlan.name}.`)
   }
 
@@ -75,7 +81,8 @@ export default function PlanConfigurationStudio({
         <div className="mb-5 max-w-2xl">
           <HeadingTag
             id={`${studioId}-heading`}
-            className="section-heading"
+            className="section-heading focus:outline-none"
+            tabIndex={headingAs === 'h1' ? -1 : undefined}
           >
             {heading}
           </HeadingTag>
@@ -92,9 +99,9 @@ export default function PlanConfigurationStudio({
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
             <div className="min-w-0 space-y-6">
               <fieldset disabled={disabled || lockPlanAndCycle} className="min-w-0">
-                <legend className="mb-3 text-sm font-semibold text-heading">Subscription</legend>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  {catalogue.plans.map(plan => {
+                <legend className="mb-3 text-sm font-semibold text-heading">{lockPlanAndCycle ? 'Selected subscription' : 'Subscription'}</legend>
+                <div className={lockPlanAndCycle ? 'grid max-w-xs' : 'grid grid-cols-2 gap-2.5 sm:grid-cols-4'}>
+                  {plans.map(plan => {
                     const selected = plan.code === configuration.planCode
                     const TierIcon = tierIcons[plan.code]
                     const planPrice = priceFor(plan, configuration.billingCycle)
@@ -156,41 +163,41 @@ export default function PlanConfigurationStudio({
                 <div>
                   <p className="text-sm font-semibold text-heading">Billing cycle</p>
                   <p className="mt-0.5 text-xs text-body/85">
-                    {configuration.billingCycle === 'ANNUAL'
-                      ? 'Annual billing applies a 20% discount to the base subscription.'
-                      : 'Switch to annual billing to save 20% on the base subscription.'}
+                    {selectedPlan.annualDiscountBps > 0 &&
+                      `Annual billing saves ${selectedPlan.annualDiscountBps / 100}% on the base subscription.`}
                   </p>
                 </div>
                 <SegmentedBillingSelector
                   value={configuration.billingCycle}
                   onChange={handleCycleChange}
+                  annualDiscount={selectedPlan.annualDiscountBps / 100}
                   disabled={disabled || lockPlanAndCycle}
                   label="Studio billing cycle"
                 />
               </div>
 
-              <fieldset disabled={disabled} className="min-w-0 border-t border-accent/15 pt-5">
-                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                  <legend className="text-sm font-semibold text-heading">Capacity</legend>
-                  <p className="text-xs text-body/85">
-                    {trial
-                      ? 'Additional capacity during a trial requires billing approval.'
-                      : 'Included allocations are fixed minimums; expand only what you need.'}
-                  </p>
-                </div>
+              {moduleControls}
+
+              {hasCapacityControls && <fieldset disabled={disabled} className="min-w-0 border-t border-accent/15 pt-3">
+                <legend className="pr-2 text-sm font-semibold text-heading">Capacity</legend>
+                <p className="mb-3 text-xs text-body/85">
+                  {trial
+                    ? 'Additional capacity during a trial requires billing approval.'
+                    : 'Included allocations are fixed minimums. Expand only what you need.'}
+                </p>
 
                 <div className="divide-y divide-accent/18 rounded-card border border-accent/20 bg-surface/45 px-4 py-2 sm:px-5">
-                  {capacities.map(item => (
+                  {controlledCapacities.map(item => (
                     <CapacityControlRow
                       key={item.key}
-                      item={item}
+                      item={trial ? { ...item, max: item.total, sliderMax: item.total } : item}
                       cycleMeta={cycleMeta}
                       disabled={disabled || (trial && item.additional === 0)}
                       onChangeTotal={handleCapacityTotal}
                     />
                   ))}
                 </div>
-              </fieldset>
+              </fieldset>}
 
               <div className="sr-only" role="status" aria-live="polite">
                 {statusMessage}
@@ -225,7 +232,8 @@ export default function PlanConfigurationStudio({
                 summary={summary}
                 quote={quote}
                 primaryAction={primaryAction}
-                onReset={handleReset}
+                onReset={hasCapacityControls ? handleReset : undefined}
+                resetLabel={lockPlanAndCycle ? 'Reset capacity' : undefined}
                 resetDisabled={disabled || !hasCustomCapacity}
                 extraContent={summaryExtra}
                 footerNote={summaryFooterNote}

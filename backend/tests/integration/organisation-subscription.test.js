@@ -7,6 +7,9 @@ import {
   totalMinorFor,
 } from '../../src/modules/organisations/organisation.subscription.validation.js'
 import { planCatalogue } from '../../src/modules/subscription/plan.catalog.js'
+import { TRIAL_TERMS_VERSION } from '../../src/modules/subscriptions/trial.catalogue.js'
+
+const currentTrialOfferId = `enterprise-trial-${TRIAL_TERMS_VERSION}`
 
 /**
  * These cover the arithmetic and validation only. They deliberately do not
@@ -31,8 +34,8 @@ describe('plan selection parsing', () => {
    */
   it('keeps the trial arrangement and the offer it was quoted', () => {
     assert.deepEqual(
-      parsePlanSelection({ planCode: 'ENTERPRISE', billingCycle: 'ANNUAL', arrangement: 'enterprise_trial', offerId: 'enterprise-trial-2026-11' }),
-      { planCode: 'ENTERPRISE', billingCycle: 'ANNUAL', arrangement: 'ENTERPRISE_TRIAL', offerId: 'enterprise-trial-2026-11' },
+      parsePlanSelection({ planCode: 'ENTERPRISE', billingCycle: 'ANNUAL', arrangement: 'enterprise_trial', offerId: currentTrialOfferId }),
+      { planCode: 'ENTERPRISE', billingCycle: 'ANNUAL', arrangement: 'ENTERPRISE_TRIAL', offerId: currentTrialOfferId },
     )
   })
 
@@ -53,7 +56,7 @@ describe('plan selection parsing', () => {
 
   it('ignores an offer id on a paid selection', () => {
     assert.deepEqual(
-      parsePlanSelection({ planCode: 'GROWTH', billingCycle: 'MONTHLY', arrangement: 'PAID', offerId: 'enterprise-trial-2026-11' }),
+      parsePlanSelection({ planCode: 'GROWTH', billingCycle: 'MONTHLY', arrangement: 'PAID', offerId: currentTrialOfferId }),
       { planCode: 'GROWTH', billingCycle: 'MONTHLY', arrangement: 'PAID' },
       'a stale offer on a paid plan must not be carried into the saved row',
     )

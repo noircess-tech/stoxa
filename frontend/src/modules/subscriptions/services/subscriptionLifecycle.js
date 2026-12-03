@@ -2,7 +2,7 @@ export const arrangements = {
   paid: 'PAID',
   trial: 'ENTERPRISE_TRIAL',
   /**
-   * The trial is chosen but no card has been verified yet.
+   * The trial is chosen but no verification payment has been confirmed yet.
    *
    * Distinct from `trial`, which means a trial is running. The server writes
    * this on selection and promotes it to ENTERPRISE_TRIAL only when a charge
@@ -21,12 +21,10 @@ export const trialVerificationAmountMinor = 5000
 export const trialDiscountBps = 10_000
 
 /**
- * How a card is verified before a trial starts.
+ * How a payment method is verified before a trial starts.
  *
- * `chargeAndRefund` is the only mode that can work: Paystack's minimum card
- * charge in Kenya is KES 50.00, so a zero-amount charge is refused outright and
- * verifies nothing. `unavailable` is kept so the checkout can still render a
- * merchant that has no card channel at all.
+ * The verified KES 50 charge is refunded separately. `unavailable` keeps
+ * checkout informative when no payment channel is enabled.
  */
 export const verificationModes = {
   charge: 'CHARGE',
@@ -101,9 +99,14 @@ export const billingEventLabels = {
   TRIAL_EXPIRY_7_DAYS: 'Trial expires in 7 days',
   TRIAL_EXPIRY_1_DAY: 'Trial expires in 1 day',
   BILLING_UPCOMING: 'Subscription payment upcoming',
+  BILLING_CHECK_REQUIRED: 'Check your renewal payment status',
   TRIAL_CONVERTED: 'Paid subscription activated',
+  PAYMENT_CONFIRMED: 'Subscription payment confirmed',
+  PAYMENT_REVIEW_REQUIRED: 'Payment received and awaiting review',
   BILLING_FAILED: 'Subscription payment failed',
   TRIAL_CANCELLED: 'Trial cancelled',
   TRIAL_EXPIRED: 'Trial expired',
   RENEWAL_CANCELLED: 'Automatic renewal cancelled',
+  COMPLIMENTARY_ACTIVATED: 'Complimentary access activated',
+  COMPLIMENTARY_REVOKED: 'Complimentary access revoked',
 }

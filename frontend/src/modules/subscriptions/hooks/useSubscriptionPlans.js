@@ -3,32 +3,32 @@ import { listSubscriptionPlans } from '../services/subscriptionApi.js'
 
 const emptyCatalogue = []
 
-export function useSubscriptionPlans(organisationId) {
+export function useSubscriptionPlans(enabled) {
   const [request, setRequest] = useState(0)
   const [result, setResult] = useState(null)
 
   useEffect(() => {
-    if (!organisationId) return
+    if (!enabled) return
     const controller = new AbortController()
 
     listSubscriptionPlans({ signal: controller.signal }).then(
       plans => {
-        if (!controller.signal.aborted) setResult({ organisationId, request, plans })
+        if (!controller.signal.aborted) setResult({ request, plans })
       },
       () => {
         if (!controller.signal.aborted) setResult({
-          organisationId, request, error: 'We couldn’t load the subscription plans.',
+          request, error: 'We couldn’t load the subscription plans.',
         })
       },
     )
 
     return () => controller.abort()
-  }, [organisationId, request])
+  }, [enabled, request])
 
-  const current = result?.organisationId === organisationId && result?.request === request ? result : null
+  const current = result?.request === request ? result : null
   return {
     plans: current?.plans ?? emptyCatalogue,
-    loadingPlans: Boolean(organisationId && !current),
+    loadingPlans: enabled && !current,
     plansError: current?.error ?? '',
     retryPlans: () => setRequest(attempt => attempt + 1),
   }

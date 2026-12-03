@@ -2,12 +2,14 @@ import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { publicPaths } from '../../../constants/routePaths.js'
 import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
+import { commonAnnualDiscount } from '../../subscriptions/services/subscriptionPricingService.js'
 import { billingCycles } from '../../subscriptions/utils/pricingFormatter.js'
 import BillingToggle from './BillingToggle.jsx'
 import PricingCard from './PricingCard.jsx'
+import Spinner from '../../../components/ui/Spinner.jsx'
 
 export default function PricingPreview() {
-  const { publicCatalogue, billingCycle, setBillingCycle } = useSubscriptionConfiguration()
+  const { publicCatalogue, publicCatalogueLoading, billingCycle, setBillingCycle } = useSubscriptionConfiguration()
   const annual = billingCycle === billingCycles.annual
   const reduceMotion = useReducedMotion()
 
@@ -21,7 +23,9 @@ export default function PricingPreview() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <BillingToggle annual={annual} onChange={nextAnnual => setBillingCycle(nextAnnual ? billingCycles.annual : billingCycles.monthly)} />
+          {publicCatalogue && !publicCatalogueLoading && <BillingToggle annual={annual}
+            annualDiscount={commonAnnualDiscount(publicCatalogue.plans)}
+            onChange={nextAnnual => setBillingCycle(nextAnnual ? billingCycles.annual : billingCycles.monthly)} />}
           <Link
             className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent transition-colors hover:text-heading"
             to={publicPaths.pricing}
@@ -31,6 +35,7 @@ export default function PricingPreview() {
         </div>
       </div>
 
+      {publicCatalogueLoading ? <Spinner className="mt-4" label="Loading subscription plans" /> : publicCatalogue ? (
       <LazyMotion features={domAnimation}>
         <m.ul
           aria-label="STOXA plans"
@@ -45,6 +50,7 @@ export default function PricingPreview() {
               <PricingCard
                 plan={plan}
                 annual={annual}
+                taxMode={publicCatalogue.tax.mode}
                 highlighted={plan.code === 'GROWTH'}
                 catalogueModules={publicCatalogue.modules}
                 comparisonTo={publicPaths.pricing + '#platform-comparison'}
@@ -53,6 +59,7 @@ export default function PricingPreview() {
           ))}
         </m.ul>
       </LazyMotion>
+      ) : <p className="mt-4 text-sm" role="status">Subscription plans are currently unavailable.</p>}
     </section>
   )
 }

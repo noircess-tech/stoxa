@@ -1,7 +1,8 @@
-import { createContext, useCallback, useEffect, useState } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { publicPaths } from '../../../constants/routePaths.js'
+import { needsSubscriptionCatalogue } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
+import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isOnboardingPreview, isSitePreview } from '../../onboarding-preview/previewConfig.js'
 import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
 import {
@@ -14,7 +15,7 @@ import {
 import { getConfigurationCatalogue } from '../services/configurationApi.js'
 import {
   resetCapacityToIncluded,
-  resolveCatalogue,
+  publishedCatalogue,
   switchPlanPreservingCapacity,
 } from '../services/subscriptionPricingService.js'
 
@@ -37,9 +38,10 @@ export function SubscriptionConfigurationProvider({ children }) {
   const { pathname } = useLocation()
   const { state: { organisation } } = useRegistration()
   const { state: { account } } = useAuth()
+  const { plans, loadingPlans, plansError, retryPlans } = useSubscription()
   const organisationId = organisation?.organisationId ?? null
   const identity = account?.email?.trim().toLowerCase() ?? null
-  const [catalogue, setCatalogue] = useState()
+  const [serverCatalogue, setCatalogue] = useState()
   const [catalogueAttempt, setCatalogueAttempt] = useState(0)
   const [stored, setStored] = useState(readDraft)
   const [confirmation, setConfirmation] = useState(null)
@@ -48,16 +50,18 @@ export function SubscriptionConfigurationProvider({ children }) {
   const hasDraftAccess = stored && (!stored.organisationId || (stored.organisationId === organisationId && stored.identity === identity))
   const draft = hasDraftAccess ? stored.draft : null
   const sample = Boolean(import.meta.env.DEV && (isSitePreview || isOnboardingPreview && draft))
+  const catalogue = serverCatalogue?.enabled ? serverCatalogue : null
   const active = Boolean(catalogue || sample)
   const activeCatalogue = catalogue ?? (sample ? draftCatalogue : null)
-  const publicCatalogue = resolveCatalogue(catalogue)
+  const trialVerificationAmount = serverCatalogue?.trialVerificationAmountMinor
+  const baseCatalogue = useMemo(() => publishedCatalogue(plans, trialVerificationAmount), [plans, trialVerificationAmount])
+  const publicCatalogue = activeCatalogue ?? baseCatalogue
   const billingCycle = cycles.includes(draft?.billingCycle) ? draft.billingCycle : 'MONTHLY'
-  const catalogueRelevant = [publicPaths.pricing, publicPaths.industries, publicPaths.contact].includes(pathname) ||
-    pathname === '/create-account' || pathname === '/verify-email' ||
-    pathname === '/register-organisation' || pathname === '/choose-plan' || pathname.startsWith('/onboarding/')
+  const catalogueRelevant = needsSubscriptionCatalogue(pathname)
 
-  const catalogueLoading = catalogueRelevant && !isOnboardingPreview && catalogue === undefined
-  const confirmedQuote = confirmation?.organisationId === organisationId && confirmation?.identity === identity ? confirmation.quote : null
+  const catalogueLoading = catalogueRelevant && !isOnboardingPreview && serverCatalogue === undefined
+  const publicCatalogueLoading = !sample && (catalogueLoading || (!publicCatalogue && loadingPlans))
+  const confirmedConfiguration = confirmation?.organisationId === organisationId && confirmation?.identity === identity ? confirmation.value : null
   const stagedReview = review?.organisationId === organisationId && review?.identity === identity ? review.value : null
 
   useEffect(() => {
@@ -89,20 +93,20 @@ export function SubscriptionConfigurationProvider({ children }) {
   }, [identity, organisationId])
 
   const setBillingCycle = useCallback((nextCycle, bind = false) => {
-    if (!cycles.includes(nextCycle)) return
-    const base = draft ?? emptyConfiguration(publicCatalogue.plans[0]?.code ?? 'STARTER', nextCycle)
+    if (!publicCatalogue || !cycles.includes(nextCycle)) return
+    const base = draft ?? emptyConfiguration(publicCatalogue.plans[0].code, nextCycle)
     const next = reconcileConfiguration(publicCatalogue, { ...base, billingCycle: nextCycle })
     saveDraft(next, bind && Boolean(organisationId))
   }, [draft, organisationId, publicCatalogue, saveDraft])
 
   const changePlan = useCallback((planCode, bind = true) => {
-    if (!draft) return
-    const targetCatalogue = activeCatalogue ?? publicCatalogue
-    saveDraft(switchPlanPreservingCapacity(targetCatalogue, draft, planCode), bind && Boolean(organisationId))
-  }, [activeCatalogue, draft, organisationId, publicCatalogue, saveDraft])
+    if (!draft || !publicCatalogue) return
+    saveDraft(switchPlanPreservingCapacity(publicCatalogue, draft, planCode), bind && Boolean(organisationId))
+  }, [draft, organisationId, publicCatalogue, saveDraft])
 
   const resetCapacity = useCallback((bind = false) => {
-    const base = draft ?? emptyConfiguration(publicCatalogue.plans[0]?.code ?? 'STARTER', billingCycle)
+    if (!publicCatalogue) return
+    const base = draft ?? emptyConfiguration(publicCatalogue.plans[0].code, billingCycle)
     saveDraft(resetCapacityToIncluded(publicCatalogue, base), bind && Boolean(organisationId))
   }, [billingCycle, draft, organisationId, publicCatalogue, saveDraft])
 
@@ -110,15 +114,16 @@ export function SubscriptionConfigurationProvider({ children }) {
     setReview({ organisationId, identity, value })
   }, [identity, organisationId])
 
-  const confirmQuote = useCallback(quote => {
-    setConfirmation({ organisationId, identity, quote })
+  const confirmQuote = useCallback(value => {
+    setConfirmation({ organisationId, identity, value })
   }, [identity, organisationId])
 
   return (
     <SubscriptionConfigurationContext.Provider value={{
       catalogue, publicCatalogue, activeCatalogue, active, catalogueLoading, retryCatalogue, sample,
+      publicCatalogueLoading, plansError, retryPlans,
       draft, billingCycle, setBillingCycle, saveDraft, changePlan, resetCapacity,
-      stagedReview, stageReview, confirmedQuote, confirmQuote,
+      stagedReview, stageReview, confirmedConfiguration, confirmQuote,
     }}>
       {children}
     </SubscriptionConfigurationContext.Provider>

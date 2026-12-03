@@ -2,13 +2,61 @@ import { expect, test } from '@playwright/test'
 import { businessModules, calculateConfiguration, createCatalogue } from '../src/modules/subscriptions/data/subscriptionConfiguration.js'
 import { mockCheckout, organisationId, savedSelection } from './fixtures/checkout.js'
 
+test('disabled expanded pricing uses the same published plans on Home, Pricing, FAQ and onboarding', async ({ page }) => {
+  await mockCheckout(page)
+  await page.route('**/api/subscription/configuration', route => route.fulfill({ json: createCatalogue() }))
+  const growth = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Growth', exact: true }) })
+  await page.goto('/')
+  await expect(growth.getByText('15', { exact: true })).toBeVisible()
+  await expect(growth.getByText('Branches', { exact: true })).toHaveCount(0)
+
+  await page.goto('/pricing?plan=GROWTH#build-subscription')
+  await expect(growth.getByText('15', { exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Users', exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Branches', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Configure Growth', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: 'Capacity Add-ons' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Subscription add-ons', exact: true })).toBeVisible()
+
+  await page.goto('/contact#faq')
+  await page.locator('summary').filter({ hasText: 'What plans are available?' }).click()
+  await expect(page.getByText(/Growth includes 6 modules and 15 users/)).toBeVisible()
+  await page.goto('/choose-plan?plan=GROWTH')
+  await expect(page.getByRole('radio', { name: 'Growth', exact: true })).toBeChecked()
+  await expect(growth.getByText('15', { exact: true })).toBeVisible()
+  await expect(growth.getByText('Branches', { exact: true })).toHaveCount(0)
+  await growth.getByText('Included modules (6)', { exact: true }).click()
+  await expect(growth.locator('details li')).toHaveCount(6)
+  const overview = page.getByRole('region', { name: 'At a glance' })
+  await expect(overview.getByText('KES 7,999', { exact: true })).toBeVisible()
+  await expect(overview.getByText('15', { exact: true })).toBeVisible()
+  await page.getByRole('radio', { name: 'Growth', exact: true }).press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Business', exact: true })).toBeChecked()
+  await expect(overview.getByText('KES 19,999', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('expanded plans with unreleased modules are blocked in the catalogue and plan selection', async ({ page }) => {
+  await mockCheckout(page)
+  const catalogue = createCatalogue({ enabled: true, released: ['INVENTORY'], taxMode: 'EXCLUSIVE', taxBps: 1600 })
+  await page.route('**/api/subscription/configuration', route => route.fulfill({ json: catalogue }))
+  await page.goto('/pricing')
+  const cards = page.locator('#subscription-plans')
+  await expect(cards.getByText('Currently unavailable for checkout', { exact: true })).toHaveCount(4)
+  await expect(cards.getByRole('link', { name: 'Choose Starter', exact: true })).toHaveCount(0)
+  await page.goto('/choose-plan?plan=STARTER')
+  await expect(page.getByRole('radio', { name: 'Starter', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Continue to billing' })).toBeDisabled()
+})
+
 test('revised pricing shows KES 50 verification and updates the configuration on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/preview/site/pricing')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pricing')
   const plans = page.locator('#subscription-plans')
   await expect(plans.getByRole('article')).toHaveCount(4)
-  await expect(plans.getByText(/KES 50 card verification/)).toBeVisible()
+  await expect(plans.getByText(/KES 50 payment-method verification charge/)).toBeVisible()
   const billing = page.getByRole('group', { name: 'Plan billing cycle' })
   await billing.getByRole('button', { name: /^Annual/ }).click()
   await expect(plans.getByText('KES 28,790.40', { exact: true })).toBeVisible()
@@ -56,7 +104,7 @@ test('local pricing hands the selection to onboarding and payment requires a con
 
 test('configured checkout sends the confirmed quote and backend amount', async ({ page }) => {
   const api = await mockCheckout(page)
-  const catalogue = createCatalogue({ enabled: true, preorders: true, starterWarehouses: 0, taxMode: 'EXCLUSIVE', taxBps: 0 })
+  const catalogue = createCatalogue({ enabled: true, preorders: true, starterWarehouses: 0, taxMode: 'EXCLUSIVE', taxBps: 1600 })
   const orgPath = '**/api/organisations/' + organisationId
   let state
   await page.route('**/api/subscription/configuration', route => route.fulfill({ json: catalogue }))
@@ -81,7 +129,7 @@ test('configured checkout sends the confirmed quote and backend amount', async (
     } else {
       expect(payload).toEqual({ action: 'confirm', quoteId: state.quote.id, accepted: true, termsVersion: state.quote.termsVersion })
       state.stage = 'PAYMENT'
-      state.quote.consent = { confirmedAt: new Date().toISOString() }
+      state.acceptedAt = new Date().toISOString()
       api.selection.configurationStage = 'PAYMENT'
     }
     return route.fulfill({ json: { configuration: state } })
@@ -99,7 +147,20 @@ test('configured checkout sends the confirmed quote and backend amount', async (
   await page.getByRole('radio', { name: 'Starter', exact: true }).check()
   await page.getByRole('button', { name: 'Continue to billing' }).click()
   await page.getByRole('button', { name: 'Continue to Configuration' }).click()
-  await page.getByRole('spinbutton', { name: 'Additional User' }).fill('2')
+  await expect(page.getByRole('heading', { name: 'Make STOXA yours.' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Studio billing cycle' }).getByRole('button', { name: 'Monthly' })).toBeDisabled()
+  const warehouse = page.getByRole('checkbox', { name: 'Add Warehouse', exact: true })
+  const warehouses = page.getByRole('spinbutton', { name: 'Total Warehouses' })
+  await expect(warehouses).toHaveCount(0)
+  await warehouse.check()
+  await warehouses.fill('2')
+  await expect(page.getByRole('region', { name: 'Your subscription' }).getByText(/^Additional warehouses/)).toBeVisible()
+  await warehouse.uncheck()
+  await expect(warehouses).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('spinbutton', { name: 'Total Users' }).fill('7')
+  await expect(page.getByRole('region', { name: 'Your subscription' }).getByText('+2 added')).toBeVisible()
+  expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByRole('button', { name: 'Continue to Review' }).click()
   const addons = page.getByRole('region', { name: 'Selected add-ons' })
   await expect(addons.getByText('Additional User', { exact: true })).toBeVisible()
@@ -109,11 +170,14 @@ test('configured checkout sends the confirmed quote and backend amount', async (
   await expect(submit).toBeDisabled()
   await page.getByRole('checkbox').check()
   await submit.click()
+  await expect(page.getByRole('radio', { name: 'Debit or credit card' })).toBeVisible()
+  await page.reload()
   await page.getByRole('radio', { name: 'Debit or credit card' }).check()
+  await expect(page.getByText('KES 3,942.84', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Continue with card' }).click()
   await expect(page.getByRole('heading', { name: 'Payment status', exact: true })).toBeVisible()
   expect(api.starts).toHaveLength(1)
-  expect(api.starts[0]).toMatchObject({ configurationQuoteId: 'configured-quote', expectedAmountMinor: 339_900 })
+  expect(api.starts[0]).toMatchObject({ configurationQuoteId: 'configured-quote', expectedAmountMinor: 394_284 })
 })
 
 

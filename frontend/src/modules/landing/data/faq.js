@@ -1,20 +1,20 @@
-import { annualDiscountPercent, formatKes, getAnnualPriceMinor, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
+import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
+import { commonAnnualDiscount } from '../../subscriptions/services/subscriptionPricingService.js'
 import { trialMonths, trialVerificationAmountMinor } from '../../subscriptions/services/subscriptionLifecycle.js'
 
 const list = new Intl.ListFormat('en-KE')
 
 export function getFaqGroups(catalogue) {
-  const plans = catalogue?.plans ?? previewPlans
+  const plans = catalogue?.plans ?? []
   const moduleNames = new Map(catalogue?.modules.map(module => [module.code, module.name]))
-  const modulesFor = plan => plan.moduleCodes ?? plan.modules
-  const sharedModules = modulesFor(plans[0]).filter(code => plans.every(plan => modulesFor(plan).includes(code)))
+  const sharedModules = plans[0]?.moduleCodes.filter(code => plans.every(plan => plan.moduleCodes.includes(code))) ?? []
   const included = list.format(sharedModules.map(code => moduleNames.get(code) ?? code))
   const planInclusions = plans.map(plan =>
-    plan.name + ' includes ' + modulesFor(plan).length + ' modules and ' + (plan.capacity?.users ?? plan.includedUsers) + ' users').join('. ')
-  const hasBaseDiscount = !catalogue || plans.every(plan => getAnnualPriceMinor(plan.monthlyPriceMinor) === plan.annualPriceMinor)
-  const annual = hasBaseDiscount ? ' Annual base plans save ' + annualDiscountPercent + '%.' : ''
-  const trialCharge = catalogue?.trialVerificationAmountMinor === trialVerificationAmountMinor || !catalogue
-    ? ' Current terms include a ' + formatKes(trialVerificationAmountMinor) + ' card verification charge.' : ''
+    plan.name + ' includes ' + plan.moduleCodes.length + ' modules and ' + plan.capacity.users + ' users').join('. ')
+  const discount = commonAnnualDiscount(plans)
+  const annual = discount ? ' Annual base plans save ' + discount + '%.' : ''
+  const trialCharge = catalogue?.trialVerificationAmountMinor === trialVerificationAmountMinor
+    ? ' Current terms include a ' + formatKes(trialVerificationAmountMinor) + ' payment-method verification charge.' : ''
 
   return [
     {
@@ -31,14 +31,15 @@ export function getFaqGroups(catalogue) {
     },
     {
       id: 'plans-billing', title: 'Plans and billing', entries: [
-        ['plans', 'What plans are available?', planInclusions + '. Pricing lists the cost per organisation for the selected billing cycle.'],
+        ['plans', 'What plans are available?', (planInclusions ? planInclusions + '. ' : '') +
+          'Pricing lists the cost per organisation for the selected billing cycle.'],
         ['billing', 'How does billing work?', 'Choose monthly or annual billing for your organisation.' + annual + ' Review the full amount for the billing period before you pay.'],
         ['addons', 'Can I customise my plan or add more users?', 'When add-ons are available, Pricing shows the modules and capacity your plan can add. You can add user capacity there when eligible. Adding warehouses requires access to the Warehouse module.'],
         ['plan-changes', 'Can I change my subscription or remove an add-on?', 'Check the actions available in your Subscription application. A revised quote should set out the price, when it takes effect, and any changes to access or capacity. Business records remain subject to the applicable retention policy.'],
         ['upgrade', 'Will I be charged twice for a module when upgrading?', 'When the new plan already includes a module, the revised quote should remove its separate recurring add-on charge. Review the itemised quote before confirming.'],
         ['enterprise-trial', 'How does the Enterprise trial work?', 'When the offer is available, eligible organisations can use the Enterprise trial for ' + trialMonths + ' months.' + trialCharge + ' The offer and checkout show the terms that apply to your organisation.'],
-        ['trial-renewal', 'Will I be charged after my trial?', 'Any automatic renewal follows the terms you accept before activation. Check the renewal date, amount, and cancellation terms when confirming the trial.'],
-        ['methods', 'What payment methods are accepted?', 'The checkout shows the Paystack payment methods available for your subscription.'],
+        ['trial-renewal', 'Will I be charged after my trial?', 'Card renewal can be automatic only when you authorise it and a reusable card authorisation is available. Other payment methods require a new payment at renewal. Check the renewal date, amount, and cancellation terms when confirming the trial.'],
+        ['methods', 'What payment methods are accepted?', 'Checkout supports debit or credit card, M-PESA, M-PESA Till, and PesaLink for paid plans and eligible Enterprise trials. Availability depends on the payment amount and enabled merchant channels; checkout shows the options available for your quote.'],
         ['payment-retry', 'What happens if my payment fails?', 'Your organisation registration is saved. Return to checkout or check your payment status to see when you can retry.'],
       ],
     },

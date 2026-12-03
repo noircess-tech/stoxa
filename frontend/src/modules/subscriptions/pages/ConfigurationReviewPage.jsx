@@ -18,6 +18,7 @@ import IncludedModulesCard from '../components/IncludedModulesCard.jsx'
 import { calculateConfiguration, emptyConfiguration, reconcileConfiguration } from '../data/subscriptionConfiguration.js'
 import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfiguration.js'
 import { loadConfiguration, requestConfiguration, validConfigurationQuote } from '../services/configurationApi.js'
+import { validDate } from '../services/subscriptionLifecycle.js'
 
 export default function ConfigurationReviewPage() {
   const { activeCatalogue, draft, sample, stagedReview, confirmQuote } = useSubscriptionConfiguration()
@@ -74,10 +75,10 @@ export default function ConfigurationReviewPage() {
       if (result?.stage !== 'PAYMENT' || result.quote?.id !== quote.id ||
           !validConfigurationQuote(result.quote, configuration) || result.quote.amountDueMinor !== quote.amountDueMinor ||
           result.quote.termsVersion !== quote.termsVersion || result.quote.arrangement !== quote.arrangement ||
-          !Number.isFinite(Date.parse(result.quote.consent?.confirmedAt))) {
+          !validDate(result.acceptedAt)) {
         throw new Error('The server did not confirm this quote. Review your subscription again.')
       }
-      confirmQuote(result.quote)
+      confirmQuote(result)
       navigate(registrationPaths.checkout)
     } catch (failure) {
       setError(failure.message)

@@ -7,13 +7,13 @@ import { useSubscriptionConfiguration } from '../modules/subscriptions/hooks/use
 
 export default function PublicLayout() {
   const { pathname, hash, key } = useLocation()
-  const { catalogueLoading } = useSubscriptionConfiguration()
+  const { publicCatalogueLoading } = useSubscriptionConfiguration()
   const main = useRef(null)
   const originalTheme = [publicPaths.product, publicPaths.industries].includes(pathname)
   const legacyFaq = pathname !== publicPaths.contact && ['#faq', '#pricing-faq'].includes(hash)
   const legacyDemo = pathname === publicPaths.contact && hash === '#demo'
-  const waitingForPricing = pathname === publicPaths.pricing && catalogueLoading &&
-    [pricingConfigurationAnchor, '#platform-comparison'].includes(hash)
+  const waitingForPricing = pathname === publicPaths.pricing && publicCatalogueLoading &&
+    [pricingConfigurationAnchor, '#platform-comparison', '#subscription-plans'].includes(hash)
 
   useEffect(() => {
     if (legacyDemo || legacyFaq || waitingForPricing || pathname === publicPaths.home) return

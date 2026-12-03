@@ -17,8 +17,9 @@ const directoryIcons = {
 }
 
 function IndustryPlan({ example }) {
-  const { catalogue } = useSubscriptionConfiguration()
-  const recommendation = example && recommendIndustryPlan(example, industryStack(example), catalogue)
+  const { publicCatalogue, publicCatalogueLoading } = useSubscriptionConfiguration()
+  const recommendation = !publicCatalogueLoading && publicCatalogue && example &&
+    recommendIndustryPlan(example, industryStack(example), publicCatalogue)
   if (!recommendation) return <Button variant="outline" className="mt-5" to={publicPaths.demo}>View Demo</Button>
   const { plan, monthlyMinor, addons } = recommendation
   const capacity = Object.entries(example.capacity).map(([key, count]) => formatCapacity(key, count)).join(', ')
@@ -28,7 +29,10 @@ function IndustryPlan({ example }) {
       <p className="mt-1 text-sm font-semibold text-heading">{plan.name} · {formatKes(monthlyMinor)} / month</p>
       {addons.length > 0 && <p className="mt-1 text-xs">Includes {addons.map(addon => addon.name).join(', ')}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="outline" to={withPreferredPlan(publicPaths.pricing, plan.code) + pricingConfigurationAnchor}>Configure this plan</Button>
+        <Button variant="outline" to={withPreferredPlan(publicPaths.pricing, plan.code) +
+          (publicCatalogue.enabled ? pricingConfigurationAnchor : '#subscription-plans')}>
+          {publicCatalogue.enabled ? 'Configure this plan' : 'View this plan'}
+        </Button>
         <Button variant="ghost" to={publicPaths.demo}>View Demo</Button>
       </div>
     </div>

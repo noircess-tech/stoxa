@@ -22,7 +22,7 @@ const organisation = {
 }
 
 const refund = {
-  PENDING: ['Verification refund pending', 'Paystack is processing the verification refund.', 'pending'],
+  PENDING: ['Verification refund pending', 'The verification refund is awaiting processing.', 'pending'],
   COMPLETED: ['Verification refund processed', 'Paystack confirmed the refund. Receipt timing depends on the payment provider.', 'success'],
   FAILED: ['Verification refund unsuccessful', 'Contact support about the verification refund.', 'error'],
 }

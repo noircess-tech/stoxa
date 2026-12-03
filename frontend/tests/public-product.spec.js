@@ -99,6 +99,7 @@ test('mobile industry showcase, search and category filters update one panel and
 
 test('FAQ links and old anchors land on a keyboard-operated Contact accordion', async ({ page }) => {
   await mockCheckout(page, { signedOut: true })
+  await page.route('**/api/subscription/configuration', route => route.fulfill({ json: createCatalogue() }))
   await page.goto('/pricing#pricing-faq', { waitUntil: 'domcontentloaded' })
   await expect(page).toHaveURL(/\/contact#faq$/)
   await expect(page.locator('#faq')).toBeFocused()
@@ -193,7 +194,7 @@ test('industry pricing handoff preserves the verified plan, annual cycle, and ex
   await page.getByRole('button', { name: 'Continue to billing' }).click()
   await expect(page.getByRole('radio', { name: 'Annually' })).toBeChecked()
   await page.getByRole('button', { name: 'Continue to Configuration' }).click()
-  for (const [label, quantity] of [['Additional User', '3'], ['Additional Branch', '1'], ['Additional POS Register', '2']]) {
-    await expect(page.getByRole('spinbutton', { name: label, exact: true })).toHaveValue(quantity)
+  for (const [label, total] of [['Total Users', '28'], ['Total Branches', '6'], ['Total Registers', '12']]) {
+    await expect(page.getByRole('spinbutton', { name: label, exact: true })).toHaveValue(total)
   }
 })

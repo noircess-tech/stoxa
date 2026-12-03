@@ -1,5 +1,4 @@
-import { previewPlans } from '../../../../../shared/onboarding/plans.mjs'
-import { eligibleAddons } from '../../subscriptions/data/subscriptionConfiguration.js'
+import { calculateConfiguration, eligibleAddons, emptyConfiguration } from '../../subscriptions/data/subscriptionConfiguration.js'
 import { applicationRegistry } from '../../workspace/applications/application.registry.js'
 
 const businessModules = new Map(applicationRegistry.filter(module => module.type === 'business').map(module => [module.id, module]))
@@ -168,36 +167,37 @@ export function industryStack(example) {
 }
 
 export function recommendIndustryPlan(example, stack, catalogue) {
-  const options = previewPlans.flatMap(plan => {
-    if (!catalogue) {
-      // The published base plans verify users and modules. Location and register limits require the expanded catalogue.
-      const fits = Object.keys(example.capacity).every(key => key === 'users') &&
-        plan.includedUsers >= example.capacity.users && stack.every(module => plan.modules.includes(module.name))
+  const released = new Set(catalogue.modules.filter(module => module.released).map(module => module.code))
+  const options = catalogue.plans.flatMap(plan => {
+    if (!catalogue.enabled) {
+      const fits = Object.entries(example.capacity).every(([key, needed]) => plan.capacity[key] >= needed) &&
+        stack.every(module => plan.moduleCodes.includes(module.moduleCode))
       return fits ? [{ plan, monthlyMinor: plan.monthlyPriceMinor, addons: [] }] : []
     }
 
-    const published = catalogue.plans.find(item => item.code === plan.code)
-    const released = new Set(catalogue.modules.filter(module => module.released).map(module => module.code))
     if (stack.some(module => !released.has(module.moduleCode))) return []
 
-    const missing = stack.filter(module => !published.moduleCodes.includes(module.moduleCode))
+    const missing = stack.filter(module => !plan.moduleCodes.includes(module.moduleCode))
     const moduleAddons = eligibleAddons(catalogue, plan.code).filter(addon => missing.some(module => module.moduleCode === addon.code))
     if (moduleAddons.length !== missing.length) return []
 
-    const coveredModules = [...published.moduleCodes, ...moduleAddons.map(addon => addon.code)]
-    const included = { ...published.capacity, warehouses: published.capacity.warehouses ?? catalogue.starterWarehouses }
+    const coveredModules = [...plan.moduleCodes, ...moduleAddons.map(addon => addon.code)]
+    const included = { ...plan.capacity, warehouses: plan.capacity.warehouses ?? catalogue.starterWarehouses }
     if (included.warehouses === null && coveredModules.includes('WAREHOUSE')) return []
 
-    const addons = moduleAddons.map(addon => ({ id: addon.id, name: addon.name + ' add-on', amount: addon.monthlyPriceMinor }))
+    const addons = moduleAddons.map(addon => ({ id: addon.id, name: addon.name + ' add-on' }))
+    const configuration = emptyConfiguration(plan.code)
+    configuration.moduleAddons = moduleAddons.map(addon => addon.id)
     for (const [key, needed] of Object.entries(example.capacity)) {
       const quantity = Math.max(0, needed - (included[key] ?? 0))
       if (!quantity) continue
       const addon = catalogue.capacityAddons.find(item => item.key === key)
       if (!addon || (addon.requiresModule && !coveredModules.includes(addon.requiresModule))) return []
-      addons.push({ id: addon.id, name: formatCapacity(key, quantity) + ' add-on', amount: quantity * addon.monthlyPriceMinor })
+      configuration.capacity[key] = quantity
+      addons.push({ id: addon.id, name: formatCapacity(key, quantity) + ' add-on' })
     }
-    const monthlyMinor = published.monthlyPriceMinor + addons.reduce((total, addon) => total + addon.amount, 0)
-    return [{ plan: published, monthlyMinor, addons }]
+    const quote = calculateConfiguration(catalogue, configuration)
+    return quote.issues.length || quote.gates.length ? [] : [{ plan, monthlyMinor: quote.totalMinor, addons }]
   })
 
   return options.sort((left, right) => left.monthlyMinor - right.monthlyMinor ||
