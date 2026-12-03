@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { Router } from 'express'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './auth.controller.js'
@@ -27,10 +26,7 @@ const verifyLimiter = createRateLimiter({ scope: 'authentication:verifyLimiter',
 // Login is the one endpoint where an attacker has a reason to guess repeatedly,
 // so it is limited on TWO keys instead of one:
 //  - by IP, to stop a single host spraying many accounts
-//  - by email, to stop a botnet spraying one account from many hosts
-// IP alone is not enough: a distributed attempt never trips it. Email alone is
-// not enough either, or one user could lock themselves out on purpose.
-// The email key is hashed so the limiter's memory never holds a plain address.
+//  - by account, so email and username share a single quota
 const signInIpLimiter = createRateLimiter({ scope: 'authentication:signInIpLimiter',
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -43,11 +39,9 @@ const signInAccountLimiter = createRateLimiter({ scope: 'authentication:signInAc
   max: 10,
   code: 'SIGN_IN_RATE_LIMITED',
   message: 'Too many sign-in attempts. Wait a moment before trying again.',
-  key: (request) => {
-    const email = typeof request.body?.email === 'string' ? request.body.email.trim().toLowerCase() : ''
-    // Empty email falls back to the IP key so a malformed body still counts.
-    if (email === '') return `ip:${request.ip}`
-    return `email:${createHash('sha256').update(email).digest('base64')}`
+  key: (_request, response) => {
+    const { input, account } = response.locals.signIn
+    return account ? `account:${account.id}` : `identifier:${input.username ?? input.email}`
   },
 })
 
@@ -58,6 +52,7 @@ router.post('/organisation/email-verification/verify', verifyLimiter, controller
 router.post(
   '/organisation/login',
   signInIpLimiter,
+  controller.prepareSignIn,
   signInAccountLimiter,
   controller.signIn,
 )

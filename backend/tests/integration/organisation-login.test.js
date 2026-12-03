@@ -31,11 +31,18 @@ describe('sign-in parsing', () => {
     assert.equal(result.ok, true)
   })
 
-  it('names both fields when the email is missing', () => {
+  it('names the email field when the legacy identifier is missing', () => {
     const result = parseSignIn({ password: 'Pa55word!' })
     assert.equal(result.ok, false)
     assert.ok('email' in result.fields)
-    assert.ok('password' in result.fields)
+    assert.deepEqual(Object.keys(result.fields), ['email'])
+  })
+
+  it('normalizes an explicit username or email in the username field', () => {
+    assert.deepEqual(parseSignIn({ username: ' Store.Owner ', password: 'abc' }).value, { username: 'store.owner', password: 'abc' })
+    assert.deepEqual(parseSignIn({ username: 'OWNER@Example.COM', password: 'abc' }).value,
+      { username: 'owner@example.com', password: 'abc' })
+    assert.ok(parseSignIn({ username: 'not an identifier', password: 'abc' }).fields.username)
   })
 
   it('names the password field when only the password is missing', () => {

@@ -21,7 +21,7 @@ export default function ForgotPasswordPage() {
   return (
     <>
       <h1 id="password-reset-title" tabIndex={-1} className="section-heading">Forgot your password?</h1>
-      <p className="page-intro">Enter the email you use as your STOXA username.</p>
+      <p className="page-intro">Enter the email address associated with your STOXA account.</p>
       <RegistrationForm fields={emailField} initialValues={{ email }} validate={validateEmail} onSubmit={submit}
         backTo={publicPaths.signIn} submitLabel="Send reset code" pendingLabel="Sending code…" />
     </>

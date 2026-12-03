@@ -13,7 +13,7 @@ export function createRateLimiter({ windowMs, max, code = 'RATE_LIMITED', messag
   const namespace = scope ?? `${code}:${windowMs}:${max}:${limiterSequence++}`
   return function rateLimiter(request, response, next) {
     const now = Date.now()
-    const bucketKey = createHash('sha256').update(`${namespace}:${key(request)}`).digest('hex')
+    const bucketKey = createHash('sha256').update(`${namespace}:${key(request, response)}`).digest('hex')
     if (process.env.NODE_ENV === 'production' || consume) {
       const shared = consume ?? consumeSharedBucket
       Promise.resolve().then(() => shared(bucketKey, windowMs, now)).then(entry => {

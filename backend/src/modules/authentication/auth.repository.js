@@ -171,9 +171,10 @@ export function createSetupSession(accountId, tokenHash, expiresAt) {
  * in a second query keeps the "does this account exist" and "does this password
  * match" steps on one row.
  */
-export function findAccountForSignIn(email) {
+export function findAccountForSignIn({ email, username }) {
+  const identifier = username ?? email
   return prisma.account.findUnique({
-    where: { email },
+    where: email || identifier.includes('@') ? { email: identifier } : { username: identifier },
     select: {
       id: true,
       email: true,
@@ -288,7 +289,9 @@ export function findAccountByUsername(username) {
 export function updateAccountProfile(accountId, profile) {
   return prisma.account.update({
     where: { id: accountId },
-    data: { firstName: profile.firstName, lastName: profile.lastName, phoneNumber: profile.phoneNumber },
+    data: { firstName: profile.firstName, lastName: profile.lastName, phoneNumber: profile.phoneNumber,
+      ...(profile.username === undefined ? {} : { username: profile.username }),
+    },
     select: { email: true, username: true, firstName: true, lastName: true, phoneNumber: true },
   })
 }
