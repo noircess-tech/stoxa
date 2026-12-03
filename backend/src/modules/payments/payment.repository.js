@@ -173,7 +173,7 @@ export function findSubscriptionByOrganisation(organisationId) {
 }
 
 /**
- * Grants the Enterprise trial a verified card payment paid for.
+ * Grants the Enterprise trial after a verified payment.
  *
  * Separate from activateSubscription because it is a different outcome, not a
  * variant of one. A paid subscription becomes ACTIVE and runs until it is
@@ -300,7 +300,7 @@ export function findAttemptByProviderReference(providerReference) {
         subscription: { select: { organisationId: true, billingCycle: true, arrangement: true, trialEndsAt: true } },
       },
     })
-    // Optional now: a trial verification charges the card before any
+    // Optional now: a trial verification charges the selected method before any
     // subscription exists, so there is no billing cycle to read yet.
     .then((row) => row && { ...row, billingCycle: row.subscription?.billingCycle ?? null })
 }

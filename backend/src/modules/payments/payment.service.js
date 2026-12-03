@@ -13,7 +13,7 @@ import {
   chargeStatus,
   submitChargeOtp,
 } from '../../integrations/card-payments/card.client.js'
-import { assertSettlement, assertReusableAuthorization, bankTransferMaterial } from './provider-contract.js'
+import { assertSettlement, assertTrialConsent, bankTransferMaterial } from './provider-contract.js'
 import { addBillingPeriod } from './billing-period.js'
 import {
   TRIAL_VERIFICATION_AMOUNT_MINOR,
@@ -48,9 +48,8 @@ const CSS = 'KES'
 /**
  * Paystack channel names for each method the checkout offers.
  *
- * PesaLink is deliberately absent: it must stay unavailable in the quote until
- * it is enabled for the merchant, and a channel that is not enabled there would
- * fail after the customer had already been shown instructions.
+ * PesaLink uses bank_transfer through a direct charge; its merchant flag keeps
+ * it unavailable in the quote until the channel is enabled on Paystack.
  */
 const paystackChannels = {
   MPESA: ['mobile_money'],
@@ -69,10 +68,20 @@ const paystackChannels = {
  */
 export function quoteMethods(amountMinor) {
   const configured = Boolean(env.paystackSecretKey)
+  // Paystack's per-transaction collection limits in Kenya. Apply these to the
+  // final payable amount, including tax and add-ons, not just the base plan.
+  const limits = {
+    MPESA: { amountMinor: 15_000_000, name: 'M-PESA', label: 'KES 150,000' },
+    MPESA_TILL: { amountMinor: 25_000_000, name: 'M-PESA Till', label: 'KES 250,000' },
+    PESALINK: { amountMinor: 99_999_900, name: 'PesaLink', label: 'KES 999,999' },
+  }
 
   return paymentMethods.map((method) => {
     if (!configured) {
       return { method, available: false, reason: 'Online payments are not configured yet.' }
+    }
+    if (amountMinor != null && limits[method] && amountMinor > limits[method].amountMinor) {
+      return { method, available: false, reason: `${limits[method].name} supports at most ${limits[method].label} per payment.` }
     }
     if (method === 'PESALINK' && !env.pesalinkEnabled) {
       // Kept off until the merchant has PesaLink enabled in Paystack. Flipping
@@ -131,9 +140,9 @@ function trialQuote({ planCode, billingCycle, offerId }) {
 /**
  * The customer-facing view of an attempt.
  *
- * `accessCode` and `checkoutUrl` are only meaningful while a card attempt is
- * pending; handing them out for a confirmed payment would invite a second
- * checkout for something already paid for.
+ * `accessCode` and `checkoutUrl` are only meaningful while a hosted card
+ * attempt is pending; handing them out for a confirmed payment would invite a
+ * second checkout for something already paid for.
  */
 function present(attempt) {
   const pending = attempt.status === 'PENDING'
@@ -187,7 +196,7 @@ function present(attempt) {
  * Derived from the attempt rather than stored as four more columns. Each value
  * is a restatement of the attempt's own status, so a second copy could only
  * disagree with the row it describes -- and a disagreement here is the customer
- * being told their card is verified when it is not.
+ * being told their payment is verified when it is not.
  */
 function trialView(attempt) {
   const status = attempt.status
@@ -245,10 +254,9 @@ export async function start(organisationId, accountEmail, input) {
 
   /**
    * A trial charges the verification amount, not the subscription price.
-   *
-   * KES 50.00 is charged to prove the card exists and can be billed, and
-   * refunded afterwards. Pricing a trial from the plan would take a full year
-   * of Enterprise from someone who agreed to fifty shillings.
+   * KES 50.00 verifies the chosen payment method and is refunded separately.
+   * Pricing a trial from the plan would take a full subscription charge from
+   * someone who agreed to fifty shillings.
    */
   const amountMinor = arrangement === 'ENTERPRISE_TRIAL'
     ? TRIAL_VERIFICATION_AMOUNT_MINOR
@@ -262,14 +270,6 @@ export async function start(organisationId, accountEmail, input) {
 
   if (arrangement === 'ENTERPRISE_TRIAL' && input.consent?.termsVersion !== trialOffer()?.terms.version) {
     throw conflict('CONSENT_TERMS_CHANGED', 'Review the current trial terms before paying.')
-  }
-
-  if (arrangement === 'ENTERPRISE_TRIAL' && input.method !== 'CARD') {
-    throw new AppError(
-      'TRIAL_VERIFICATION_UNAVAILABLE',
-      'The Enterprise trial can only be verified with a card.',
-      409,
-    )
   }
 
   const methodState = quoteMethods(amountMinor).find((entry) => entry.method === input.method)
@@ -568,7 +568,7 @@ async function reconcile(attempt) {
     /**
      * A confirmed attempt does not always own a subscription.
      *
-     * Trial verification confirms a card before any subscription exists, and a
+     * Trial verification confirms a payment before any subscription exists, and a
      * subscription is nullable on the attempt for exactly that case. Activating
      * an undefined id would throw inside the catch and leave the payment
      * confirmed with nothing activated, which looks identical to a failed
@@ -587,7 +587,7 @@ async function reconcile(attempt) {
      * silently un-granted.
      */
     if (attempt.subscriptionId && attempt.arrangement === 'ENTERPRISE_TRIAL') {
-      assertReusableAuthorization(attempt, data)
+      assertTrialConsent(attempt)
       const offer = trialOffer()
       /**
        * Only grant what is still being offered. If the switch was turned off
@@ -598,8 +598,8 @@ async function reconcile(attempt) {
       if (offer) {
         await repository.activateTrial(attempt.subscriptionId, {
           trialEndsAt: trialEndsAtFrom(confirmedAt),
-          trialOfferId: offer.offerId,
-          trialTermsVersion: offer.terms.version,
+          trialOfferId: `enterprise-trial-${attempt.consent.termsVersion}`,
+          trialTermsVersion: attempt.consent.termsVersion,
           verificationPaymentId: attempt.id,
           configurationSnapshot: attempt.configurationSnapshot,
         })
@@ -670,7 +670,7 @@ export async function quoteForOrganisation(organisationId, input) {
   if (!configured) return result
   result.configurationQuoteId = configured.id
   result.amountMinor = configured.amountDueMinor
-  result.methods = quoteMethods(result.amountMinor).filter(method => input.arrangement !== 'ENTERPRISE_TRIAL' || method.method === 'CARD')
+  result.methods = quoteMethods(result.amountMinor)
   if (result.trial) result.trial.recurringAmountMinor = configured.breakdown.totalMinor
   return result
 }

@@ -160,7 +160,7 @@ export function saveSubscriptionSelection(organisationId, plan, billingCycle, se
    * latter meant a selection granted access that no card had paid for, and it
    * made the eligibility check refuse the trial being started -- it read the
    * same value as "this organisation has already used its trial". ENTERPRISE_TRIAL
-   * is now set only when a verified card charge activates the trial.
+   * is now set only when a verified payment activates the trial.
    */
   const arrangement = selection.arrangement === 'ENTERPRISE_TRIAL' ? 'TRIAL_PENDING' : (selection.arrangement ?? 'PAID')
   const pendingTrial = arrangement === 'TRIAL_PENDING'

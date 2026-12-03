@@ -8,7 +8,7 @@ export function CheckoutHeading({ trial = false }) {
     </p>
     <h1 tabIndex={-1}>{trial ? 'Activate your free trial' : 'Complete your subscription'}</h1>
     <p className="page-intro">{trial
-      ? 'Verify your card to activate your organisation and start your STOXA trial.'
+      ? 'Choose a payment method to verify it and start your STOXA trial.'
       : 'Choose your preferred payment method to complete your STOXA subscription.'}</p>
   </>
 }

@@ -16,10 +16,12 @@ export function assertSettlement(attempt, data) {
   }
 }
 
-export function assertReusableAuthorization(attempt, data) {
-  if (attempt.arrangement === 'ENTERPRISE_TRIAL' && (attempt.consent?.accepted !== true || !attempt.consent.termsVersion || data.authorization?.reusable !== true ||
-      typeof data.authorization.authorization_code !== 'string' || !data.authorization.authorization_code)) {
-    throw conflict('REUSABLE_AUTHORIZATION_REQUIRED', 'Payment was received but reusable card verification needs support review. Do not pay again.')
+export function assertTrialConsent(attempt) {
+  // A verified payment grants the trial with accepted terms. Reusable card
+  // authorization is a separate capability, not a condition of trial access.
+  if (attempt.arrangement !== 'ENTERPRISE_TRIAL') return
+  if (attempt.consent?.accepted !== true || !attempt.consent.termsVersion) {
+    throw conflict('TRIAL_CONSENT_REQUIRED', 'Payment was received but trial consent needs support review. Do not pay again.')
   }
 }
 

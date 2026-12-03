@@ -7,6 +7,7 @@ import {
   paymentMethods,
 } from '../../src/modules/payments/payment.validation.js'
 import { addBillingPeriod } from '../../src/modules/payments/billing-period.js'
+import { TRIAL_TERMS_VERSION } from '../../src/modules/subscriptions/trial.catalogue.js'
 
 /**
  * Pricing, request validation and period arithmetic. These are the parts where a
@@ -91,6 +92,11 @@ describe('start payment', () => {
       (error) => 'phoneNumber' in error.details)
     assert.throws(() => parseStartPayment({ ...base, phoneNumber: '12345' }),
       (error) => 'phoneNumber' in error.details)
+    assert.throws(() => parseStartPayment({ ...base, phoneNumber: '+256712345678' }),
+      (error) => 'phoneNumber' in error.details)
+    assert.throws(() => parseStartPayment({ ...base, phoneNumber: '0712345678' }),
+      (error) => 'phoneNumber' in error.details)
+    assert.equal(parseStartPayment({ ...base, phoneNumber: '254712345678' }).phoneNumber, '254712345678')
   })
 
   it('requires digits only for a till number', () => {
@@ -109,6 +115,27 @@ describe('start payment', () => {
     for (const method of paymentMethods) {
       const request = { ...base, method, tillNumber: '123456' }
       assert.equal(parseStartPayment(request).method, method)
+    }
+  })
+
+  it('accepts each trial method with KES 50 and current consent', () => {
+    for (const method of paymentMethods) {
+      const request = { ...base, planCode: 'ENTERPRISE', arrangement: 'ENTERPRISE_TRIAL', method,
+        expectedAmountMinor: 5000, tillNumber: '123456',
+        consent: { accepted: true, termsVersion: TRIAL_TERMS_VERSION } }
+      const parsed = parseStartPayment(request)
+      assert.equal(parsed.method, method)
+      assert.equal(parsed.arrangement, 'ENTERPRISE_TRIAL')
+      assert.equal(parsed.expectedAmountMinor, 5000)
+      assert.equal(parsed.consent.termsVersion, request.consent.termsVersion)
+    }
+  })
+
+  it('rejects trial payment without accepted terms for every method', () => {
+    for (const method of paymentMethods) {
+      assert.throws(() => parseStartPayment({ ...base, planCode: 'ENTERPRISE',
+        arrangement: 'ENTERPRISE_TRIAL', method, expectedAmountMinor: 5000, tillNumber: '123456' }),
+      (error) => Boolean(error.details?.consent))
     }
   })
 

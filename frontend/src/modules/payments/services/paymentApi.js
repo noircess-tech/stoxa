@@ -29,8 +29,8 @@ const chargedVerificationModes = [verificationModes.charge, verificationModes.ch
 
 const trialRequestErrors = {
   TRIAL_QUOTE_EXPIRED: 'This quote expired. Refresh the verification options and review the current terms.',
-  TRIAL_VERIFICATION_UNAVAILABLE: 'Card verification for the free trial is currently unavailable.',
-  CONSENT_TERMS_CHANGED: 'The recurring billing terms changed. Refresh the quote to review them.',
+  TRIAL_VERIFICATION_UNAVAILABLE: 'Payment verification for the free trial is currently unavailable.',
+  CONSENT_TERMS_CHANGED: 'The trial and billing terms changed. Refresh the quote to review them.',
   TRIAL_INELIGIBLE: 'This organisation is no longer eligible for an Enterprise trial.',
 }
 
@@ -94,7 +94,7 @@ export function parsePayment(payment) {
   // Existing attempts keep the verification amount recorded when they were created.
   if (arrangement === arrangements.paid ? !validAmount(payment.amountMinor) :
       !trial || !chargedVerificationModes.includes(trial.verificationMode) || !validAmount(payment.amountMinor) ||
-      payment.amountMinor !== trial.verificationAmountMinor || payment.method !== paymentMethods.card) return null
+      payment.amountMinor !== trial.verificationAmountMinor) return null
 
   const pending = payment.status === paymentStatuses.pending
   const canOpenCheckout = pending && (!trial || trial.verificationStatus === 'AWAITING_CHECKOUT')
@@ -148,9 +148,9 @@ export function canRetryPayment(payment) {
 
 export function canStartTrialVerification(quote) {
   const verification = quote?.trial?.verification
-  return quote?.arrangement === arrangements.trial && chargedVerificationModes.includes(verification?.mode) &&
+  return quote?.arrangement === arrangements.trial && verification?.mode === verificationModes.chargeAndRefund &&
     verification.amountMinor === trialVerificationAmountMinor &&
-    quote.methods?.some(method => method.method === paymentMethods.card && method.available) === true
+    quote.methods?.some(method => method.available) === true
 }
 
 function validTrialQuote(quote, offerId) {
@@ -159,8 +159,8 @@ function validTrialQuote(quote, offerId) {
    * The quoted amount is the verification charge, not zero.
    *
    * A quote promising KES 0 would be rejected by Paystack outright, since
-   * KES 50.00 is the card minimum, so accepting one here would let a checkout
-   * proceed into a charge that can never succeed.
+   * KES 50.00 is the configured verification charge. A zero-amount quote
+   * cannot verify any payment method.
    */
   return quote.planCode === enterprisePlanCode && nonEmptyString(quote.quoteId) &&
     parseTrialOffer(offer) && offer.offerId === offerId &&
@@ -168,7 +168,7 @@ function validTrialQuote(quote, offerId) {
     (verification?.mode === verificationModes.unavailable ||
       (chargedVerificationModes.includes(verification?.mode) && validAmount(verification.amountMinor) &&
         quote.amountMinor === verification.amountMinor)) &&
-    quote.methods.every(method => method.method === paymentMethods.card)
+    quote.methods.length > 0
 }
 
 export async function getPaymentQuote(organisationId, planCode, billingCycle, signal, offerId, configurationQuoteId, configuredAmount) {

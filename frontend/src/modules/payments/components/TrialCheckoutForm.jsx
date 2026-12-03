@@ -13,9 +13,18 @@ import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { useCheckout } from '../hooks/useCheckout.js'
 import { canStartTrialVerification, paymentMethods } from '../services/paymentApi.js'
 import { BillingIdentity, CheckoutHeading, PaystackSecurity } from './CheckoutDetails.jsx'
+import MpesaPaymentForm, { normalizeMpesaPhone } from './MpesaPaymentForm.jsx'
+import MpesaTillPaymentForm, { normalizeTillNumber } from './MpesaTillPaymentForm.jsx'
 import PaymentErrorMessage from './PaymentErrorMessage.jsx'
-import PaymentMethodIcon from './PaymentMethodIcon.jsx'
+import PaymentMethodSelector from './PaymentMethodSelector.jsx'
 import TrialPaymentSummary from './TrialPaymentSummary.jsx'
+
+const submitLabels = {
+  [paymentMethods.card]: 'Verify card and start free trial',
+  [paymentMethods.mpesa]: 'Verify with M-PESA',
+  [paymentMethods.till]: 'Verify with M-PESA Till',
+  [paymentMethods.pesalink]: 'Verify with PesaLink',
+}
 
 export default function TrialCheckoutForm({ organisationId, plan, offer, billingCycle, csrfToken, retryOf, configurationQuote }) {
   const navigate = useNavigate()
@@ -23,31 +32,60 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
   const { state: { account } } = useAuth()
   const checkout = useCheckout(organisationId, plan.code, billingCycle, csrfToken, { offerId: offer.offerId, retryOf, configurationQuote })
   const { quote } = checkout
-  const termsVersion = quote?.trial.offer.terms.version
-  const consentKey = quote ? quote.quoteId + ':' + termsVersion + ':' + quote.amountMinor : null
+  const [selectedMethod, setSelectedMethod] = useState(null)
+  const [phone, setPhone] = useState(account?.phoneNumber ?? '')
+  const [till, setTill] = useState('')
+  const [fieldError, setFieldError] = useState('')
   const [consent, setConsent] = useState(null)
+  const method = quote?.methods.some(option => option.method === selectedMethod && option.available) ? selectedMethod : null
+  const hosted = quote?.methods.find(option => option.method === method)?.checkoutExperience === 'HOSTED'
+  const termsVersion = quote?.trial.offer.terms.version
+  const consentKey = method && quote ? [quote.quoteId, termsVersion, quote.amountMinor, method].join(':') : null
   const accepted = Boolean(consentKey && consent === consentKey)
   const available = canStartTrialVerification(quote)
   const unavailable = Boolean(quote && !available)
   const locked = checkout.submitting || checkout.unconfirmed
   const needsReview = ['QUOTE_EXPIRED', 'QUOTE_CONFIRMATION_REQUIRED'].includes(checkout.code)
+  const shouldRefresh = ['PRICE_CHANGED', 'TRIAL_QUOTE_EXPIRED', 'TRIAL_VERIFICATION_UNAVAILABLE', 'CONSENT_TERMS_CHANGED', 'PAYMENT_METHOD_UNAVAILABLE'].includes(checkout.code)
+  const signInRequired = checkout.signInRequired || checkout.code === 'SIGN_IN_REQUIRED'
+
+  function chooseMethod(value) {
+    setSelectedMethod(value)
+    setFieldError('')
+    setConsent(null)
+  }
 
   async function submit(event) {
     event.preventDefault()
-    if (!accepted || !available || !csrfToken || checkout.submitting || needsReview) return
-    const payment = await checkout.pay({
+    if (!accepted || !available || !method || !csrfToken || checkout.submitting || needsReview || shouldRefresh || signInRequired) return
+    const details = {
       arrangement: arrangements.trial,
       planCode: quote.planCode,
       billingCycle: quote.billingCycle,
-      method: paymentMethods.card,
-      // The customer is confirming the verification charge they were quoted,
-      // not a zero. Sending 0 would be refused by the server as a price change.
+      method,
+      // The customer confirms the quoted KES 50 charge, never a zero-amount request.
       expectedAmountMinor: quote.trial.verification.amountMinor,
       quoteId: quote.quoteId,
       consent: { accepted: true, termsVersion },
-    })
+    }
+    if (!hosted && method === paymentMethods.mpesa) {
+      details.phoneNumber = normalizeMpesaPhone(phone)
+      if (!details.phoneNumber) {
+        setFieldError('Enter a valid Kenyan mobile number.')
+        event.currentTarget.elements.namedItem('mpesaPhone')?.focus()
+        return
+      }
+    }
+    if (!hosted && method === paymentMethods.till) {
+      details.tillNumber = normalizeTillNumber(till)
+      if (!details.tillNumber) {
+        setFieldError('Enter the business Till number using digits only.')
+        event.currentTarget.elements.namedItem('tillNumber')?.focus()
+        return
+      }
+    }
+    const payment = await checkout.pay(details)
     if (!payment) return
-    const hosted = quote.methods.some(method => method.method === paymentMethods.card && method.checkoutExperience === 'HOSTED')
     if (hosted && payment.checkoutUrl) window.location.assign(payment.checkoutUrl)
     else navigate(paymentStatusPath(organisationId, payment.paymentId))
   }
@@ -55,47 +93,57 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
   return (
     <>
       <CheckoutHeading trial />
-      <form className="registration-form" onSubmit={submit} aria-busy={checkout.loadingQuote || checkout.submitting}>
+      <form className="registration-form" onSubmit={submit} noValidate aria-busy={checkout.loadingQuote || checkout.submitting}>
         <div className="grid items-start gap-5 lg:grid-cols-2">
-          <div className="grid gap-3">
-        <BillingIdentity organisation={organisation} email={organisation?.businessEmail ?? account?.email} />
-        {checkout.loadingQuote && <p className="flex items-center gap-2 text-sm" role="status">
-          <Spinner label={null} /> Checking verification options…
-        </p>}
-        {unavailable && <Alert>Card verification for the free trial is currently unavailable. You can return to billing or check again.</Alert>}
-        {available && (
-          <>
-          <div className="flex items-center gap-3 rounded-control border border-accent bg-panel/75 p-3">
-            <PaymentMethodIcon method={paymentMethods.card} />
-            <div className="text-sm"><strong className="text-heading">Debit or credit card</strong>
-              <p>Paystack verifies your card for the trial and eligible renewals.</p>
-            </div>
+          <div className="grid min-w-0 gap-4">
+            <BillingIdentity organisation={organisation} email={quote?.billingEmail ?? organisation?.businessEmail ?? account?.email} />
+            <PaymentMethodSelector value={method} methods={quote?.methods} disabled={locked || !quote || shouldRefresh}
+              onChange={chooseMethod} />
+            {method === paymentMethods.mpesa && !hosted && <MpesaPaymentForm value={phone} disabled={locked} error={fieldError}
+              onChange={value => { setPhone(value); setFieldError('') }} />}
+            {method === paymentMethods.till && !hosted && <MpesaTillPaymentForm value={till} disabled={locked} error={fieldError}
+              onChange={value => { setTill(value); setFieldError('') }} />}
+            {method === paymentMethods.pesalink && !hosted && <p className="text-sm leading-relaxed text-body">
+              After starting verification, use the temporary account and narration shown on the payment status page to make a PesaLink transfer.
+            </p>}
+            {method === paymentMethods.card && !hosted && <p className="text-sm leading-relaxed text-body">
+              Paystack will collect your card details in a secure popup. STOXA will confirm the verification charge before activating your trial.
+            </p>}
+            {method && hosted && <p className="text-sm leading-relaxed text-body">
+              Paystack will open a secure checkout for this method. Return to STOXA to check verification status.
+            </p>}
+            {method && <label className="flex items-start gap-3 rounded-control border border-accent/30 p-4 text-sm">
+              <Checkbox className="mt-1" checked={accepted} disabled={locked}
+                onChange={event => setConsent(event.target.checked ? consentKey : null)} />
+              <span>I agree to the {formatKes(quote.trial.verification.amountMinor)} verification charge and the trial terms.{' '}
+                {method === paymentMethods.card
+                  ? 'An eligible saved card may be charged at renewal only if it provides a reusable authorisation and automatic collection is enabled. Otherwise, I will need to pay manually.'
+                  : 'I will need to make a new payment manually when the trial ends.'}{' '}
+                The selected subscription is {formatKes(quote.trial.recurringAmountMinor)} per {billingCycle === 'ANNUAL' ? 'year' : 'month'} after the trial.</span>
+            </label>}
+            {checkout.loadingQuote && <p className="flex items-center gap-2 text-sm" role="status">
+              <Spinner label={null} /> Checking verification options…
+            </p>}
+            {unavailable && <Alert>Payment verification for the free trial is currently unavailable. Review the reasons above or check again.</Alert>}
+            {quote && selectedMethod && !method && !unavailable && <p role="status" className="text-sm">
+              That payment method is unavailable for this verification. Choose another method.
+            </p>}
+            <PaymentErrorMessage>{checkout.quoteError || checkout.error}</PaymentErrorMessage>
           </div>
-          <p className="text-sm text-body">The free trial requires card verification. To use other payment methods, return to billing and choose a paid subscription.</p>
-          <label className="flex items-start gap-3 rounded-control border border-accent/30 p-4 text-sm">
-            <Checkbox className="mt-1" checked={accepted} disabled={locked}
-              onChange={event => setConsent(event.target.checked ? consentKey : null)} />
-            <span>If automatic renewal is enabled, I authorize STOXA to charge my verified payment method for the selected subscription when my free trial ends,
-              unless I cancel before the trial expiry date. <strong>{formatKes(quote.trial.recurringAmountMinor)} per {billingCycle === 'ANNUAL' ? 'year' : 'month'}.</strong></span>
-          </label>
-          </>
-        )}
-        <PaymentErrorMessage>{checkout.quoteError || checkout.error}</PaymentErrorMessage>
-          </div>
-          <div className="grid gap-3 lg:sticky lg:top-5">
-        <TrialPaymentSummary plan={plan} billingCycle={billingCycle} offer={offer} quote={quote}
-          configurationQuote={configurationQuote} verificationAvailable={available} />
-          {checkout.signInRequired || checkout.code === 'SIGN_IN_REQUIRED' ? <Button to={publicPaths.signIn}>Sign in</Button> :
-            needsReview ? <Button to={registrationPaths.planReview}>Review subscription</Button> :
-              checkout.quoteError || unavailable || ['PRICE_CHANGED', 'TRIAL_QUOTE_EXPIRED', 'TRIAL_VERIFICATION_UNAVAILABLE', 'CONSENT_TERMS_CHANGED'].includes(checkout.code) ? (
-              <Button variant="secondary" onClick={checkout.refreshQuote}>Check verification options</Button>
-            ) : (
-              <Button type="submit" disabled={!available || !accepted || !csrfToken || checkout.submitting}>
-                {checkout.submitting ? 'Checking verification…' : checkout.unconfirmed ? 'Check verification request' :
-                  'Verify card & start free trial'}
-              </Button>
-            )}
-        <PaystackSecurity />
+          <div className="grid min-w-0 gap-3 lg:sticky lg:top-5">
+            <TrialPaymentSummary plan={plan} billingCycle={billingCycle} offer={offer} quote={quote}
+              configurationQuote={configurationQuote} verificationAvailable={available} method={method} />
+            {signInRequired ? <Button to={publicPaths.signIn}>Sign in</Button> :
+              needsReview ? <Button to={registrationPaths.planReview}>Review subscription</Button> :
+                checkout.quoteError || shouldRefresh || unavailable ? (
+                  <Button variant="secondary" onClick={checkout.refreshQuote}>Check verification options</Button>
+                ) : (
+                  <Button type="submit" disabled={!available || !method || !accepted || !csrfToken || checkout.submitting}>
+                    {checkout.submitting ? 'Starting verification…' : checkout.unconfirmed ? 'Check verification request' :
+                      submitLabels[method] ?? 'Choose a payment method'}
+                  </Button>
+                )}
+            <PaystackSecurity />
           </div>
         </div>
         <StepNavigation backTo={locked ? undefined : registrationPaths.billing} />

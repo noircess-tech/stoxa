@@ -174,7 +174,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
             </m.ul>
             {catalogue.trialVerificationAmountMinor === trialVerificationAmountMinor && (
               <p className="mt-4 text-xs leading-relaxed text-body/90">
-                Eligible Enterprise trials require {formatKes(trialVerificationAmountMinor)} card verification.
+                Eligible Enterprise trials require a {formatKes(trialVerificationAmountMinor)} payment-method verification charge.
               </p>
             )}
           </section>

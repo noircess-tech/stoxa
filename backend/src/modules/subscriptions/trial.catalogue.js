@@ -16,27 +16,25 @@ import { AppError } from '../../utils/AppError.js'
 export const TRIAL_PLAN_CODE = 'ENTERPRISE'
 export const TRIAL_DURATION_MONTHS = 5
 export const TRIAL_DISCOUNT_BPS = 10_000
-export const TRIAL_TERMS_VERSION = '2026-11-kes50'
+export const TRIAL_TERMS_VERSION = '2026-12-all-methods-kes50'
 
 /**
- * The amount charged to verify a card, in minor units.
+ * The amount charged to verify the selected payment method, in minor units.
  *
- * Not zero, and not a matter of taste: Paystack's minimum card charge in Kenya
- * is KES 50.00. A zero-amount card charge cannot be created at all, so a
- * "verification" that charges nothing verifies nothing.
+ * STOXA's approved verification charge is KES 50.00 for every supported
+ * method. This is a product rule, not Paystack's minimum transaction amount.
+ * A zero-amount charge cannot verify that the chosen method can pay.
  *
- * The amount is refunded -- manually from the dashboard while trials are being
- * tested. That is why the refund is recorded on the payment rather than
- * assumed: a charge whose refund nobody tracked is money the customer no longer
- * has.
+ * Refunds are currently handled manually from Paystack. Do not report a
+ * completed refund until the provider confirms it.
  */
 export const TRIAL_VERIFICATION_AMOUNT_MINOR = 5000
 
 const terms = {
   version: TRIAL_TERMS_VERSION,
-  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} months. We charge KES 50.00 to verify your card and refund it, so nothing is paid for the trial.`,
-  renewal: 'At the end of the trial, Enterprise continues at the current annual price unless cancelled first.',
-  cancellation: 'Cancel before the trial ends and nothing is charged.',
+  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} months. We charge KES 50.00 through your chosen payment method for verification and issue a refund after confirmation. Refund processing may take time.`,
+  renewal: 'After the trial, the selected Enterprise billing price applies. Card renewal may be collected automatically only with a reusable authorization and consent. M-PESA, M-PESA Till and PesaLink require a new manual payment.',
+  cancellation: 'Cancel before the trial ends to avoid a subscription charge. The verification refund is handled separately.',
 }
 
 /**
@@ -115,8 +113,8 @@ export function trialEndsAtFrom(start) {
  * makes a pricing rule untestable in isolation -- and pricing rules are exactly
  * what should be tested in isolation.
  *
- * `methods` is passed in rather than computed, because whether a card is
- * available is a merchant configuration question the caller already answers.
+ * `methods` is passed in rather than computed because merchant configuration
+ * and the amount decide which channels can be used at checkout.
  */
 export function buildTrialQuote({ planCode, billingCycle, offerId, amountMinor, methods, now = new Date() }) {
   const offer = trialOffer()
@@ -131,7 +129,7 @@ export function buildTrialQuote({ planCode, billingCycle, offerId, amountMinor, 
   if (!offer) {
     throw new AppError(
       'TRIAL_VERIFICATION_UNAVAILABLE',
-      'Card verification for the free trial is currently unavailable.',
+      'Payment verification for the free trial is currently unavailable.',
       501,
     )
   }
@@ -160,7 +158,7 @@ export function buildTrialQuote({ planCode, billingCycle, offerId, amountMinor, 
     amountMinor: TRIAL_VERIFICATION_AMOUNT_MINOR,
     currency: 'KES',
     arrangement: 'ENTERPRISE_TRIAL',
-    methods: methods.filter((entry) => entry.method === 'CARD'),
+    methods,
     trial: {
       offer: current,
       verification: { mode: 'CHARGE_AND_REFUND', amountMinor: TRIAL_VERIFICATION_AMOUNT_MINOR },
