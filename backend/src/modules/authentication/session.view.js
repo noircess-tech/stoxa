@@ -8,6 +8,7 @@
  */
 export function presentAccount(account) {
   return {
+    publicId: account.publicId ?? null,
     email: account.email,
     username: account.username ?? null,
     firstName: account.firstName ?? '',
@@ -19,6 +20,9 @@ export function presentAccount(account) {
 export function presentMembership(membership) {
   return {
     organisationId: membership?.organisation.id ?? null,
+    publicId: membership?.publicId ?? null,
+    organisationPublicId: membership?.organisation.publicId ?? null,
+    tenantId: membership?.organisation.tenantId ?? null,
     organisationName: membership?.organisation.name ?? null,
     role: membership?.role ?? null,
     onboarding: membership?.organisation.onboarding

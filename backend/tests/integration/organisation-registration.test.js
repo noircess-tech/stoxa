@@ -86,7 +86,8 @@ describe('POST /api/organisations', () => {
 
     assert.equal(response.status, 201, JSON.stringify(response.body))
     assert.equal(typeof response.body.organisationId, 'string')
-    assert.deepEqual(response.body.membership, { role: 'OWNER', status: 'ACTIVE' })
+    assert.match(response.body.membership.publicId, /^MBR-[A-Z0-9]{8}$/)
+    assert.deepEqual({ role: response.body.membership.role, status: response.body.membership.status }, { role: 'OWNER', status: 'ACTIVE' })
     assert.equal(response.body.onboarding.nextStep, 'CHOOSE_PLAN')
     assert.equal(response.body.onboarding.completedAt, null)
   })

@@ -153,8 +153,9 @@ enum OnboardingStep {
 }
 
 model Account {
+  publicId String @unique @default(dbgenerated())
   username        String?       @unique
-  id              String        @id @default(cuid())
+  id              String        @id @default(dbgenerated("stoxa_uuid_v7()"))
   email           String        @unique
   firstName       String?
   lastName        String?
@@ -181,7 +182,7 @@ model Account {
 }
 
 model Session {
-  id           String      @id @default(cuid())
+  id           String      @id @default(dbgenerated("stoxa_uuid_v7()"))
   tokenHash    String      @unique
   portal       Portal
   kind         SessionKind
@@ -199,7 +200,7 @@ model Session {
 }
 
 model AuthChallenge {
-  id            String           @id @default(cuid())
+  id            String           @id @default(dbgenerated("stoxa_uuid_v7()"))
   accountId     String
   invitationId  String?
   portal        Portal
@@ -219,7 +220,7 @@ model AuthChallenge {
 }
 
 model MfaFactor {
-  id               String    @id @default(cuid())
+  id               String    @id @default(dbgenerated("stoxa_uuid_v7()"))
   accountId        String
   method           MfaMethod
   credentialId     String?   @unique
@@ -236,7 +237,7 @@ model MfaFactor {
 }
 
 model MfaRecoveryCode {
-  id         String    @id @default(cuid())
+  id         String    @id @default(dbgenerated("stoxa_uuid_v7()"))
   accountId  String
   codeHash   String
   consumedAt DateTime?
@@ -259,7 +260,7 @@ model PlatformRoleAssignment {
 }
 
 model Invitation {
-  id                 String            @id @default(cuid())
+  id                 String            @id @default(dbgenerated("stoxa_uuid_v7()"))
   portal             Portal
   recipientId        String
   createdByAccountId String?
@@ -282,7 +283,9 @@ model Invitation {
 }
 
 model Organisation {
-  id                      String   @id @default(cuid())
+  tenantId String @unique @default(dbgenerated())
+  publicId String @unique @default(dbgenerated())
+  id                      String   @id @default(dbgenerated("stoxa_uuid_v7()"))
   name                    String
   type                    String?
   industry                String?
@@ -300,6 +303,7 @@ model Organisation {
   taxSettings             Json?
   createdAt               DateTime @default(now())
 
+  identifierCounters IdentifierCounter[]
   subscriptionActions SubscriptionAction[]
   memberships          OrganisationMembership[]
   invitations          Invitation[]
@@ -312,7 +316,8 @@ model Organisation {
 }
 
 model OrganisationMembership {
-  id             String           @id @default(cuid())
+  publicId String @unique @default(dbgenerated())
+  id             String           @id @default(dbgenerated("stoxa_uuid_v7()"))
   organisationId String
   accountId      String
   role           OrganisationRole
@@ -329,7 +334,9 @@ model OrganisationMembership {
 }
 
 model BusinessLocation {
-  id             String   @id @default(cuid())
+  publicId String? @default(dbgenerated())
+  @@unique([organisationId, publicId])
+  id             String   @id @default(dbgenerated("stoxa_uuid_v7()"))
   organisationId String
   name           String
   type           String?
@@ -356,7 +363,7 @@ model MembershipLocation {
 }
 
 model SubscriptionPlan {
-  id                  String       @id @default(cuid())
+  id                  String       @id @default(dbgenerated("stoxa_uuid_v7()"))
   code                PlanCode     @unique
   name                String
   currency            String
@@ -376,7 +383,7 @@ model Subscription {
   effectiveEntitlements Json?
   recurringAmountMinor Int?
   configurationVersion String?
-  id                 String             @id @default(cuid())
+  id                 String             @id @default(dbgenerated("stoxa_uuid_v7()"))
   organisationId     String             @unique
   planId             String
   billingCycle       BillingCycle
@@ -414,7 +421,7 @@ model PaymentAttempt {
   consent Json?
   configurationSnapshot Json?
   configurationQuoteId String?
-  id                String        @id @default(cuid())
+  id                String        @id @default(dbgenerated("stoxa_uuid_v7()"))
   /// Nullable: a payment can be recorded before a subscription exists -- a
   /// trial whose verification debit is taken first, for example. Requiring one
   /// forced a junk subscription row to be created just to hold the attempt.
@@ -501,7 +508,7 @@ model OrganisationModuleConfiguration {
 }
 
 model AuditEvent {
-  id             String   @id @default(cuid())
+  id             String   @id @default(dbgenerated("stoxa_uuid_v7()"))
   actorAccountId String?
   organisationId String?
   portal         Portal
@@ -523,7 +530,7 @@ model AuditEvent {
 /// return success rather than creating a duplicate row. Unique enforces that at
 /// the database, which is the only place it holds under concurrent requests.
 model ContactMessage {
-  id           String   @id @default(cuid())
+  id           String   @id @default(dbgenerated("stoxa_uuid_v7()"))
   submissionId String   @unique
   name         String
   email        String
@@ -537,7 +544,7 @@ model ContactMessage {
 /// A waitlist signup. Email is unique: joining twice is a no-op, not an error,
 /// because the visitor has no way to know they are already on it.
 model WaitlistSignup {
-  id        String   @id @default(cuid())
+  id        String   @id @default(dbgenerated("stoxa_uuid_v7()"))
   email     String   @unique
   createdAt DateTime @default(now())
 }
@@ -562,7 +569,7 @@ model RateLimitBucket {
 model SubscriptionAction {
   organisation Organisation @relation(fields: [organisationId], references: [id])
   account Account @relation(fields: [accountId], references: [id])
-  id String @id @default(cuid())
+  id String @id @default(dbgenerated("stoxa_uuid_v7()"))
   organisationId String
   accountId String
   action String
@@ -575,7 +582,7 @@ model SubscriptionAction {
 /// Durable billing timeline and notification outbox. No refund automation.
 model BillingEvent {
   leaseUntil DateTime?
-  id String @id @default(cuid())
+  id String @id @default(dbgenerated("stoxa_uuid_v7()"))
   key String @unique
   organisationId String
   type String
@@ -589,7 +596,7 @@ model BillingEvent {
 }
 
 model BillingInvoice {
-  id String @id @default(cuid())
+  id String @id @default(dbgenerated("stoxa_uuid_v7()"))
   key String @unique
   organisationId String
   subscriptionId String
@@ -608,7 +615,7 @@ model BillingInvoice {
 
 model BillingCollection {
   automatic Boolean @default(false)
-  id String @id @default(cuid())
+  id String @id @default(dbgenerated("stoxa_uuid_v7()"))
   invoiceId String
   organisationId String
   key String @unique
@@ -643,9 +650,24 @@ model ComplimentaryGrant {
 }
 
 model PosRegister {
-  id String @id @default(cuid())
+  publicId String @default(dbgenerated())
+  @@unique([organisationId, publicId])
+  id String @id @default(dbgenerated("stoxa_uuid_v7()"))
   organisationId String
   name String
   createdAt DateTime @default(now())
   @@index([organisationId])
+}
+
+model IssuedIdentifier {
+  value String @id
+  createdAt DateTime @default(now())
+}
+
+model IdentifierCounter {
+  organisationId String
+  kind String
+  lastValue Int
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  @@id([organisationId, kind])
 }

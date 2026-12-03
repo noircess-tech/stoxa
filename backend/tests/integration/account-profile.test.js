@@ -29,7 +29,7 @@ it('protects profile editing with authentication and CSRF', async () => {
 it('serializes organisation creation and returns the same owner membership on replay', async () => {
   const repository = await readFile(new URL('../../src/modules/organisations/organisation.repository.js', import.meta.url), 'utf8')
   assert.match(repository, /pg_advisory_xact_lock/)
-  assert.match(repository, /return \{ organisation: \{ id: owned.organisation.id \}, membership: owned/)
+  assert.match(repository, /return \{ organisation: owned.organisation, membership: owned/)
 })
 
 it('requires explicit current trial consent and preserves confirmed quote binding', async () => {
