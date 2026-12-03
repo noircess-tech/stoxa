@@ -56,7 +56,7 @@ test('revised pricing shows KES 50 verification and updates the configuration on
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pricing')
   const plans = page.locator('#subscription-plans')
   await expect(plans.getByRole('article')).toHaveCount(4)
-  await expect(plans.getByText(/KES 50 card verification/)).toBeVisible()
+  await expect(plans.getByText(/KES 50 payment-method verification charge/)).toBeVisible()
   const billing = page.getByRole('group', { name: 'Plan billing cycle' })
   await billing.getByRole('button', { name: /^Annual/ }).click()
   await expect(plans.getByText('KES 28,790.40', { exact: true })).toBeVisible()

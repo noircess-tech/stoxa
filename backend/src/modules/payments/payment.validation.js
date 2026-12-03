@@ -11,7 +11,7 @@ import { findPlan, totalMinorFor } from '../organisations/organisation.subscript
 export const paymentMethods = ['MPESA', 'MPESA_TILL', 'PESALINK', 'CARD']
 export const billingCycles = ['MONTHLY', 'ANNUAL']
 
-const phonePattern = /^\+?[\d ()-]+$/
+const mpesaPhonePattern = /^\+?254[17]\d{8}$/
 
 const quoteArrangements = ['PAID', 'ENTERPRISE_TRIAL']
 
@@ -78,7 +78,7 @@ export function parseStartPayment(body) {
   /**
    * A positive integer of minor units.
    *
-   * Not `> 0`: a trial charges KES 50.00 to verify a card, which is positive but
+   * Not `> 0`: a trial charges KES 50.00 to verify a payment method, which is positive but
    * far below any subscription price, and its agreement is the quote rather
    * than the plan. The amount is checked against the server total in the
    * service, which is where a mismatch becomes a visible 409.
@@ -88,7 +88,7 @@ export function parseStartPayment(body) {
   }
 
   if (arrangement === 'ENTERPRISE_TRIAL' && (consent?.accepted !== true || !text(consent.termsVersion))) {
-    fields.consent = 'Accept the current recurring billing terms.'
+    fields.consent = 'Accept the current trial and billing terms.'
   }
 
   if (!quoteArrangements.includes(arrangement)) {
@@ -102,9 +102,8 @@ export function parseStartPayment(body) {
   // Method-specific input. Validated only for the method chosen, so an extra
   // field for a different method does not block a valid request.
   if (method === 'MPESA') {
-    const digits = phoneNumber.replace(/\D/g, '')
-    if (!phonePattern.test(phoneNumber) || digits.length < 9 || digits.length > 15) {
-      fields.phoneNumber = 'Enter the M-PESA number that will approve the payment.'
+    if (!mpesaPhonePattern.test(phoneNumber)) {
+      fields.phoneNumber = 'Enter a Kenyan M-PESA number, such as +254712345678.'
     }
   }
 

@@ -172,7 +172,7 @@ export async function saveSubscriptionSelection(organisationId, planCode, billin
      *
      * The server maps that to TRIAL_PENDING on selection and promotes it to
      * ENTERPRISE_TRIAL only on a verified charge. Sending the granted value here
-     * would ask the server to mark a trial as running before any card existed --
+     * would ask the server to mark a trial as running before payment verification --
      * the bug this whole change is undoing.
      */
     if (trialOffer) Object.assign(body, { arrangement: arrangements.trial, offerId: trialOffer.offerId })

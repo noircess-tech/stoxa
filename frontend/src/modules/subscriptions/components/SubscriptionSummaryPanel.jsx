@@ -106,7 +106,7 @@ export default function SubscriptionSummaryPanel({
               <span className="font-semibold text-heading tabular-nums">{formatKes(trial.subscriptionTodayMinor)}</span>
             </div>
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="text-body">Card verification charge</span>
+              <span className="text-body">Payment-method verification charge</span>
               <span className="font-semibold text-heading tabular-nums">{formatKes(trial.verificationMinor)}</span>
             </div>
             <div className="border-t border-accent/20 pt-3">

@@ -15,8 +15,8 @@ export const offer = {
   terms: {
     version: 'trial-terms-test',
     trial: 'One five-month trial per eligible organisation.',
-    renewal: 'The selected subscription price will be charged after the trial if authorised.',
-    cancellation: 'Cancel automatic renewal before the first scheduled payment.',
+    renewal: 'An eligible card may renew automatically when authorised. Other methods require a new payment at renewal.',
+    cancellation: 'You may cancel before the trial ends.',
   },
 }
 const account = { email: 'owner@example.test', username: 'test.owner', firstName: 'Test', phoneNumber: '+254712345678' }
@@ -93,7 +93,9 @@ export async function mockCheckout(page, options = {}) {
       const trial = url.searchParams.get('arrangement') === 'ENTERPRISE_TRIAL'
       return json({
         planCode, billingCycle, currency: 'KES', amountMinor: trial ? state.verification.amountMinor : total,
-        methods: !trial && state.paidMethods ? state.paidMethods : [{ method: 'CARD', available: !trial || state.verificationSupported }],
+        methods: trial ? (state.trialMethods ?? ['CARD', 'MPESA', 'MPESA_TILL', 'PESALINK'].map(method => ({
+          method, available: state.verificationSupported,
+        }))) : (state.paidMethods ?? [{ method: 'CARD', available: true }]),
         ...(trial ? {
           arrangement: 'ENTERPRISE_TRIAL', quoteId: 'quoted-trial',
           trial: {
@@ -114,10 +116,15 @@ export async function mockCheckout(page, options = {}) {
         currency: 'KES', status: 'PENDING', method: payload.method,
         accessCode: payload.method === 'CARD' ? 'local-inline-checkout-code' : null,
         checkoutUrl: state.hostedCheckoutUrl,
+        ...(payload.method === 'PESALINK' ? { bankTransfer: {
+          bankName: 'Test Bank', accountName: 'STOXA Verification', accountNumber: '1234567890',
+          narration: 'TRIAL-VERIFY', expiresAt: new Date(Date.now() + 25 * 60_000).toISOString(),
+        } } : {}),
         ...(trial ? {
           arrangement: 'ENTERPRISE_TRIAL', retryAllowed: false,
           trial: {
-            verificationStatus: 'AWAITING_CHECKOUT', activationStatus: 'NOT_STARTED', organisationStatus: 'NOT_STARTED',
+            verificationStatus: payload.method === 'CARD' ? 'AWAITING_CHECKOUT' : 'PENDING',
+            activationStatus: 'NOT_STARTED', organisationStatus: 'NOT_STARTED',
             verificationMode: trialVerification.mode, verificationAmountMinor: trialVerification.amountMinor,
           },
         } : {}),

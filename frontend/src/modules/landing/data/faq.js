@@ -14,7 +14,7 @@ export function getFaqGroups(catalogue) {
   const discount = commonAnnualDiscount(plans)
   const annual = discount ? ' Annual base plans save ' + discount + '%.' : ''
   const trialCharge = catalogue?.trialVerificationAmountMinor === trialVerificationAmountMinor
-    ? ' Current terms include a ' + formatKes(trialVerificationAmountMinor) + ' card verification charge.' : ''
+    ? ' Current terms include a ' + formatKes(trialVerificationAmountMinor) + ' payment-method verification charge.' : ''
 
   return [
     {
@@ -38,8 +38,8 @@ export function getFaqGroups(catalogue) {
         ['plan-changes', 'Can I change my subscription or remove an add-on?', 'Check the actions available in your Subscription application. A revised quote should set out the price, when it takes effect, and any changes to access or capacity. Business records remain subject to the applicable retention policy.'],
         ['upgrade', 'Will I be charged twice for a module when upgrading?', 'When the new plan already includes a module, the revised quote should remove its separate recurring add-on charge. Review the itemised quote before confirming.'],
         ['enterprise-trial', 'How does the Enterprise trial work?', 'When the offer is available, eligible organisations can use the Enterprise trial for ' + trialMonths + ' months.' + trialCharge + ' The offer and checkout show the terms that apply to your organisation.'],
-        ['trial-renewal', 'Will I be charged after my trial?', 'Any automatic renewal follows the terms you accept before activation. Check the renewal date, amount, and cancellation terms when confirming the trial.'],
-        ['methods', 'What payment methods are accepted?', 'The checkout shows the Paystack payment methods available for your subscription.'],
+        ['trial-renewal', 'Will I be charged after my trial?', 'Card renewal can be automatic only when you authorise it and a reusable card authorisation is available. Other payment methods require a new payment at renewal. Check the renewal date, amount, and cancellation terms when confirming the trial.'],
+        ['methods', 'What payment methods are accepted?', 'Checkout supports debit or credit card, M-PESA, M-PESA Till, and PesaLink for paid plans and eligible Enterprise trials. Availability depends on the payment amount and enabled merchant channels; checkout shows the options available for your quote.'],
         ['payment-retry', 'What happens if my payment fails?', 'Your organisation registration is saved. Return to checkout or check your payment status to see when you can retry.'],
       ],
     },

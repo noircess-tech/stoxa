@@ -37,12 +37,13 @@ test('eligible Enterprise trial has an annual quote and requires explicit billin
   const api = await mockCheckout(page, { delayStart: 150 })
   await choosePlan(page, { trial: true, annual: true })
   await expect(page.getByText('5 calendar months', { exact: true })).toBeVisible()
-  await expect(page.getByText('Card verification charge today', { exact: true })).toBeVisible()
+  await expect(page.getByText('Verification charge today', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 50', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 383,990.40', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('4 May 2027', { exact: true })).toBeVisible()
+  await page.getByRole('radio', { name: 'Debit or credit card' }).check()
   const consent = page.getByRole('checkbox')
-  const submit = page.getByRole('button', { name: 'Verify card & start free trial' })
+  const submit = page.getByRole('button', { name: 'Verify card and start free trial' })
   await expect(consent).not.toBeChecked()
   await expect(submit).toBeDisabled()
   await consent.check()
@@ -104,21 +105,72 @@ test('configuration and quote review work with the published catalogue and no ad
 test('unsupported trial verification is unavailable and sends no payment request', async ({ page }) => {
   const api = await mockCheckout(page, { verificationSupported: false })
   await choosePlan(page, { trial: true })
-  await expect(page.getByText(/Card verification for the free trial is currently unavailable/)).toBeVisible()
+  await expect(page.getByText(/Payment verification for the free trial is currently unavailable/)).toBeVisible()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   expect(api.starts).toHaveLength(0)
 })
 
-test('a legacy KES 3 quote cannot start new card verification', async ({ page }) => {
+test('a legacy KES 3 quote cannot start new trial verification', async ({ page }) => {
   const api = await mockCheckout(page, { verification: { ...trialVerification, amountMinor: 300 } })
   await choosePlan(page, { trial: true })
   await expect(page.getByRole('heading', { name: 'Activate your free trial' })).toBeVisible()
-  await expect(page.getByText(/Card verification for the free trial is currently unavailable/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Verify card & start free trial' })).toHaveCount(0)
+  await expect(page.getByText(/Payment verification for the free trial is currently unavailable/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verify card and start free trial' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Payments securely processed by Paystack' }))
     .toHaveAttribute('href', 'https://paystack.com/safe/')
   expect(api.starts).toHaveLength(0)
 })
+
+test('a charge-only trial quote cannot bypass the promised refund terms', async ({ page }) => {
+  const api = await mockCheckout(page, { verification: { ...trialVerification, mode: 'CHARGE' } })
+  await choosePlan(page, { trial: true })
+  await expect(page.getByText(/Payment verification for the free trial is currently unavailable/)).toBeVisible()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  expect(api.starts).toHaveLength(0)
+})
+
+test('switching trial payment methods requires fresh consent and shows manual renewal', async ({ page }) => {
+  const api = await mockCheckout(page)
+  await choosePlan(page, { trial: true })
+  await page.getByRole('radio', { name: 'Debit or credit card' }).check()
+  await page.getByRole('checkbox').check()
+  await expect(page.getByRole('button', { name: 'Verify card and start free trial' })).toBeEnabled()
+  await page.getByRole('radio', { name: 'M-PESA', exact: true }).check()
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await expect(page.getByText(/make a new payment manually when the trial ends/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verify with M-PESA' })).toBeDisabled()
+  expect(api.starts).toHaveLength(0)
+})
+
+for (const { method, label, submitLabel } of [
+  { method: 'MPESA', label: 'M-PESA', submitLabel: 'Verify with M-PESA' },
+  { method: 'MPESA_TILL', label: 'M-PESA Till', submitLabel: 'Verify with M-PESA Till' },
+  { method: 'PESALINK', label: 'PesaLink', submitLabel: 'Verify with PesaLink' },
+]) {
+  test(`Enterprise trial can start ${label} verification without card authorisation`, async ({ page }) => {
+    const api = await mockCheckout(page)
+    await choosePlan(page, { trial: true })
+    await page.getByRole('radio', { name: label, exact: true }).check()
+    if (method === 'MPESA') await page.getByLabel('M-PESA phone number').fill('0712 345 678')
+    if (method === 'MPESA_TILL') await page.getByLabel('Business Till number').fill('123456')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: submitLabel, exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Payment verification pending' })).toBeVisible()
+    await expect(page.getByText('Verification charge', { exact: true })).toBeVisible()
+    if (method === 'PESALINK') {
+      await expect(page.getByRole('heading', { name: 'PesaLink bank transfer' })).toBeVisible()
+      await expect(page.getByText('TRIAL-VERIFY')).toBeVisible()
+    }
+    expect(api.starts).toHaveLength(1)
+    expect(api.starts[0]).toMatchObject({
+      arrangement: 'ENTERPRISE_TRIAL', method, expectedAmountMinor: trialVerification.amountMinor,
+      consent: { accepted: true, termsVersion: offer.terms.version },
+    })
+    if (method === 'MPESA') expect(api.starts[0].phoneNumber).toBe('+254712345678')
+    if (method === 'MPESA_TILL') expect(api.starts[0].tillNumber).toBe('123456')
+    expect(api.starts[0].idempotencyKey).toBeTruthy()
+  })
+}
 
 test('a hosted method routes only after payment confirmation and explains unavailable channels', async ({ page }) => {
   const url = 'https://checkout.paystack.com/local-test-session'
@@ -191,8 +243,9 @@ test('the step tracker, browser Back and refresh keep the prior paid attempt and
 test('Paystack popup callbacks leave trial activation dependent on confirmed backend state', async ({ page }) => {
   const api = await mockCheckout(page)
   await choosePlan(page, { trial: true })
+  await page.getByRole('radio', { name: 'Debit or credit card' }).check()
   await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Verify card & start free trial' }).click()
+  await page.getByRole('button', { name: 'Verify card and start free trial' }).click()
   await page.getByRole('button', { name: 'Open Paystack verification' }).click()
   await expect.poll(() => page.evaluate(() => globalThis.testPaystack?.accessCode)).toBe('local-inline-checkout-code')
   await page.evaluate(() => globalThis.testPaystack.onCancel())
@@ -202,6 +255,8 @@ test('Paystack popup callbacks leave trial activation dependent on confirmed bac
   api.attempt = { ...api.attempt, trial: { ...api.attempt.trial, verificationStatus: 'PENDING' } }
   await page.evaluate(() => globalThis.testPaystack.onSuccess())
   await expect(page.getByRole('heading', { name: 'Payment verification pending' })).toBeVisible()
+  await expect(page.getByText('STOXA is waiting for Paystack to confirm the card verification. Check again shortly.')).toBeVisible()
+  await expect(page.getByText(/Card verification is unavailable/)).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Continue to activation' })).toHaveCount(0)
 
   api.attempt = { ...api.attempt, status: 'CONFIRMED', trial: {

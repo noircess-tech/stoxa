@@ -70,9 +70,9 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
             <p className="mt-2 text-sm leading-relaxed">
               Try all included Enterprise modules and seats for {trialMonths} calendar months.
               {trialVerificationKes
-                ? ' Card verification costs ' + trialVerificationKes + '.'
-                : ' Checkout shows the card verification charge.'}
-              One trial per eligible organisation. A verified payment method and recurring billing consent are required.
+                ? ' Payment-method verification costs ' + trialVerificationKes + '.'
+                : ' Checkout shows the payment-method verification charge.'}
+              {' '}One trial per eligible organisation. A confirmed verification payment is required. Renewal depends on the payment method and the terms you accept.
             </p>
             <p className="mt-2 text-sm">
               After the trial, {formatKes(trialPlan.monthlyPriceMinor)} monthly or{' '}

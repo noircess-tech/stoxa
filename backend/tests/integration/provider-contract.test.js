@@ -1,6 +1,6 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { assertSettlement, assertReusableAuthorization, bankTransferMaterial } from '../../src/modules/payments/provider-contract.js'
+import { assertSettlement, assertTrialConsent, bankTransferMaterial } from '../../src/modules/payments/provider-contract.js'
 
 const attempt = { id: 'payment-1', providerReference: 'reference-1', currency: 'KES', amountMinor: 5000,
   method: 'CARD', subscription: { organisationId: 'org-1' } }
@@ -83,9 +83,52 @@ it('never confirms or activates on incomplete settlement evidence', async () => 
   assert.deepEqual(calls, [])
 })
 
-it('requires a reusable authorisation before granting an automatic-renewal trial', () => {
+it('requires accepted, versioned terms before granting a trial by any method', () => {
+  for (const method of ['CARD', 'MPESA', 'MPESA_TILL', 'PESALINK']) {
+    const trial = { ...attempt, method, arrangement: 'ENTERPRISE_TRIAL' }
+    assert.throws(() => assertTrialConsent(trial), { code: 'TRIAL_CONSENT_REQUIRED' })
+    assert.throws(() => assertTrialConsent({ ...trial, consent: { accepted: false, termsVersion: 'current' } }),
+      { code: 'TRIAL_CONSENT_REQUIRED' })
+    assert.doesNotThrow(() => assertTrialConsent({ ...trial, consent: { accepted: true, termsVersion: 'current' } }))
+  }
+})
+
+it('does not require reusable card authorization to grant a verified trial', () => {
   const trial = { ...attempt, arrangement: 'ENTERPRISE_TRIAL', consent: { accepted: true, termsVersion: 'current' } }
-  assert.throws(() => assertReusableAuthorization(trial, settled), { code: 'REUSABLE_AUTHORIZATION_REQUIRED' })
-  assert.throws(() => assertReusableAuthorization(trial, { ...settled, authorization: { reusable: false, authorization_code: 'auth-fixture' } }))
-  assert.doesNotThrow(() => assertReusableAuthorization(trial, { ...settled, authorization: { reusable: true, authorization_code: 'auth-fixture' } }))
+  assert.doesNotThrow(() => assertTrialConsent(trial))
+})
+
+it('activates a trial only after verified settlement for every supported method', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const { runInNewContext } = await import('node:vm')
+  const service = await readFile(new URL('../../src/modules/payments/payment.service.js', import.meta.url), 'utf8')
+  const code = service.slice(service.indexOf('async function reconcile(attempt)'), service.indexOf('export async function handleWebhook'))
+  for (const [method, channel] of [
+    ['CARD', 'card'], ['MPESA', 'mobile_money'], ['MPESA_TILL', 'mobile_money'], ['PESALINK', 'bank_transfer'],
+  ]) {
+    const trial = { ...attempt, method, subscriptionId: 'subscription-1', billingCycle: 'ANNUAL', status: 'PENDING',
+      arrangement: 'ENTERPRISE_TRIAL', consent: { accepted: true, termsVersion: 'agreed-version' } }
+    const provider = { ...settled, channel }
+    const grants = []
+    const reconcileTrial = runInNewContext(`${code}\nreconcile`, {
+      Date, Number, String, assertSettlement, assertTrialConsent,
+      saveVerifiedAuthorization: async () => {},
+      verifyTransaction: async () => provider,
+      chargeStatus: async () => ({ status: 'success' }),
+      addBillingPeriod: start => start,
+      trialEndsAtFrom: start => start,
+      trialOffer: () => ({ offerId: 'current-offer' }),
+      isExpired: () => false,
+      present: row => row,
+      repository: {
+        markAttemptConfirmed: async () => ({ ...trial, status: 'CONFIRMED' }),
+        activateTrial: async (_subscriptionId, grant) => { grants.push(grant) },
+        findAttempt: async () => ({ ...trial, status: 'CONFIRMED' }),
+      },
+    })
+    await reconcileTrial(trial)
+    assert.equal(grants.length, 1, `${method} grants one trial`)
+    assert.equal(grants[0].trialTermsVersion, 'agreed-version')
+    assert.equal(grants[0].verificationPaymentId, trial.id)
+  }
 })
