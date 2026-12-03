@@ -71,6 +71,7 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
               <p>Paystack verifies your card for the trial and eligible renewals.</p>
             </div>
           </div>
+          <p className="text-sm text-body">The free trial requires card verification. To use other payment methods, return to billing and choose a paid subscription.</p>
           <label className="flex items-start gap-3 rounded-control border border-accent/30 p-4 text-sm">
             <Checkbox className="mt-1" checked={accepted} disabled={locked}
               onChange={event => setConsent(event.target.checked ? consentKey : null)} />

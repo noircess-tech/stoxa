@@ -120,24 +120,47 @@ test('a legacy KES 3 quote cannot start new card verification', async ({ page })
   expect(api.starts).toHaveLength(0)
 })
 
-test('a hosted method routes only after payment confirmation and hides unavailable channels', async ({ page }) => {
+test('a hosted method routes only after payment confirmation and explains unavailable channels', async ({ page }) => {
   const url = 'https://checkout.paystack.com/local-test-session'
   const api = await mockCheckout(page, {
     paidMethods: [
       { method: 'PESALINK', available: true, checkoutExperience: 'HOSTED' },
-      { method: 'MPESA_TILL', available: false },
+      { method: 'MPESA_TILL', available: false, reason: 'M-PESA Till is awaiting merchant availability.' },
     ],
     hostedCheckoutUrl: url,
   })
   await page.route(url, route => route.fulfill({ contentType: 'text/html', body: '<h1>Hosted checkout test</h1>' }))
   await choosePlan(page, { plan: 'Starter' })
-  await expect(page.getByRole('radio', { name: 'M-PESA Till' })).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: 'M-PESA Till' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'M-PESA Till' })).toBeDisabled()
+  await expect(page.getByText('M-PESA Till is awaiting merchant availability.')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'M-PESA', exact: true })).toBeDisabled()
   await page.getByRole('radio', { name: 'PesaLink', exact: true }).check()
   expect(api.starts).toHaveLength(0)
   await page.getByRole('button', { name: 'Pay with PesaLink', exact: true }).click()
   await expect(page).toHaveURL(url)
   expect(api.starts).toHaveLength(1)
   expect(api.starts[0]).toMatchObject({ method: 'PESALINK', expectedAmountMinor: 299_900 })
+})
+
+test('paid checkout lets customers select both M-PESA methods when the quote enables them', async ({ page }) => {
+  const api = await mockCheckout(page, {
+    paidMethods: [
+      { method: 'CARD', available: true },
+      { method: 'MPESA', available: true },
+      { method: 'MPESA_TILL', available: true },
+      { method: 'PESALINK', available: false, reason: 'Bank transfers are temporarily unavailable.' },
+    ],
+  })
+  await choosePlan(page, { plan: 'Starter' })
+  await page.getByRole('radio', { name: 'M-PESA', exact: true }).check()
+  await expect(page.getByLabel('M-PESA phone number')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay with M-PESA', exact: true })).toBeEnabled()
+  await page.getByRole('radio', { name: 'M-PESA Till' }).check()
+  await expect(page.getByLabel('Business Till number')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay with M-PESA Till' })).toBeEnabled()
+  await expect(page.getByRole('radio', { name: 'PesaLink', exact: true })).toBeDisabled()
+  expect(api.starts).toHaveLength(0)
 })
 
 test('the step tracker, browser Back and refresh keep the prior paid attempt and only allow confirmed retries', async ({ page }) => {
