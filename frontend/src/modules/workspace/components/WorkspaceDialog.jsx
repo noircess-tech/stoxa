@@ -4,20 +4,14 @@ import Modal from '../../../components/ui/Modal.jsx'
 import { overlayEntrance } from '../animations/overlay.motion.js'
 import { workspacePanels } from '../config/navigation.config.js'
 import CommandPalette from '../features/command/CommandPalette.jsx'
-import ContinuityPanel from '../features/continuity/ContinuityPanel.jsx'
 import NotificationPanel from '../features/notifications/NotificationPanel.jsx'
-import PersonalisationPanel from '../features/personalisation/PersonalisationPanel.jsx'
 import { useWorkspace } from '../hooks/useWorkspace.js'
-import { QuickCreateOptions } from '../pages/home/components/QuickCreate.jsx'
 import AccountMenu from './header/AccountMenu.jsx'
 
 const panels = {
   command: CommandPalette,
-  continuity: ContinuityPanel,
   notifications: NotificationPanel,
   account: AccountMenu,
-  personalisation: PersonalisationPanel,
-  create: QuickCreateOptions,
 }
 
 export default function WorkspaceDialog() {

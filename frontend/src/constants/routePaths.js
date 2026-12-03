@@ -2,13 +2,20 @@ import { registrationSteps } from '../../../shared/onboarding/registration.mjs'
 
 export const publicPaths = {
   home: '/',
+  product: '/product',
+  industries: '/industries',
   features: '/features',
   pricing: '/pricing',
   about: '/about',
   contact: '/contact',
+  demo: '/demo',
   signIn: '/auth/login',
   unauthorized: '/unauthorized',
 }
+
+export const productModulesPath = publicPaths.product + '#modules'
+export const contactFaqPath = publicPaths.contact + '#faq'
+export const pricingConfigurationAnchor = '#build-subscription'
 
 export const passwordResetPaths = {
   request: '/auth/forgot-password',
@@ -68,6 +75,7 @@ export function complimentaryActivationPath(organisationId) {
 
 export const organisationDashboardRoute = '/organisations/:organisationId/dashboard'
 export const organisationWorkspaceRoute = organisationDashboardRoute + '/*'
+export const renewalReturnRoute = '/organisation/:organisationId'
 
 export function organisationDashboardPath(organisationId) {
   return '/organisations/' + encodeURIComponent(organisationId) + '/dashboard'
@@ -81,4 +89,10 @@ export const legalPaths = {
 
 export function withPreferredPlan(pathname, planCode) {
   return planCode ? pathname + '?' + new URLSearchParams({ plan: planCode }).toString() : pathname
+}
+
+export function needsSubscriptionCatalogue(pathname) {
+  return [publicPaths.home, publicPaths.pricing, publicPaths.industries, publicPaths.contact,
+    registrationPaths.account, registrationPaths.verify, registrationPaths.organisation, registrationPaths.plan].includes(pathname) ||
+    pathname.startsWith('/onboarding/')
 }

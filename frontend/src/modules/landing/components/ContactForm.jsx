@@ -40,7 +40,7 @@ export default function ContactForm() {
   }
 
   return (
-    <section aria-labelledby="contact-form-title" className="public-inset min-w-0 rounded-card p-4 sm:p-6">
+    <section id="message" tabIndex={-1} aria-labelledby="contact-form-title" className="public-inset min-w-0 scroll-mt-8 rounded-card p-4 outline-none sm:p-6">
       <h2 id="contact-form-title" className="text-xl font-bold text-heading">Send us a message</h2>
       <form aria-labelledby="contact-form-title" className="mt-5" onSubmit={sendMessage}>
         <fieldset className="grid min-w-0 gap-4" disabled={submitting}>

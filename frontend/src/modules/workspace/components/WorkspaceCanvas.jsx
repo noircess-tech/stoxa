@@ -21,7 +21,7 @@ export default function WorkspaceCanvas() {
 
   return (
     <main ref={main} id="workspace-content" tabIndex={-1}
-      className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))] outline-none sm:px-8 sm:pt-10">
+      className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-4 pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] outline-none sm:px-8 sm:pt-10 lg:px-12 xl:px-16">
       <m.div key={pathname} {...workspaceEntrance(reducedMotion)}><Outlet /></m.div>
     </main>
   )

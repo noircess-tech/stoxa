@@ -103,9 +103,9 @@ enum Arrangement {
   COMPLIMENTARY
   /// A trial the customer has chosen and not yet earned.
   ///
-  /// ENTERPRISE_TRIAL means a trial is *running*: the card was verified, the
+  /// ENTERPRISE_TRIAL means a trial is *running*: payment was verified, the
   /// term is fixed, and the organisation has spent its one trial. Choosing the
-  /// trial is not that. Until a card is charged there is nothing to grant, and
+  /// trial is not that. Until verification payment settles there is nothing to grant, and
   /// marking the row ENTERPRISE_TRIAL at selection both granted access that was
   /// never paid for and made the eligibility check refuse the very trial being
   /// started -- "this organisation has already used its Enterprise trial" on the
@@ -475,7 +475,7 @@ model PaymentAttempt {
    * Optional, matching the optional key.
    *
    * Prisma refuses an optional scalar in a required relation, and the scalar has
-   * to be optional: trial verification charges a card before any subscription
+   * to be optional: trial verification charges a selected method before any subscription
    * exists. A rejected attempt with no subscription is also worth keeping for
    * support, and requiring one forced a junk subscription row to be invented to
    * hold it.

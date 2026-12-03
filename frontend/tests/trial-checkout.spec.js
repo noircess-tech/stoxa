@@ -37,12 +37,13 @@ test('eligible Enterprise trial has an annual quote and requires explicit billin
   const api = await mockCheckout(page, { delayStart: 150 })
   await choosePlan(page, { trial: true, annual: true })
   await expect(page.getByText('5 calendar months', { exact: true })).toBeVisible()
-  await expect(page.getByText('Card verification charge today', { exact: true })).toBeVisible()
+  await expect(page.getByText('Verification charge today', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 50', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 383,990.40', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('4 May 2027', { exact: true })).toBeVisible()
+  await page.getByRole('radio', { name: 'Debit or credit card' }).check()
   const consent = page.getByRole('checkbox')
-  const submit = page.getByRole('button', { name: 'Verify card & start free trial' })
+  const submit = page.getByRole('button', { name: 'Verify card and start free trial' })
   await expect(consent).not.toBeChecked()
   await expect(submit).toBeDisabled()
   await consent.check()
@@ -104,40 +105,114 @@ test('configuration and quote review work with the published catalogue and no ad
 test('unsupported trial verification is unavailable and sends no payment request', async ({ page }) => {
   const api = await mockCheckout(page, { verificationSupported: false })
   await choosePlan(page, { trial: true })
-  await expect(page.getByText(/Card verification for the free trial is currently unavailable/)).toBeVisible()
+  await expect(page.getByText(/Payment verification for the free trial is currently unavailable/)).toBeVisible()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   expect(api.starts).toHaveLength(0)
 })
 
-test('a legacy KES 3 quote cannot start new card verification', async ({ page }) => {
+test('a legacy KES 3 quote cannot start new trial verification', async ({ page }) => {
   const api = await mockCheckout(page, { verification: { ...trialVerification, amountMinor: 300 } })
   await choosePlan(page, { trial: true })
   await expect(page.getByRole('heading', { name: 'Activate your free trial' })).toBeVisible()
-  await expect(page.getByText(/Card verification for the free trial is currently unavailable/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Verify card & start free trial' })).toHaveCount(0)
+  await expect(page.getByText(/Payment verification for the free trial is currently unavailable/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verify card and start free trial' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Payments securely processed by Paystack' }))
     .toHaveAttribute('href', 'https://paystack.com/safe/')
   expect(api.starts).toHaveLength(0)
 })
 
-test('a hosted method routes only after payment confirmation and hides unavailable channels', async ({ page }) => {
+test('a charge-only trial quote cannot bypass the promised refund terms', async ({ page }) => {
+  const api = await mockCheckout(page, { verification: { ...trialVerification, mode: 'CHARGE' } })
+  await choosePlan(page, { trial: true })
+  await expect(page.getByText(/Payment verification for the free trial is currently unavailable/)).toBeVisible()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  expect(api.starts).toHaveLength(0)
+})
+
+test('switching trial payment methods requires fresh consent and shows manual renewal', async ({ page }) => {
+  const api = await mockCheckout(page)
+  await choosePlan(page, { trial: true })
+  await page.getByRole('radio', { name: 'Debit or credit card' }).check()
+  await page.getByRole('checkbox').check()
+  await expect(page.getByRole('button', { name: 'Verify card and start free trial' })).toBeEnabled()
+  await page.getByRole('radio', { name: 'M-PESA', exact: true }).check()
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await expect(page.getByText(/make a new payment manually when the trial ends/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verify with M-PESA' })).toBeDisabled()
+  expect(api.starts).toHaveLength(0)
+})
+
+for (const { method, label, submitLabel } of [
+  { method: 'MPESA', label: 'M-PESA', submitLabel: 'Verify with M-PESA' },
+  { method: 'MPESA_TILL', label: 'M-PESA Till', submitLabel: 'Verify with M-PESA Till' },
+  { method: 'PESALINK', label: 'PesaLink', submitLabel: 'Verify with PesaLink' },
+]) {
+  test(`Enterprise trial can start ${label} verification without card authorisation`, async ({ page }) => {
+    const api = await mockCheckout(page)
+    await choosePlan(page, { trial: true })
+    await page.getByRole('radio', { name: label, exact: true }).check()
+    if (method === 'MPESA') await page.getByLabel('M-PESA phone number').fill('0712 345 678')
+    if (method === 'MPESA_TILL') await page.getByLabel('Business Till number').fill('123456')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: submitLabel, exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Payment verification pending' })).toBeVisible()
+    await expect(page.getByText('Verification charge', { exact: true })).toBeVisible()
+    if (method === 'PESALINK') {
+      await expect(page.getByRole('heading', { name: 'PesaLink bank transfer' })).toBeVisible()
+      await expect(page.getByText('TRIAL-VERIFY')).toBeVisible()
+    }
+    expect(api.starts).toHaveLength(1)
+    expect(api.starts[0]).toMatchObject({
+      arrangement: 'ENTERPRISE_TRIAL', method, expectedAmountMinor: trialVerification.amountMinor,
+      consent: { accepted: true, termsVersion: offer.terms.version },
+    })
+    if (method === 'MPESA') expect(api.starts[0].phoneNumber).toBe('+254712345678')
+    if (method === 'MPESA_TILL') expect(api.starts[0].tillNumber).toBe('123456')
+    expect(api.starts[0].idempotencyKey).toBeTruthy()
+  })
+}
+
+test('a hosted method routes only after payment confirmation and explains unavailable channels', async ({ page }) => {
   const url = 'https://checkout.paystack.com/local-test-session'
   const api = await mockCheckout(page, {
     paidMethods: [
       { method: 'PESALINK', available: true, checkoutExperience: 'HOSTED' },
-      { method: 'MPESA_TILL', available: false },
+      { method: 'MPESA_TILL', available: false, reason: 'M-PESA Till is awaiting merchant availability.' },
     ],
     hostedCheckoutUrl: url,
   })
   await page.route(url, route => route.fulfill({ contentType: 'text/html', body: '<h1>Hosted checkout test</h1>' }))
   await choosePlan(page, { plan: 'Starter' })
-  await expect(page.getByRole('radio', { name: 'M-PESA Till' })).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: 'M-PESA Till' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'M-PESA Till' })).toBeDisabled()
+  await expect(page.getByText('M-PESA Till is awaiting merchant availability.')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'M-PESA', exact: true })).toBeDisabled()
   await page.getByRole('radio', { name: 'PesaLink', exact: true }).check()
   expect(api.starts).toHaveLength(0)
   await page.getByRole('button', { name: 'Pay with PesaLink', exact: true }).click()
   await expect(page).toHaveURL(url)
   expect(api.starts).toHaveLength(1)
   expect(api.starts[0]).toMatchObject({ method: 'PESALINK', expectedAmountMinor: 299_900 })
+})
+
+test('paid checkout lets customers select both M-PESA methods when the quote enables them', async ({ page }) => {
+  const api = await mockCheckout(page, {
+    paidMethods: [
+      { method: 'CARD', available: true },
+      { method: 'MPESA', available: true },
+      { method: 'MPESA_TILL', available: true },
+      { method: 'PESALINK', available: false, reason: 'Bank transfers are temporarily unavailable.' },
+    ],
+  })
+  await choosePlan(page, { plan: 'Starter' })
+  await page.getByRole('radio', { name: 'M-PESA', exact: true }).check()
+  await expect(page.getByLabel('M-PESA phone number')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay with M-PESA', exact: true })).toBeEnabled()
+  await page.getByRole('radio', { name: 'M-PESA Till' }).check()
+  await expect(page.getByLabel('Business Till number')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay with M-PESA Till' })).toBeEnabled()
+  await expect(page.getByRole('radio', { name: 'PesaLink', exact: true })).toBeDisabled()
+  expect(api.starts).toHaveLength(0)
 })
 
 test('the step tracker, browser Back and refresh keep the prior paid attempt and only allow confirmed retries', async ({ page }) => {
@@ -168,8 +243,9 @@ test('the step tracker, browser Back and refresh keep the prior paid attempt and
 test('Paystack popup callbacks leave trial activation dependent on confirmed backend state', async ({ page }) => {
   const api = await mockCheckout(page)
   await choosePlan(page, { trial: true })
+  await page.getByRole('radio', { name: 'Debit or credit card' }).check()
   await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Verify card & start free trial' }).click()
+  await page.getByRole('button', { name: 'Verify card and start free trial' }).click()
   await page.getByRole('button', { name: 'Open Paystack verification' }).click()
   await expect.poll(() => page.evaluate(() => globalThis.testPaystack?.accessCode)).toBe('local-inline-checkout-code')
   await page.evaluate(() => globalThis.testPaystack.onCancel())
@@ -179,6 +255,8 @@ test('Paystack popup callbacks leave trial activation dependent on confirmed bac
   api.attempt = { ...api.attempt, trial: { ...api.attempt.trial, verificationStatus: 'PENDING' } }
   await page.evaluate(() => globalThis.testPaystack.onSuccess())
   await expect(page.getByRole('heading', { name: 'Payment verification pending' })).toBeVisible()
+  await expect(page.getByText('STOXA is waiting for Paystack to confirm the card verification. Check again shortly.')).toBeVisible()
+  await expect(page.getByText(/Card verification is unavailable/)).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Continue to activation' })).toHaveCount(0)
 
   api.attempt = { ...api.attempt, status: 'CONFIRMED', trial: {
@@ -311,7 +389,7 @@ test('previous registration steps can be reviewed without reopening account or p
 
 test('an authenticated profile update retains the saved plan and pending payment', async ({ page }) => {
   const api = await mockCheckout(page)
-  const updated = { firstName: 'Revised', lastName: 'Owner', phoneNumber: '+254712345679' }
+  const updated = { firstName: 'Revised', lastName: 'Owner', phoneNumber: '+254712345679', username: 'revised.owner' }
   await page.route('**/api/auth/organisation/profile', async route => {
     expect(route.request().method()).toBe('POST')
     expect(route.request().headers()['x-csrf-token']).toBe('test-csrf')
@@ -322,13 +400,18 @@ test('an authenticated profile update retains the saved plan and pending payment
   await startPaidCard(page)
   await completedStep(page, 'Create account').click()
   await page.getByRole('button', { name: 'Edit details', exact: true }).click()
-  await expect(page.getByText('Verified sign-in email')).toBeVisible()
+  await expect(page.getByText('Verified email', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Email address', { exact: true })).toHaveCount(0)
+  const username = page.getByLabel('Username', { exact: true })
+  await expect(username).toHaveValue('test.owner')
+  await expect(username).toBeEditable()
+  await username.fill('Revised.Owner')
   await page.getByLabel('First name', { exact: true }).fill(updated.firstName)
   await page.getByLabel('Last name', { exact: true }).fill(updated.lastName)
   await page.getByLabel('Phone number', { exact: true }).fill(updated.phoneNumber)
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('Revised Owner', { exact: true })).toBeVisible()
+  await expect(page.getByText('revised.owner', { exact: true })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Payment status', exact: true })).toBeVisible()
   await completedStep(page, 'Payment').click()
@@ -401,11 +484,12 @@ test('complimentary activation comes from the backend and shows no payment contr
   await expect(page.getByRole('heading', { name: 'Complimentary access', exact: true })).toBeVisible()
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
   api.step = 'COMPLETE'
-  api.activation.status = 'ACTIVE'
+  api.activation = undefined
+  api.subscription.complimentary = { expiresAt: '2027-12-01T07:00:00Z' }
   await page.getByRole('button', { name: 'Check again' }).click()
   await page.getByRole('link', { name: 'Open dashboard' }).click()
   await expect(page).toHaveURL(new RegExp(dashboardPath + '$'))
-  await page.getByRole('link', { name: 'View subscription' }).click()
+  await page.getByRole('link', { name: 'Open Subscription', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Billing details' })).toBeVisible()
   expect(api.starts).toHaveLength(0)
 })
@@ -465,6 +549,10 @@ test('completed steps are keyboard accessible on mobile and a failed lookup keep
   await choosePlan(page, { plan: 'Starter' })
   await startPaidCard(page)
   const back = completedStep(page, 'Payment')
+  const tracker = page.getByRole('navigation', { name: 'Registration progress' })
+  await expect(tracker.getByText(/Stage \d+ of \d+/)).toHaveCount(0)
+  await expect(tracker.locator('[aria-current="step"] .step-number')).toHaveCSS('background-color', 'rgb(139, 124, 199)')
+  await expect(back).toHaveCSS('background-color', 'rgb(90, 59, 140)')
   await back.focus()
   await expect(back).toBeFocused()
   await back.press('Enter')

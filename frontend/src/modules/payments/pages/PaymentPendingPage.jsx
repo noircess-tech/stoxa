@@ -7,13 +7,15 @@ const instructions = {
   [paymentMethods.mpesa]: 'Check your phone and approve the M-PESA prompt.',
   [paymentMethods.till]: 'Ask the nominated Till operator to approve the prompt on their phone.',
   [paymentMethods.pesalink]: 'We’re waiting for the transfer details. Check again before sending money.',
+  [paymentMethods.card]: 'STOXA is waiting for Paystack to confirm the card verification. Check again shortly.',
 }
 
 export default function PaymentPendingPage({ payment, preview, onPaymentUpdate, statusChecking }) {
   const simulate = import.meta.env.DEV && preview
   const bankTransfer = payment.method === paymentMethods.pesalink && payment.bankTransfer
   const hostedCheckout = !simulate && payment.checkoutUrl && !bankTransfer && !payment.accessCode
-  const cardCheckout = !simulate && !hostedCheckout && payment.method === paymentMethods.card
+  const cardCheckout = !simulate && !hostedCheckout && payment.method === paymentMethods.card &&
+    (!payment.trial || payment.trial.verificationStatus === 'AWAITING_CHECKOUT')
   return (
     <>
       {bankTransfer && <PesaLinkTransferDetails details={bankTransfer} amountMinor={payment.amountMinor} />}

@@ -10,6 +10,27 @@
   --color-stoxa-ivory: #FFFFF0;
   --color-stoxa-midnight: #08080D;
 
+  --color-canvas: #08080D;
+  --color-surface: #101018;
+  --color-panel: #151421;
+  --color-raised: #1B1A29;
+  --color-heading: #F6F5FA;
+  --color-body: #A4A1B5;
+  --color-accent: #C9B6F4;
+  --color-accent-strong: #A98EE8;
+  --color-on-accent: #08080D;
+
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.5rem;
+}
+
+@utility section-heading {
+  @apply text-[clamp(1.85rem,4.2vw,3rem)] leading-[1.06] font-bold tracking-[-0.045em]
+    text-balance text-heading;
+}
+
+.stoxa-original-theme {
   --color-canvas: var(--color-stoxa-midnight);
   --color-surface: var(--color-stoxa-night);
   --color-panel: var(--color-stoxa-indigo);
@@ -19,15 +40,16 @@
   --color-accent: var(--color-stoxa-lavender);
   --color-accent-strong: var(--color-stoxa-violet);
   --color-on-accent: var(--color-stoxa-midnight);
-
   --radius-control: 0.875rem;
   --radius-card: 1rem;
   --radius-panel: 2rem;
 }
 
-@utility section-heading {
-  @apply text-[clamp(1.9rem,4.5vw,3.4rem)] leading-[1.05] font-[740] tracking-[-0.05em]
-    text-balance text-heading;
+@utility stoxa-nav-glass {
+  @apply rounded-2xl border border-accent/35 bg-linear-to-br from-panel/85 to-surface/80 backdrop-blur-lg;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-heading) 22%, transparent),
+    0 20px 44px -30px var(--color-canvas);
 }
 
 .organisation-workspace {
@@ -43,75 +65,58 @@
 }
 
 @utility section-spacing {
-  @apply mt-[clamp(2.5rem,7vw,5rem)];
+  @apply mt-[clamp(3rem,7.5vw,5.5rem)];
 }
 
 @utility public-background {
   @apply bg-canvas text-body;
   background-image:
-    radial-gradient(ellipse at 24% 0%, color-mix(in srgb, var(--color-accent-strong) 60%, transparent), transparent 42rem),
-    radial-gradient(ellipse at 100% 24%, var(--color-panel), transparent 55%);
+    radial-gradient(ellipse 68% 36% at 50% 0%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 72%);
 }
 
 @utility public-glass {
-  @apply border border-accent/35 bg-linear-to-br from-panel/85 to-surface/80;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--color-heading) 22%, transparent),
-    0 20px 44px -30px var(--color-canvas);
+  @apply border bg-surface;
+  border-color: color-mix(in srgb, var(--color-accent) 16%, #181724);
 }
 
 @utility public-raised {
-  @apply border border-accent/25 bg-linear-to-br from-raised to-panel;
-  box-shadow:
-    -4px -4px 15px -10px var(--color-accent-strong),
-    5px 8px 17px -7px var(--color-canvas),
-    inset 0 1px 0 color-mix(in srgb, var(--color-heading) 12%, transparent);
+  @apply border bg-surface;
+  border-color: color-mix(in srgb, var(--color-accent) 16%, #181724);
 }
 
 @utility public-inset {
-  @apply border border-accent/25 bg-surface/50;
-  box-shadow:
-    inset 4px 4px 12px var(--color-canvas),
-    inset -1px -1px 0 color-mix(in srgb, var(--color-accent) 28%, transparent);
+  @apply border bg-panel/75;
+  border-color: color-mix(in srgb, var(--color-accent) 14%, #181724);
 }
 
 @utility public-logo-plate {
   @apply inline-flex shrink-0 items-center rounded-lg border border-heading bg-heading px-2.5 py-1;
-  box-shadow:
-    inset 0 1px 0 var(--color-heading),
-    inset 0 -2px 0 color-mix(in srgb, var(--color-accent-strong) 28%, transparent),
-    0 4px 12px -4px var(--color-canvas);
 }
 
 @utility public-action {
-  @apply inline-flex min-h-12 items-center justify-center gap-3 rounded-control border
-    px-5 py-3 text-center text-sm font-bold motion-safe:transition-[transform,box-shadow,background-color];
-
-  &:active:not(:disabled) {
-    transform: translateY(1px);
-    box-shadow: inset 0 3px 7px color-mix(in srgb, var(--color-canvas) 45%, transparent);
-  }
+  @apply inline-flex min-h-11 items-center justify-center gap-2.5 rounded-control border
+    px-5 py-2.5 text-center text-sm leading-tight font-semibold motion-safe:transition-colors
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
 }
 
 @utility public-action-primary {
-  @apply border-accent bg-linear-to-b from-heading to-accent text-on-accent
-    hover:to-body;
-  box-shadow:
-    inset 0 1px 0 var(--color-heading),
-    0 3px 0 var(--color-accent-strong),
-    0 7px 13px color-mix(in srgb, var(--color-canvas) 55%, transparent);
+  @apply border-accent bg-accent text-on-accent hover:border-heading/65;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-accent) 85%, var(--color-heading));
+  }
 }
 
 @utility public-action-secondary {
-  @apply border-accent/45 bg-linear-to-b from-raised to-panel text-body;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--color-heading) 17%, transparent),
-    0 3px 0 var(--color-canvas),
-    0 6px 14px color-mix(in srgb, var(--color-canvas) 55%, transparent);
+  @apply border-accent/30 bg-panel/60 text-heading hover:border-accent/65 hover:bg-panel;
+}
 
-  &:hover:not(:disabled) {
-    @apply from-panel;
-  }
+@utility public-action-outline {
+  @apply border-accent/45 bg-transparent text-heading hover:border-accent/80 hover:bg-panel/55;
+}
+
+@utility public-action-ghost {
+  @apply border-transparent bg-transparent text-body hover:bg-panel/55 hover:text-heading;
 }
 
 :root {
@@ -134,7 +139,13 @@
   align-items: start;
 }
 
-.registration-progress { border-radius: var(--radius-card); padding: .75rem; }
+.registration-layout-wide { max-width: 1440px; }
+
+.registration-progress {
+  --muted: color-mix(in srgb, var(--color-body) 86%, var(--color-accent));
+  border-radius: var(--radius-card);
+  padding: .75rem;
+}
 .registration-progress li { display: flex; align-items: center; gap: .65rem; color: var(--muted); padding: .55rem; font-size: .89rem; }
 .registration-progress a.step-number { flex-shrink: 0; text-decoration: none; }
 .registration-progress a.step-number:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
@@ -156,7 +167,7 @@
 .registration-panel h1 { color: var(--color-heading); font-size: clamp(1.85rem, 4vw, 2.85rem); line-height: 1.12; font-weight: 730; letter-spacing: -.045em; }
 .page-intro { color: var(--muted); margin-top: .625rem; overflow-wrap: anywhere; }
 .registration-form { margin-top: 1.6rem; }
-.registration-fields, .plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.05rem; }
+.registration-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.05rem; }
 .registration-field { display: flex; flex-direction: column; min-width: 0; gap: .375rem; }
 .registration-field label, .terms-control { font-size: .92rem; font-weight: 600; }
 .field-option { color: var(--muted); font-size: .75rem; font-weight: 400; margin-inline-start: .375rem; }
@@ -193,11 +204,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
 .verification-field input { letter-spacing: .2em; }
 .success-note { margin-top: 1rem; color: var(--color-body); background: var(--color-raised); padding: .75rem 1rem; border-radius: 9px; }
 
-.plan-card { display: block; border: 1px solid var(--line); border-radius: 13px; padding: 1rem; cursor: pointer; color: var(--color-body); }
-.plan-card[data-selected="true"] { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); background: var(--color-panel); }
-.plan-name { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 700; }
-.plan-price { color: var(--color-heading); font-size: clamp(1.25rem, 3vw, 1.65rem); font-weight: 750; margin-top: .28rem; letter-spacing: -.03em; }
-.plan-included { margin-top: .65rem; font-size: .91rem; font-weight: 650; }
 .plan-modules { color: var(--muted); font-size: .82rem; }
 
 @media (max-width: 760px) {
@@ -220,7 +226,61 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
 
 @media (max-width: 480px) {
   .registration-layout { padding-inline: .85rem; }
-  .registration-fields, .plan-grid { grid-template-columns: minmax(0, 1fr); }
+  .registration-fields { grid-template-columns: minmax(0, 1fr); }
   .registration-progress li { font-size: .72rem; }
   .registration-actions { flex-wrap: wrap; }
+}
+
+.stoxa-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) 0%,
+    var(--color-accent) var(--slider-progress, 0%),
+    color-mix(in srgb, var(--color-accent) 20%, transparent) var(--slider-progress, 0%),
+    color-mix(in srgb, var(--color-accent) 20%, transparent) 100%
+  );
+  cursor: pointer;
+}
+
+.stoxa-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-heading);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.stoxa-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.stoxa-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-heading);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.stoxa-slider:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stoxa-slider::-webkit-slider-thumb,
+  .stoxa-slider::-moz-range-thumb {
+    transition: none;
+  }
 }

@@ -4,6 +4,14 @@ import { getOrganisationWorkspace } from '../services/workspace.service.js'
 export function useWorkspaceData(organisationId) {
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
+  const loaded = result?.organisationId === organisationId && Boolean(result?.workspace)
+
+  useEffect(() => {
+    if (!organisationId || !loaded) return
+    const refresh = () => setAttempt(previous => previous + 1)
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [loaded, organisationId])
 
   useEffect(() => {
     if (!organisationId) return

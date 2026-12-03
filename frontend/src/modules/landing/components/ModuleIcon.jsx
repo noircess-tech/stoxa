@@ -82,7 +82,7 @@ export function ModuleGlyph({ icon }) {
 
 export default function ModuleIcon({ icon }) {
   return (
-    <span className="public-inset grid size-11 shrink-0 place-items-center rounded-control text-heading" aria-hidden="true">
+    <span className="grid size-10 shrink-0 place-items-center rounded-control border border-accent/20 bg-accent/12 text-accent" aria-hidden="true">
       <ModuleGlyph icon={icon} />
     </span>
   )

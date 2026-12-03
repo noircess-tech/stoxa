@@ -1,10 +1,10 @@
 import { publicPaths, registrationPaths } from '../../../constants/routePaths.js'
 
 export const publicNavigationLinks = [
-  { label: 'Product', to: '/#product' },
-  { label: 'Features', to: publicPaths.features },
+  { label: 'Home', to: publicPaths.home },
+  { label: 'Product', to: publicPaths.product },
+  { label: 'Industries', to: publicPaths.industries },
   { label: 'Pricing', to: publicPaths.pricing },
-  { label: 'About', to: publicPaths.about },
   { label: 'Contact', to: publicPaths.contact },
 ]
 

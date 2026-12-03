@@ -11,7 +11,7 @@ const states = {
 export default function WorkspaceError({ status, onRetry }) {
   const [title, description] = states[status] ?? states.unavailable
   return (
-    <main className="organisation-workspace grid min-h-dvh place-items-center bg-canvas px-5 text-body">
+    <main className="workspace-shell grid min-h-dvh place-items-center bg-canvas px-5 text-body">
       <section className="workspace-frame w-full max-w-md rounded-panel p-7">
         <span className="workspace-tile grid size-12 place-items-center rounded-control text-accent">
           <WorkspaceIcon name={status === 'unavailable' ? 'organisation' : 'lock'} />

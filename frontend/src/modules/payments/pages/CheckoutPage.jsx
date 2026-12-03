@@ -14,7 +14,7 @@ import { useOnboardingProgress } from '../../organisation-onboarding/hooks/useOn
 import ConfigurationTotals from '../../subscriptions/components/ConfigurationTotals.jsx'
 import { useSubscriptionConfiguration } from '../../subscriptions/hooks/useSubscriptionConfiguration.js'
 import { loadConfiguration, validConfigurationQuote } from '../../subscriptions/services/configurationApi.js'
-import { arrangements, parseComplimentaryActivation } from '../../subscriptions/services/subscriptionLifecycle.js'
+import { arrangements, parseComplimentaryActivation, validDate } from '../../subscriptions/services/subscriptionLifecycle.js'
 import { BillingIdentity, CheckoutHeading, PaystackSecurity } from '../components/CheckoutDetails.jsx'
 import MpesaPaymentForm, { normalizeMpesaPhone } from '../components/MpesaPaymentForm.jsx'
 import MpesaTillPaymentForm, { normalizeTillNumber } from '../components/MpesaTillPaymentForm.jsx'
@@ -39,7 +39,7 @@ export default function CheckoutPage({ preferredPlan }) {
   const { state: { organisation } } = useRegistration()
   const { state: { csrfToken } } = useAuth()
   const { selectedPlan, billingCycle, trialOffer, configurationStage } = useSubscription()
-  const { active, activeCatalogue, sample, confirmedQuote } = useSubscriptionConfiguration()
+  const { active, activeCatalogue, sample, confirmedConfiguration } = useSubscriptionConfiguration()
   const organisationId = organisation?.organisationId
   const { progress, checking, unavailable, checkAgain } = useOnboardingProgress(organisationId)
   const latest = latestPaymentId(progress)
@@ -97,34 +97,36 @@ export default function CheckoutPage({ preferredPlan }) {
   const retry = safeRetry ? retryOf : undefined
   const details = { organisationId, selectedPlan, billingCycle, trialOffer, csrfToken, preferredPlan, retry }
   return active || configurationStage ? <ConfiguredCheckout key={organisationId + ':' + selectedPlan.code + ':' + billingCycle}
-    details={details} catalogue={activeCatalogue} savedQuote={confirmedQuote} sample={sample} /> :
+    details={details} catalogue={activeCatalogue} savedConfiguration={confirmedConfiguration} sample={sample} /> :
     <CheckoutForm details={details} />
 }
 
-function ConfiguredCheckout({ details, catalogue, savedQuote, sample }) {
+function ConfiguredCheckout({ details, catalogue, savedConfiguration, sample }) {
   const { organisationId, selectedPlan, billingCycle, trialOffer } = details
   const [result, setResult] = useState(null)
   useEffect(() => {
-    if (sample || savedQuote) return
+    if (sample || savedConfiguration) return
     const controller = new AbortController()
     loadConfiguration(organisationId, controller.signal).then(
       value => { if (!controller.signal.aborted) setResult({ value }) },
       error => { if (!controller.signal.aborted) setResult({ error: error.message }) },
     )
     return () => controller.abort()
-  }, [organisationId, sample, savedQuote])
+  }, [organisationId, sample, savedConfiguration])
 
-  const quote = savedQuote ?? (result?.value?.stage === 'PAYMENT' ? result.value.quote : null)
-  const valid = !sample && catalogue && validConfigurationQuote(quote, { planCode: selectedPlan.code, billingCycle }) &&
-    quote.arrangement === (trialOffer ? arrangements.trial : arrangements.paid) &&
-    Number.isFinite(Date.parse(quote.consent?.confirmedAt))
+  const configuration = savedConfiguration ?? result?.value
+  const quote = configuration?.quote
+  const valid = !sample && catalogue && configuration?.stage === 'PAYMENT' && validDate(configuration.acceptedAt) &&
+    configuration.draft?.planCode === selectedPlan.code && configuration.draft.billingCycle === billingCycle &&
+    validConfigurationQuote(quote, configuration.draft) &&
+    quote.arrangement === (trialOffer ? arrangements.trial : arrangements.paid)
   if (valid) return <CheckoutForm details={details} configurationQuote={quote} catalogue={catalogue} />
 
   return (
     <>
       <h1 tabIndex={-1}>Review your subscription before paying</h1>
       {sample ? <p className="page-intro">Payment requires a backend-confirmed quote.</p> :
-        !savedQuote && !result ? <Spinner className="mt-4" label="Checking your confirmed subscription" /> :
+        !savedConfiguration && !result ? <Spinner className="mt-4" label="Checking your confirmed subscription" /> :
           <PaymentErrorMessage className="mt-4">{result?.error || 'Your subscription needs a current, confirmed quote.'}</PaymentErrorMessage>}
       <StepNavigation><Button to={registrationPaths.planReview}>Review subscription</Button></StepNavigation>
     </>
@@ -246,7 +248,7 @@ function PaidCheckoutForm({ organisationId, selectedPlan, billingCycle, csrfToke
               </AnimatePresence>
             </LazyMotion>
             {loadingQuote && <p className="flex items-center gap-2 text-sm" role="status"><Spinner label={null} /> Checking amount and payment methods…</p>}
-            {unavailable && <p className="text-sm text-body">No payment methods are available for this amount.</p>}
+            {unavailable && <p className="text-sm text-body">No payment methods are currently available for this checkout. Review the reasons above or check again.</p>}
             {quote && selectedMethod && !method && !unavailable &&
               <p role="status" className="text-sm">Your previous payment method is unavailable for this amount. Choose another method.</p>}
           </div>

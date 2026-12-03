@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import Button from '../../../components/ui/Button.jsx'
 import { publicPaths } from '../../../constants/routePaths.js'
 import AboutIcon from '../components/AboutIcon.jsx'
 import WaitlistForm from '../components/WaitlistForm.jsx'
@@ -36,8 +36,8 @@ export default function AboutPage() {
           businesses greater control over their future.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link className="public-action public-action-primary" to={publicPaths.features}>Explore STOXA</Link>
-          <Link className="public-action public-action-secondary" to={publicPaths.about + '#vision'}>Our Vision</Link>
+          <Button to={publicPaths.product}>Explore STOXA</Button>
+          <Button variant="secondary" to={publicPaths.about + '#vision'}>Our Vision</Button>
         </div>
       </header>
 
@@ -154,13 +154,9 @@ export default function AboutPage() {
           NOIRCESS is the technology brand behind STOXA. Its work on the platform reflects a commitment to using
           technology and innovation to improve the way businesses operate.
         </p>
-        <a className="public-action public-action-secondary mt-5" href="https://noircess.vercel.app/">
+        <Button variant="secondary" className="mt-5" href="https://noircess.vercel.app/">
           Discover NOIRCESS
-          <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M13 5h6v6m0-6-9 9m6-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h5" />
-          </svg>
-        </a>
+        </Button>
       </section>
 
       <section className={'section-spacing ' + panel} aria-labelledby="about-cta-title">
@@ -168,7 +164,7 @@ export default function AboutPage() {
         <p className={paragraph}>Be part of a new approach to enterprise technology, designed around the way businesses work, grow and evolve.</p>
         <div className="mt-6 grid justify-items-start gap-4">
           <WaitlistForm />
-          <Link className="public-action public-action-secondary" to={publicPaths.contact}>Contact Us</Link>
+          <Button variant="secondary" to={publicPaths.contact}>Contact Us</Button>
         </div>
       </section>
     </>

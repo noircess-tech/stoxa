@@ -130,6 +130,30 @@ describe('wallet and Till provider payloads', () => {
     assert.match(service, /const methodState = quoteMethods\(amountMinor\)/)
   })
 
+  it('applies the Paystack channel maximum to the final amount, including configured totals', async () => {
+    const { runInNewContext } = await import('node:vm')
+    const service = await source('../../src/modules/payments/payment.service.js')
+    const fn = service.slice(service.indexOf('export function quoteMethods('), service.indexOf('export function quote(')).replace('export ', '')
+    const quote = runInNewContext(`${fn}\nquoteMethods`, {
+      env: { paystackSecretKey: 'mock', mpesaEnabled: true, mpesaTillEnabled: true, pesalinkEnabled: true },
+      paymentMethods: ['MPESA', 'MPESA_TILL', 'PESALINK', 'CARD'],
+    })
+    for (const [method, maximumMinor] of [
+      ['MPESA', 15_000_000], ['MPESA_TILL', 25_000_000], ['PESALINK', 99_999_900],
+    ]) {
+      assert.equal(quote(maximumMinor).find(x => x.method === method).available, true, `${method} at its limit`)
+      const over = quote(maximumMinor + 1).find(x => x.method === method)
+      assert.equal(over.available, false, `${method} above its limit`)
+      assert.match(over.reason, /at most KES/)
+    }
+    assert.deepEqual(quote(5000).filter(x => x.available).map(x => x.method),
+      ['MPESA', 'MPESA_TILL', 'PESALINK', 'CARD'], 'KES 50 trial charge fits all enabled channels')
+    assert.equal(quote(38_399_040).find(x => x.method === 'CARD').available, true,
+      'Enterprise annual checkout must retain card when mobile money exceeds its limits')
+    assert.match(service, /result\.methods = quoteMethods\(result\.amountMinor\)/,
+      'the configured quote must use the final payable amount')
+  })
+
   it('reconciles new direct Tills but preserves legacy hosted attempts', async () => {
     const service = await source('../../src/modules/payments/payment.service.js')
     assert.match(service, /attempt\.method === 'MPESA_TILL'\) && !attempt\.accessCode\s*\? await chargeStatus/)

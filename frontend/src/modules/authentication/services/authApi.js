@@ -48,18 +48,18 @@ export function createOwnerAccount(data) {
   return requestChallenge('/signup', data, 'We couldn’t start account registration. Please try again.')
 }
 
-export async function signInOwner({ email, password }) {
+export async function signInOwner({ username, password }) {
   const unavailable = 'Sign-in is temporarily unavailable. Please try again later.'
   let result
   try {
-    result = await request('/login', { email: email.trim(), password }, 200, unavailable)
+    result = await request('/login', { username: username.trim().toLowerCase(), password }, 200, unavailable)
   } catch (error) {
     if (error.status === 429) throw new Error('Too many sign-in attempts. Wait a moment before trying again.', { cause: error })
     if (error.status === 403 && error.code === 'EMAIL_NOT_VERIFIED') {
       throw new Error('Verify your email address before signing in.', { cause: error })
     }
     if ([400, 401, 403, 422].includes(error.status)) {
-      throw new Error('Check your username and password, then try again.', { cause: error })
+      throw new Error('Check your username or email and password, then try again.', { cause: error })
     }
     throw new Error(unavailable, { cause: error })
   }
@@ -68,7 +68,7 @@ export async function signInOwner({ email, password }) {
 }
 
 function readSignedInAccount(result, unavailable, offset) {
-  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName } = result ?? {}
+  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName, role } = result ?? {}
   if (typeof account?.email !== 'string' || !account.email.trim() || emailVerified !== true ||
       accountStatus !== 'ACTIVE' || typeof csrfToken !== 'string' || !csrfToken.trim()) {
     throw new Error(unavailable)
@@ -86,6 +86,7 @@ function readSignedInAccount(result, unavailable, offset) {
     sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset),
     organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : organisationId === null ? null : undefined,
     organisationName: typeof organisationName === 'string' ? organisationName : '',
+    role: typeof role === 'string' && role.trim() ? role.trim() : null,
   }
 }
 
@@ -114,14 +115,16 @@ export async function verifyOwnerEmail(challengeId, code) {
   return { csrfToken: result.csrfToken, sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset) }
 }
 
-export async function saveOwnerProfile({ firstName, lastName, phoneNumber }, email, csrfToken) {
+export async function saveOwnerProfile({ firstName, lastName, phoneNumber, username }, email, csrfToken) {
   const unavailable = 'We couldn’t save your account details. Try again.'
+  const normalizedUsername = username.trim().toLowerCase()
   let response
   try {
     response = await postJson(ownerAuth + '/profile', {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       phoneNumber: phoneNumber.trim(),
+      username: normalizedUsername,
     }, { csrfToken, sessionRequired: true })
   } catch {
     throw new Error(unavailable)
@@ -132,11 +135,15 @@ export async function saveOwnerProfile({ firstName, lastName, phoneNumber }, ema
   if ([401, 403].includes(response.status)) throw new Error('Sign in again to save your account details.')
   const result = await response.json().catch(() => null)
   const account = result?.account
+  if (response.status === 409 && result?.code === 'USERNAME_ALREADY_REGISTERED') {
+    throw Object.assign(new Error('This username is already taken. Choose a different one.'), { field: 'username' })
+  }
   if (response.status !== 200 || typeof account?.email !== 'string' || account.email.toLowerCase() !== email.toLowerCase() ||
+      account.username !== normalizedUsername ||
       !['firstName', 'lastName', 'phoneNumber'].every(field => typeof account[field] === 'string' && account[field].trim())) {
     throw new Error(unavailable)
   }
-  return { firstName: account.firstName, lastName: account.lastName, phoneNumber: account.phoneNumber }
+  return { firstName: account.firstName, lastName: account.lastName, phoneNumber: account.phoneNumber, username: account.username }
 }
 
 const recoveryPath = '/password-reset'

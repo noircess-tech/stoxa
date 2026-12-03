@@ -16,13 +16,18 @@ import {
 // The price an annual Enterprise trial converts to, which the customer is told
 // at checkout. Supplied rather than computed so this file needs no database.
 const annualEnterpriseMinor = 38399040
-const cardOnly = [{ method: 'CARD', available: true }, { method: 'MPESA', available: false }]
+const configuredMethods = [
+  { method: 'MPESA', available: true },
+  { method: 'MPESA_TILL', available: false, reason: 'Merchant channel unavailable.' },
+  { method: 'PESALINK', available: true },
+  { method: 'CARD', available: true },
+]
 const trialQuote = (overrides = {}) => buildTrialQuote({
   planCode: TRIAL_PLAN_CODE,
   billingCycle: 'ANNUAL',
   offerId: `enterprise-trial-${TRIAL_TERMS_VERSION}`,
   amountMinor: annualEnterpriseMinor,
-  methods: cardOnly,
+  methods: configuredMethods,
   ...overrides,
 })
 
@@ -96,12 +101,11 @@ describe('trial quote', () => {
       error.code === 'TRIAL_VERIFICATION_UNAVAILABLE' && error.status === 501)
   })
 
-  it('charges the verification amount and offers only a card', () => {
+  it('charges KES 50 and preserves merchant availability for every method', () => {
     if (!trialEnabled()) return
     const result = trialQuote()
     assert.equal(result.arrangement, 'ENTERPRISE_TRIAL')
-    assert.deepEqual(result.methods.map((entry) => entry.method), ['CARD'],
-      'a card is the only method that can be verified without a prompt to approve')
+    assert.deepEqual(result.methods, configuredMethods)
     assert.equal(result.trial.verification.mode, 'CHARGE_AND_REFUND')
     assert.equal(result.trial.verification.amountMinor, TRIAL_VERIFICATION_AMOUNT_MINOR)
   })
@@ -109,12 +113,11 @@ describe('trial quote', () => {
   /**
    * The verification amount is not a preference.
    *
-   * Paystack's minimum card charge in Kenya is KES 50.00. A zero-amount charge
-   * cannot be created, so anything below this either fails at the provider or
-   * silently verifies nothing.
+   * KES 50.00 is STOXA's chosen verification amount, not Paystack's minimum.
+   * This test prevents a different charge from drifting into the trial quote.
    */
-  it("never quotes a verification below Paystack's Kenya card minimum", () => {
-    assert.equal(TRIAL_VERIFICATION_AMOUNT_MINOR, 5000, 'KES 50.00 is the floor')
+  it('quotes the approved KES 50 verification amount', () => {
+    assert.equal(TRIAL_VERIFICATION_AMOUNT_MINOR, 5000)
     if (!trialEnabled()) return
     assert.equal(trialQuote().amountMinor, 5000,
       'the amount charged must be the verification amount, not the subscription price')
@@ -150,11 +153,11 @@ describe('trial quote', () => {
       'the amount the customer is shown must equal the amount the server charges')
   })
 
-  it('offers only the card, even when other methods are configured', () => {
+  it('does not convert an unavailable merchant method into an available one', () => {
     if (!trialEnabled()) return
-    // A trial verifies a card without moving money. Offering M-PESA or PesaLink
-    // here would promise a prompt that cannot verify anything.
-    assert.deepEqual(trialQuote().methods.map((entry) => entry.method), ['CARD'])
+    assert.deepEqual(trialQuote().methods.find((entry) => entry.method === 'MPESA_TILL'), configuredMethods[1])
+    assert.deepEqual(trialQuote().methods.filter((entry) => entry.available).map((entry) => entry.method),
+      ['MPESA', 'PESALINK', 'CARD'])
   })
 })
 

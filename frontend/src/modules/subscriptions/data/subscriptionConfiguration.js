@@ -4,7 +4,7 @@ import { trialVerificationAmountMinor } from '../services/subscriptionLifecycle.
 export const catalogueVersion = '2026-12-expansion'
 export const cycles = ['MONTHLY', 'ANNUAL']
 const warehouse = 'WAREHOUSE'
-const maxPaymentMinor = 2_147_483_647
+export const maxPaymentMinor = 2_147_483_647
 export const moduleAddonCodes = {
   'MA-01': 'SRM', 'MA-02': warehouse, 'MA-03': 'CRM',
   'MA-04': 'LOGISTICS', 'MA-05': 'HUMAN_RESOURCES', 'MA-06': 'PROJECT',
@@ -12,6 +12,7 @@ export const moduleAddonCodes = {
 export const capacityAddonKeys = {
   'CA-01': 'users', 'CA-02': 'branches', 'CA-03': 'warehouses', 'CA-04': 'registers',
 }
+export const configurableCapacityKeys = ['users', 'branches', 'registers']
 const capacityKeys = new Set(Object.values(capacityAddonKeys))
 
 export const businessModules = [
@@ -102,12 +103,13 @@ export function isSubscriptionConfiguration(draft) {
 
 export function reconcileConfiguration(catalogue, configuration, planCode = configuration.planCode) {
   const plan = catalogue.plans.find(plan => plan.code === planCode)
-  if (!plan) return emptyConfiguration()
+  if (!plan) return emptyConfiguration(catalogue.plans[0]?.code, configuration.billingCycle)
   const eligible = new Set(eligibleAddons(catalogue, planCode).map(addon => addon.id))
   const moduleAddons = [...new Set(configuration.moduleAddons ?? [])].filter(id => eligible.has(id))
   const warrantsWarehouse = plan.moduleCodes.includes(warehouse) || moduleAddons.some(id =>
     catalogue.moduleAddons.some(addon => addon.id === id && addon.code === warehouse))
-  const capacity = { ...configuration.capacity }
+  const capacity = Object.fromEntries(Object.entries(configuration.capacity ?? {}).filter(([key]) =>
+    catalogue.capacityAddons.some(addon => addon.key === key)))
   if (!warrantsWarehouse) delete capacity.warehouses
   return { planCode, billingCycle: cycles.includes(configuration.billingCycle) ? configuration.billingCycle : 'MONTHLY',
     moduleAddons, capacity }
@@ -170,3 +172,5 @@ export function calculateConfiguration(catalogue, configuration) {
     baseMinor, moduleMinor, capacityMinor, subtotalMinor, taxMinor, totalMinor,
     savingsMinor: billingCycle === 'ANNUAL' ? monthlyMinor * 12 - subtotalMinor : 0, issues, gates }
 }
+
+export const defaultCatalogue = createCatalogue()

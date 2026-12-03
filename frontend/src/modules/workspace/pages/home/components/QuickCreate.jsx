@@ -25,7 +25,6 @@ export function QuickCreateOptions() {
               <span className="block text-sm font-semibold text-heading">{action.label}</span>
               <span className="mt-0.5 block text-xs">{action.description}</span>
             </span>
-            <WorkspaceIcon name="arrow" className="size-4 shrink-0 text-accent" />
           </Link>
         </li>)}
       </ul>

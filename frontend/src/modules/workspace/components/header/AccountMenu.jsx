@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { useAuth } from '../../../../context/AuthContext.jsx'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
 import SignOutButton from '../../../sessions/components/SignOutButton.jsx'
 import { accountSessions } from '../../config/navigation.config.js'
@@ -9,20 +8,19 @@ import { accountName } from '../../utils/greeting.js'
 import WorkspaceIcon from '../WorkspaceIcon.jsx'
 
 export default function AccountMenu() {
-  const { state: { account } } = useAuth()
-  const { setPanel } = useWorkspace()
+  const { account, demo, setPanel } = useWorkspace()
+  const liveSession = !demo && !isOnboardingPreview
   const workspacePath = useWorkspaceNavigation()
   const links = [
     { path: 'account', name: 'Account details', icon: 'account' },
-    ...(!isOnboardingPreview ? [{ path: accountSessions, name: 'Active sessions', icon: 'continuity' }] : []),
-    { path: 'settings', name: 'Settings', icon: 'settings' },
+    ...(liveSession ? [{ path: accountSessions, name: 'Active sessions', icon: 'continuity' }] : []),
   ]
 
   return (
     <>
       {account && <div className="mb-3 rounded-control bg-panel/65 px-4 py-3">
         <p className="wrap-anywhere font-semibold text-heading">{accountName(account) || 'Your account'}</p>
-        <p className="mt-1 text-sm wrap-anywhere">{account.email}</p>
+        {account.email && <p className="mt-1 text-sm wrap-anywhere">{account.email}</p>}
       </div>}
       <ul className="grid gap-1">
         {links.map(({ path, name, icon }) => <li key={path}>
@@ -32,7 +30,7 @@ export default function AccountMenu() {
           </Link>
         </li>)}
       </ul>
-      {!isOnboardingPreview && <div className="mt-3 border-t border-accent/15 pt-4"><SignOutButton /></div>}
+      {liveSession && <div className="mt-3 border-t border-accent/15 pt-4"><SignOutButton /></div>}
     </>
   )
 }

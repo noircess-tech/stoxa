@@ -1,10 +1,19 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { applicationRegistry } from '../../applications/application.registry.js'
-import { backgrounds, defaultPersonalisation, iconSizes, layouts } from '../../config/workspace.config.js'
+import { defaultPersonalisation, iconSizes, layouts, themes } from '../../config/workspace.config.js'
 
 export const PersonalisationContext = createContext(null)
 
+export function workspacePreferenceKey(organisationId, email) {
+  return 'stoxa:workspace:' + JSON.stringify([organisationId, email?.trim().toLowerCase() ?? ''])
+}
+
+export function readWorkspaceTheme(key) {
+  return readPreferences(key).theme
+}
+
 function readPreferences(key) {
+  if (!key) return defaultPersonalisation
   try {
     const saved = JSON.parse(localStorage.getItem(key))
     if (!saved || typeof saved !== 'object') return defaultPersonalisation
@@ -12,8 +21,8 @@ function readPreferences(key) {
     return {
       layout: layouts.some(option => option.value === saved.layout) ? saved.layout : defaultPersonalisation.layout,
       iconSize: iconSizes.some(option => option.value === saved.iconSize) ? saved.iconSize : defaultPersonalisation.iconSize,
-      background: backgrounds.some(option => option.value === saved.background) ? saved.background : defaultPersonalisation.background,
-      ambient: saved.ambient === true,
+      theme: themes.some(option => option.value === saved.theme) ? saved.theme : defaultPersonalisation.theme,
+      reduceMotion: saved.reduceMotion === true,
       favourites: Array.isArray(saved.favourites) ? [...new Set(saved.favourites.filter(id => knownIds.has(id)))] : [],
     }
   } catch {
@@ -21,9 +30,19 @@ function readPreferences(key) {
   }
 }
 
-export function usePersonalisationState(key) {
-  const [preferences, setPreferences] = useState(() => readPreferences(key))
+export function usePersonalisationState(key, availableIds) {
+  const accessKey = [...availableIds].sort().join('|')
+  const [previousAccess, setPreviousAccess] = useState(accessKey)
+  const [preferences, setPreferences] = useState(() => {
+    const saved = readPreferences(key)
+    return { ...saved, favourites: saved.favourites.filter(id => availableIds.has(id)) }
+  })
+  if (previousAccess !== accessKey) {
+    setPreviousAccess(accessKey)
+    setPreferences({ ...preferences, favourites: preferences.favourites.filter(id => availableIds.has(id)) })
+  }
   useEffect(() => {
+    if (!key) return
     try {
       localStorage.setItem(key, JSON.stringify(preferences))
     } catch {
@@ -36,6 +55,7 @@ export function usePersonalisationState(key) {
   }
 
   function toggleFavourite(id) {
+    if (!availableIds.has(id)) return
     setPreferences(current => ({
       ...current,
       favourites: current.favourites.includes(id)
@@ -44,11 +64,23 @@ export function usePersonalisationState(key) {
     }))
   }
 
+  function moveFavourite(id, target) {
+    setPreferences(current => {
+      const favourites = [...current.favourites]
+      const from = favourites.indexOf(id)
+      const to = typeof target === 'number' ? from + target : favourites.indexOf(target)
+      if (from < 0 || to < 0 || to >= favourites.length || from === to) return current
+      favourites.splice(from, 1)
+      favourites.splice(to, 0, id)
+      return { ...current, favourites }
+    })
+  }
+
   function resetAppearance() {
     setPreferences(current => ({ ...defaultPersonalisation, favourites: current.favourites }))
   }
 
-  return { preferences, setPreference, toggleFavourite, resetAppearance }
+  return { preferences, setPreference, toggleFavourite, moveFavourite, resetAppearance }
 }
 
 export function usePersonalisation() {

@@ -23,7 +23,6 @@ export default function CommandResults({ id, results, active, choose }) {
                 <span className="block text-sm font-semibold text-heading">{entry.label}</span>
                 <span className="mt-0.5 block text-xs leading-relaxed">{entry.description}</span>
               </span>
-              <WorkspaceIcon name="arrow" className="size-4 shrink-0 text-accent" />
             </button>
           </li>
         ))}

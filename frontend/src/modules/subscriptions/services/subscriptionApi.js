@@ -1,5 +1,6 @@
 import { previewPlans } from '../../../../../shared/onboarding/plans.mjs'
 import { getJson, postJson } from '../../../services/apiClient.js'
+import { PaymentRequestError, paymentMethodLabels, validAmount } from '../../payments/services/paymentApi.js'
 import { billingCycles } from '../utils/pricingFormatter.js'
 import { arrangements, billingActionLabels, enterprisePlanCode, parseTrialOffer } from './subscriptionLifecycle.js'
 
@@ -39,6 +40,62 @@ function withModuleLabels(plan) {
 
 function subscriptionPath(organisationId) {
   return `/api/organisations/${encodeURIComponent(organisationId)}/subscription`
+}
+
+function validInvoice(invoice) {
+  return typeof invoice?.id === 'string' && invoice.currency === 'KES' && validAmount(invoice.amountMinor) &&
+    ['OPEN', 'PAID', 'VOID'].includes(invoice.status)
+}
+
+function validCollection(collection) {
+  return typeof collection?.id === 'string' && typeof collection.invoiceId === 'string' &&
+    Object.hasOwn(paymentMethodLabels, collection.method) && ['PENDING', 'PAID', 'FAILED'].includes(collection.status)
+}
+
+export async function getRenewalBilling(organisationId, signal) {
+  const response = await getJson(subscriptionPath(organisationId) + '/billing', { signal, cache: 'no-store', sessionRequired: true })
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !Array.isArray(data?.invoices) || !data.invoices.every(validInvoice) ||
+      !Array.isArray(data.collections) || !data.collections.every(validCollection)) {
+    throw new Error('We couldn’t load your renewal invoices. Try again.')
+  }
+  return data
+}
+
+export async function requestRenewalInvoice(organisationId, csrfToken) {
+  const response = await postJson(subscriptionPath(organisationId) + '/invoices', {}, { csrfToken, sessionRequired: true })
+  const invoice = await response.json().catch(() => null)
+  if (!response.ok || !validInvoice(invoice)) throw new Error(invoice?.message ?? 'We couldn’t check renewal availability.')
+  return invoice
+}
+
+export async function startRenewalPayment(organisationId, invoiceId, request, csrfToken) {
+  const unknown = 'We couldn’t confirm the payment request. Check this same request before starting another payment.'
+  let response
+  try {
+    response = await postJson(`${subscriptionPath(organisationId)}/invoices/${encodeURIComponent(invoiceId)}/pay`,
+      request, { csrfToken, sessionRequired: true })
+  } catch {
+    throw new PaymentRequestError(unknown, { unconfirmed: true })
+  }
+  const result = await response.json().catch(() => null)
+  if (!response.ok && response.status < 500 && response.status !== 408 && typeof result?.code === 'string') {
+    throw new PaymentRequestError(result.message ?? 'We couldn’t start your renewal payment.', { code: result.code, status: response.status })
+  }
+  if (!response.ok || !validCollection(result) || result.invoiceId !== invoiceId || result.method !== request.method) {
+    throw new PaymentRequestError(unknown, { unconfirmed: true })
+  }
+  return result
+}
+
+export async function checkRenewalPayment(organisationId, collection) {
+  const response = await getJson(`${subscriptionPath(organisationId)}/collections/${encodeURIComponent(collection.id)}`,
+    { cache: 'no-store', sessionRequired: true })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || !validCollection(result) || result.id !== collection.id || result.invoiceId !== collection.invoiceId || result.method !== collection.method) {
+    throw new Error(result?.message ?? 'We couldn’t check your renewal payment. Try again.')
+  }
+  return result
 }
 
 function parseSavedSelection(selection) {
@@ -115,7 +172,7 @@ export async function saveSubscriptionSelection(organisationId, planCode, billin
      *
      * The server maps that to TRIAL_PENDING on selection and promotes it to
      * ENTERPRISE_TRIAL only on a verified charge. Sending the granted value here
-     * would ask the server to mark a trial as running before any card existed --
+     * would ask the server to mark a trial as running before payment verification --
      * the bug this whole change is undoing.
      */
     if (trialOffer) Object.assign(body, { arrangement: arrangements.trial, offerId: trialOffer.offerId })

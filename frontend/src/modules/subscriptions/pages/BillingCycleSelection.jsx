@@ -9,9 +9,8 @@ import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import BillingCycleToggle from '../components/BillingCycleToggle.jsx'
 import SubscriptionSummary from '../components/SubscriptionSummary.jsx'
 import ConfigurationBillingCycle from '../components/ConfigurationBillingCycle.jsx'
-import { emptyConfiguration, priceFor, reconcileConfiguration } from '../data/subscriptionConfiguration.js'
+import { emptyConfiguration, reconcileConfiguration } from '../data/subscriptionConfiguration.js'
 import { useSubscriptionConfiguration } from '../hooks/useSubscriptionConfiguration.js'
-import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { billingCycles } from '../utils/pricingFormatter.js'
 
 export default function BillingCycleSelection({ preferredPlan }) {
@@ -20,6 +19,7 @@ export default function BillingCycleSelection({ preferredPlan }) {
   const { active, activeCatalogue, catalogue, draft, saveDraft } = useSubscriptionConfiguration()
   const [cycle, setCycle] = useState(billingCycle ?? draft?.billingCycle ?? billingCycles.monthly)
   const configuredPlan = activeCatalogue?.plans.find(plan => plan.code === selectedPlan.code)
+  const billingPlan = configuredPlan ?? selectedPlan
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef(false)
@@ -59,8 +59,8 @@ export default function BillingCycleSelection({ preferredPlan }) {
         <fieldset className="grid gap-4" disabled={submitting}>
           {active ? <ConfigurationBillingCycle value={cycle} onChange={setCycle} /> :
             <BillingCycleToggle value={cycle} onChange={setCycle} annualDiscountBps={selectedPlan.annualDiscountBps} />}
-          {configuredPlan && <p className="text-sm">{formatKes(priceFor(configuredPlan, cycle))} base price. All add-ons follow this billing cycle.</p>}
-          <SubscriptionSummary plan={selectedPlan} cycle={cycle} trial={Boolean(trialOffer)} />
+          <SubscriptionSummary plan={billingPlan} cycle={cycle} trial={Boolean(trialOffer)}
+            taxMode={activeCatalogue?.tax.mode} configurable={Boolean(configuredPlan)} />
           {trialOffer && <p className="text-sm">The trial lasts {trialOffer.durationMonths} calendar months after activation.</p>}
         </fieldset>
         <FormError>{error}</FormError>

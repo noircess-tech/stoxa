@@ -101,10 +101,9 @@ export const env = {
   /**
    * Enterprise trial checkout.
    *
-   * Off unless explicitly switched on. A trial hands out five months of
-   * Enterprise and takes no payment, so it cannot be something a deploy turns
-   * on by accident. Unset in Vercel, which is why the checkout reports trials
-   * as unavailable rather than broken.
+   * Off unless explicitly switched on. A trial grants five months of
+   * Enterprise after a KES 50 verification charge, refunded separately, so a
+   * deploy must not offer it by accident.
    */
   enterpriseTrialEnabled: optional('ENTERPRISE_TRIAL_ENABLED') === 'true',
   /**

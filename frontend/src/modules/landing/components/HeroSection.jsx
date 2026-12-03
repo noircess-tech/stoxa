@@ -1,6 +1,7 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
-import { Link } from 'react-router-dom'
-import { publicPaths } from '../../../constants/routePaths.js'
+import Button from '../../../components/ui/Button.jsx'
+import { publicPaths, registrationPaths } from '../../../constants/routePaths.js'
+import InventoryPreview from './InventoryPreview.jsx'
 
 export default function HeroSection() {
   const reduceMotion = useReducedMotion()
@@ -9,34 +10,34 @@ export default function HeroSection() {
     <LazyMotion features={domAnimation}>
       <m.section
         aria-labelledby="stoxa-hero-title"
-        className="public-glass rounded-card sm:rounded-panel px-[clamp(1rem,5vw,4.5rem)]
-          py-[clamp(2.75rem,7.5vw,6.75rem)] text-center"
+        className="pt-[clamp(2rem,6vw,4.5rem)] text-center"
         initial={reduceMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: reduceMotion ? 0 : 0.4, ease: 'easeOut' }}
+        transition={{ duration: reduceMotion ? 0 : 0.35, ease: 'easeOut' }}
       >
-        <p className="text-[clamp(0.7rem,1.1vw,0.84rem)] font-bold tracking-[0.14em] text-body/90 uppercase">
-          Enterprise Software, Reimagined.
+        <p className="inline-flex items-center rounded-full border border-accent/20 bg-surface px-3.5 py-1 text-xs font-medium text-body">
+          Web &amp; Mobile · KES Pricing · M-Pesa &amp; Card
         </p>
-        <h1 id="stoxa-hero-title" className="mt-[1.05rem] text-heading text-[clamp(2.45rem,7vw,6rem)] leading-[0.99]
-          font-[760] tracking-[-0.058em] text-balance sm:tracking-[-0.072em]">
+
+        <h1
+          id="stoxa-hero-title"
+          className="mx-auto mt-5 max-w-[16ch] text-[clamp(2.45rem,6.5vw,5.25rem)] leading-[0.98]
+            font-bold tracking-[-0.05em] text-balance text-heading"
+        >
           Business Operations.{' '}
           <span className="block text-accent">Connected. Simplified.</span>
         </h1>
-        <p className="mx-auto mt-[clamp(1rem,3vw,1.85rem)] max-w-[61ch]
-          text-[clamp(0.985rem,1.5vw,1.12rem)] leading-[1.7] text-pretty text-body/90">
-          STOXA is an enterprise software platform designed to streamline operations, connect business processes, and give
-          organisations greater visibility and control. By bringing essential business functions into one connected environment,
-          STOXA helps organisations simplify complexity, improve efficiency, and operate with confidence.
+
+        <p className="mx-auto mt-5 max-w-[46ch] text-[clamp(1rem,1.45vw,1.125rem)] leading-relaxed text-pretty text-body">
+          Unify inventory, point of sale, finance, and teams in one fast workspace built for modern organisations.
         </p>
-        <div className="mt-[clamp(1.45rem,4vw,2.4rem)] flex flex-col flex-wrap justify-center gap-3 min-[481px]:flex-row">
-          <a className="public-action public-action-primary" href="#product">
-            Explore STOXA
-          </a>
-          <Link className="public-action public-action-secondary" to={publicPaths.contact + '#demo'}>
-            Request a Demo
-          </Link>
+
+        <div className="mt-7 flex flex-col justify-center gap-3 min-[481px]:flex-row">
+          <Button to={registrationPaths.account}>Get Started</Button>
+          <Button variant="secondary" to={publicPaths.demo}>View Demo</Button>
         </div>
+
+        <InventoryPreview />
       </m.section>
     </LazyMotion>
   )

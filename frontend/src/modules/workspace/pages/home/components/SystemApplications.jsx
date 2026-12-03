@@ -3,7 +3,7 @@ import ApplicationGrid from '../../../components/applications/ApplicationGrid.js
 export default function SystemApplications({ applications }) {
   return (
     <section aria-labelledby="workspace-system-applications" className="space-y-3">
-      <h2 id="workspace-system-applications" className="workspace-section-title">System Applications</h2>
+      <h3 id="workspace-system-applications" className="text-sm font-medium">System Applications</h3>
       <ApplicationGrid applications={applications} />
     </section>
   )

@@ -211,11 +211,9 @@ const DUMMY_PASSWORD_HASH =
  * rules sit in one place: a suspended or unverified account is refused before
  * any session is created, not after.
  */
-export async function signIn(input) {
-  const account = await repository.findAccountForSignIn(input.email)
-
+export async function signIn(input, account) {
   // Always perform a verification, even when no account matched, so the
-  // response time does not depend on whether the email exists.
+  // response time does not depend on whether the identifier exists.
   const passwordMatches = await verifyPassword(input.password, account?.passwordHash ?? DUMMY_PASSWORD_HASH)
 
   if (!account || !passwordMatches) {
@@ -322,5 +320,12 @@ export async function updateProfile(session, input) {
   if (!session.account.emailVerifiedAt || session.portal !== 'ORGANISATION') {
     throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email before updating your profile.', 403)
   }
-  return { account: presentAccount(await repository.updateAccountProfile(session.account.id, input)) }
+  try {
+    return { account: presentAccount(await repository.updateAccountProfile(session.account.id, input)) }
+  } catch (error) {
+    if (input.username && error?.code === 'P2002') {
+      throw conflict('USERNAME_ALREADY_REGISTERED', 'This username is already registered. Choose another.')
+    }
+    throw error
+  }
 }

@@ -3,6 +3,7 @@ export const availability = {
   included: { label: 'Included · Coming soon', className: 'bg-stoxa-mist/45 text-stoxa-indigo' },
   locked: { label: 'Not in your plan', className: 'bg-surface text-body' },
   inactive: { label: 'Subscription inactive', className: 'bg-surface text-body' },
+  restricted: { label: 'Access restricted', className: 'bg-surface text-body' },
 }
 
 export function applicationAccess(app, moduleCodes, subscriptionActive) {

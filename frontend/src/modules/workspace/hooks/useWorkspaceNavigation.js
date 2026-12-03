@@ -1,4 +1,4 @@
-import { organisationDashboardPath } from '../../../constants/routePaths.js'
+import { organisationDashboardPath, publicPaths } from '../../../constants/routePaths.js'
 import { useWorkspace } from './useWorkspace.js'
 
 export function workspacePath(organisationId, destination = '') {
@@ -7,6 +7,9 @@ export function workspacePath(organisationId, destination = '') {
 }
 
 export function useWorkspaceNavigation() {
-  const { workspace } = useWorkspace()
-  return destination => workspacePath(workspace.organisation.id, destination)
+  const { workspace, demo } = useWorkspace()
+  return destination => {
+    if (!demo) return workspacePath(workspace.organisation.id, destination)
+    return publicPaths.demo + (destination ? '/' + destination : '')
+  }
 }
