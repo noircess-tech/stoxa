@@ -4,7 +4,8 @@ import { useWorkspace } from '../../hooks/useWorkspace.js'
 export default function OrganisationPage() {
   const { workspace: { organisation }, demo } = useWorkspace()
   const details = [
-    ...(!demo ? [['Organisation ID', organisation.id]] : []), ['Organisation type', organisation.type], ['Industry', organisation.industry],
+    ...(!demo ? [['Organisation ID', organisation.publicId ?? organisation.id], ['Tenant ID', organisation.tenantId]] : []),
+    ['Organisation type', organisation.type], ['Industry', organisation.industry],
     ['Country', organisation.countryCode], ['Business email', organisation.businessEmail], ['Business phone', organisation.businessPhone],
   ].filter(([, value]) => typeof value === 'string' && value.trim())
 

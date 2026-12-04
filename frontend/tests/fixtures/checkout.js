@@ -21,7 +21,6 @@ export const offer = {
 }
 const account = { email: 'owner@example.test', username: 'test.owner', firstName: 'Test', phoneNumber: '+254712345678' }
 const organisation = { id: organisationId, name: 'Test organisation' }
-const orgPath = '/api/organisations/' + organisationId
 
 function standardTotal(planCode, cycle) {
   const plan = plans.find(plan => plan.code === planCode)
@@ -42,6 +41,14 @@ export async function mockCheckout(page, options = {}) {
     eligible: true, verificationSupported: true, verification: trialVerification, signedOut: false, step: 'CHOOSE_PLAN', selection: null,
     attempt: null, activation: null, subscription: null, starts: [], actions: [], statusReads: 0,
     delayStart: 0, immediateStatusReads: 0, rejectStart: false, ...options,
+  }
+  const internalOrganisationId = state.organisationId ?? organisationId
+  const orgPath = '/api/organisations/' + internalOrganisationId
+  const sessionAccount = { ...account, ...(state.accountPublicId ? { publicId: state.accountPublicId } : {}) }
+  const workspaceOrganisation = {
+    ...organisation, id: internalOrganisationId,
+    ...(state.organisationPublicId ? { publicId: state.organisationPublicId } : {}),
+    ...(state.tenantId ? { tenantId: state.tenantId } : {}),
   }
   const baseOrigin = 'http://127.0.0.1:5181'
   await page.route('**/*', async route => {
@@ -69,8 +76,12 @@ export async function mockCheckout(page, options = {}) {
     if (path === '/api/auth/organisation/session' || path === '/api/auth/organisation/login') {
       if (state.signedOut) return json({ code: 'UNAUTHENTICATED' }, 401)
       return json({
-        account, csrfToken: 'test-csrf', emailVerified: true, accountStatus: 'ACTIVE',
-        organisationId, organisationName: organisation.name, sessionExpiresAt: new Date(Date.now() + 1800000).toISOString(),
+        account: sessionAccount, csrfToken: 'test-csrf', emailVerified: true, accountStatus: 'ACTIVE',
+        organisationId: internalOrganisationId, organisationName: organisation.name,
+        ...(state.organisationPublicId ? { organisationPublicId: state.organisationPublicId } : {}),
+        ...(state.tenantId ? { tenantId: state.tenantId } : {}),
+        ...(state.membershipPublicId ? { publicId: state.membershipPublicId } : {}),
+        sessionExpiresAt: new Date(Date.now() + 1800000).toISOString(),
       })
     }
     if (path === '/api/subscription/plans') return json(plans)
@@ -85,7 +96,7 @@ export async function mockCheckout(page, options = {}) {
       if (method === 'GET') return json({ subscription: state.selection })
       state.selection = savedSelection(payload.planCode, payload.billingCycle, payload.arrangement === 'ENTERPRISE_TRIAL')
       state.step = 'COMPLETE_PAYMENT'
-      return json({ organisationId, ...state.selection })
+      return json({ organisationId: internalOrganisationId, ...state.selection })
     }
     if (path === orgPath + '/payments/quote') {
       const { plan: { code: planCode }, billingCycle } = state.selection
@@ -136,7 +147,7 @@ export async function mockCheckout(page, options = {}) {
       if (url.searchParams.get('check') === 'now') state.immediateStatusReads += 1
       return json(state.attempt)
     }
-    if (path === orgPath + '/workspace') return json({ organisation, subscription: state.subscription })
+    if (path === orgPath + '/workspace') return json({ organisation: workspaceOrganisation, subscription: state.subscription })
     if (path === orgPath + '/subscription/actions') {
       state.actions.push(payload)
       return json({ status: 'ACCEPTED' })

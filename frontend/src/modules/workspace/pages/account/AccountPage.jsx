@@ -13,13 +13,15 @@ import { useWorkspaceMembership } from '../../hooks/useWorkspaceMembership.js'
 import { accountName } from '../../utils/greeting.js'
 
 export default function AccountPage() {
-  const { account, demo } = useWorkspace()
+  const { account, demo, workspace } = useWorkspace()
   const { state: auth } = useAuth()
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
   const details = [['Name', accountName(account)], ['Username', account?.username], ['Email', account?.email], ['Phone', account?.phoneNumber]]
     .filter(([, value]) => value)
-  const assignment = [['Organisation', membership.organisation], ['Role', membership.role],
+  const assignment = [['Membership ID', !demo && auth.signInSession?.organisationId === workspace.organisation.id
+    ? auth.signInSession.membershipPublicId : null],
+    ['Organisation', membership.organisation], ['Role', membership.role],
     ['Department', membership.department], ['Branch', membership.branch]].filter(([, value]) => typeof value === 'string' && value.trim())
 
   return (

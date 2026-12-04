@@ -236,7 +236,7 @@ test('the step tracker, browser Back and refresh keep the prior paid attempt and
   await page.getByRole('button', { name: 'Try another payment' }).click()
   await startPaidCard(page)
   expect(api.starts).toHaveLength(2)
-  expect(api.starts[1].retryOfPaymentId).toBe('attempt-1')
+  expect(api.starts[1].retryOfPaymentId).toBeUndefined()
   expect(api.starts[1].idempotencyKey).not.toBe(api.starts[0].idempotencyKey)
 })
 

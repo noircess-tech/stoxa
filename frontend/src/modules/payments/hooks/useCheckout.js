@@ -110,7 +110,6 @@ export function useCheckout(organisationId, planCode, billingCycle, csrfToken, {
       if (!mounted.current) return null
       const request = unresolvedRequest.current ?? {
         ...details, idempotencyKey: pendingRequest(organisationId, retryOf),
-        ...(retryOf ? { retryOfPaymentId: retryOf } : {}),
         ...(configurationQuoteId ? { configurationQuoteId } : {}),
       }
       unresolvedRequest.current = request

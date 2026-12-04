@@ -2,6 +2,10 @@ import { getJson, postJson } from '../../../services/apiClient.js'
 
 const unavailableMessage = 'We couldn’t confirm your organisation registration. Your details are saved on this screen. Please try again.'
 
+function publicLabel(value, prefix) {
+  return typeof value === 'string' && new RegExp(`^${prefix}-[A-Z0-9]{8}$`).test(value) ? value : null
+}
+
 export async function registerOrganisation(details, csrfToken) {
   const { registrationNumber, taxIdentificationNumber, ...requiredDetails } = details
   const payload = { ...requiredDetails }
@@ -31,7 +35,12 @@ export async function registerOrganisation(details, csrfToken) {
       result.onboarding?.nextStep !== 'CHOOSE_PLAN') {
     throw new Error(unavailableMessage)
   }
-  return result.organisationId
+  return {
+    organisationId: result.organisationId,
+    publicId: publicLabel(result.publicId, 'ORG'),
+    tenantId: publicLabel(result.tenantId, 'TNT'),
+    membershipPublicId: publicLabel(result.membership.publicId, 'MBR'),
+  }
 }
 
 export async function getOrganisationOnboarding(organisationId, { signal } = {}) {

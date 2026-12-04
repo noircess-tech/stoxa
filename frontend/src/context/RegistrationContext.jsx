@@ -12,6 +12,8 @@ export function RegistrationProvider({ children }) {
   const activeRegistration = registration?.accountKey === auth.accountKey ? registration : null
   const resumedOrganisation = auth.signInSession?.organisationId ? {
     organisationId: auth.signInSession.organisationId, name: auth.signInSession.organisationName,
+    publicId: auth.signInSession.organisationPublicId, tenantId: auth.signInSession.tenantId,
+    membershipPublicId: auth.signInSession.membershipPublicId,
   } : null
   const state = {
     ...auth,
@@ -42,8 +44,8 @@ export function RegistrationProvider({ children }) {
     pendingAccount.current = accountKey
     update({ submitting: true, error: '' })
     try {
-      const organisationId = await registerOrganisation(organisationDraft, csrfToken)
-      update({ organisation: { ...organisationDraft, organisationId }, submitting: false })
+      const identifiers = await registerOrganisation(organisationDraft, csrfToken)
+      update({ organisation: { ...organisationDraft, ...identifiers }, submitting: false })
     } catch (error) {
       update({ error: error.message, submitting: false })
     } finally {
