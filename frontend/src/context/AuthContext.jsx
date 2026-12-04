@@ -82,9 +82,12 @@ export function AuthProvider({ children }) {
     if (!challengeId) return { code: 'Start with account creation.' }
 
     try {
-      const session = await verifyOwnerEmail(challengeId, code)
+      const { accountPublicId, ...session } = await verifyOwnerEmail(challengeId, code)
       advanceSessionEpoch()
-      setState(current => current.challenge?.id === challengeId ? { ...current, emailVerified: true, ...session } : current)
+      setState(current => current.challenge?.id === challengeId ? {
+        ...current, emailVerified: true, ...session,
+        account: accountPublicId && current.account ? { ...current.account, publicId: accountPublicId } : current.account,
+      } : current)
       return {}
     } catch (error) {
       return { code: error.message, retryAt: error.retryAt }

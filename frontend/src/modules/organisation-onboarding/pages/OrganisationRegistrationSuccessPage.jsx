@@ -37,7 +37,11 @@ export default function OrganisationRegistrationSuccessPage({ preferredPlan }) {
         </div>
         <dl className="mt-4">
           <dt className="text-sm font-semibold text-body">Organisation ID</dt>
-          <dd className="mt-1 wrap-anywhere font-mono text-sm text-heading">{organisation.organisationId}</dd>
+          <dd className="mt-1 wrap-anywhere font-mono text-sm text-heading">{organisation.publicId ?? organisation.organisationId}</dd>
+          {organisation.tenantId && <>
+            <dt className="mt-3 text-sm font-semibold text-body">Tenant ID</dt>
+            <dd className="mt-1 wrap-anywhere font-mono text-sm text-heading">{organisation.tenantId}</dd>
+          </>}
         </dl>
         <p className="mt-4 text-sm leading-relaxed text-body" role="status">
           {stepLabels.get(nextStep) ?? 'Onboarding in progress'}

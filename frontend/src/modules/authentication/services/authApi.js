@@ -3,6 +3,10 @@ import { readSessionExpiry } from '../../sessions/services/sessionApi.js'
 
 const ownerAuth = '/api/auth/organisation'
 
+function publicLabel(value, prefix) {
+  return typeof value === 'string' && new RegExp(`^${prefix}-[A-Z0-9]{8}$`).test(value) ? value : null
+}
+
 function responseTiming(response) {
   const now = Date.now()
   const sentAt = Date.parse(response.headers.get('Date'))
@@ -68,7 +72,8 @@ export async function signInOwner({ username, password }) {
 }
 
 function readSignedInAccount(result, unavailable, offset) {
-  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName, role } = result ?? {}
+  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName, role,
+    publicId, organisationPublicId, tenantId } = result ?? {}
   if (typeof account?.email !== 'string' || !account.email.trim() || emailVerified !== true ||
       accountStatus !== 'ACTIVE' || typeof csrfToken !== 'string' || !csrfToken.trim()) {
     throw new Error(unavailable)
@@ -76,6 +81,7 @@ function readSignedInAccount(result, unavailable, offset) {
 
   return {
     account: {
+      publicId: publicLabel(account.publicId, 'ACC'),
       email: account.email,
       ...(typeof account.username === 'string' && account.username.trim() ? { username: account.username } : {}),
       firstName: typeof account.firstName === 'string' ? account.firstName : '',
@@ -85,6 +91,9 @@ function readSignedInAccount(result, unavailable, offset) {
     csrfToken,
     sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset),
     organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : organisationId === null ? null : undefined,
+    membershipPublicId: publicLabel(publicId, 'MBR'),
+    organisationPublicId: publicLabel(organisationPublicId, 'ORG'),
+    tenantId: publicLabel(tenantId, 'TNT'),
     organisationName: typeof organisationName === 'string' ? organisationName : '',
     role: typeof role === 'string' && role.trim() ? role.trim() : null,
   }
@@ -112,7 +121,8 @@ export async function verifyOwnerEmail(challengeId, code) {
       typeof result.csrfToken !== 'string' || !result.csrfToken.trim()) {
     throw new Error(unavailableMessage)
   }
-  return { csrfToken: result.csrfToken, sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset) }
+  return { csrfToken: result.csrfToken, sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset),
+    accountPublicId: publicLabel(result.account?.publicId, 'ACC') }
 }
 
 export async function saveOwnerProfile({ firstName, lastName, phoneNumber, username }, email, csrfToken) {
@@ -143,7 +153,9 @@ export async function saveOwnerProfile({ firstName, lastName, phoneNumber, usern
       !['firstName', 'lastName', 'phoneNumber'].every(field => typeof account[field] === 'string' && account[field].trim())) {
     throw new Error(unavailable)
   }
-  return { firstName: account.firstName, lastName: account.lastName, phoneNumber: account.phoneNumber, username: account.username }
+  const accountPublicId = publicLabel(account.publicId, 'ACC')
+  return { ...(accountPublicId ? { publicId: accountPublicId } : {}), firstName: account.firstName,
+    lastName: account.lastName, phoneNumber: account.phoneNumber, username: account.username }
 }
 
 const recoveryPath = '/password-reset'

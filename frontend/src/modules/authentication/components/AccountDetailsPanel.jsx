@@ -50,6 +50,7 @@ export default function AccountDetailsPanel({ onUseDifferentEmail, initialEditin
       ) : (
         <>
           <dl className="grid gap-3 text-sm">
+            {account.publicId && <div><dt>Account ID</dt><dd className="wrap-anywhere font-mono font-semibold text-heading">{account.publicId}</dd></div>}
             {name && <div><dt>Name</dt><dd className="font-semibold text-heading">{name}</dd></div>}
             {account.username && <div><dt>Username</dt><dd className="wrap-anywhere font-semibold text-heading">{account.username}</dd></div>}
             <div><dt>Email</dt><dd className="wrap-anywhere font-semibold text-heading">{account.email}</dd></div>
