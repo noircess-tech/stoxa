@@ -179,6 +179,7 @@ export function findAccountForSignIn({ email, username }) {
       id: true,
       email: true,
       username: true,
+      publicId: true,
       firstName: true,
       lastName: true,
       phoneNumber: true,
@@ -208,10 +209,13 @@ export async function findPrimaryMembership(accountId) {
     where: { accountId, status: 'ACTIVE' },
     orderBy: { createdAt: 'asc' },
     select: {
+      publicId: true,
       role: true,
       organisation: {
         select: {
           id: true,
+          publicId: true,
+          tenantId: true,
           name: true,
           onboarding: { select: { nextStep: true } },
         },
@@ -273,6 +277,7 @@ export function findAccountProfile(accountId) {
       id: true,
       email: true,
       username: true,
+      publicId: true,
       firstName: true,
       lastName: true,
       phoneNumber: true,
@@ -292,6 +297,6 @@ export function updateAccountProfile(accountId, profile) {
     data: { firstName: profile.firstName, lastName: profile.lastName, phoneNumber: profile.phoneNumber,
       ...(profile.username === undefined ? {} : { username: profile.username }),
     },
-    select: { email: true, username: true, firstName: true, lastName: true, phoneNumber: true },
+    select: { publicId: true, email: true, username: true, firstName: true, lastName: true, phoneNumber: true },
   })
 }

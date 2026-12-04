@@ -25,7 +25,9 @@ export async function register(session, details) {
 
   return {
     organisationId: result.organisation.id,
-    membership: { role: result.membership.role, status: result.membership.status },
+    publicId: result.organisation.publicId,
+    tenantId: result.organisation.tenantId,
+    membership: { publicId: result.membership.publicId, role: result.membership.role, status: result.membership.status },
     onboarding: {
       nextStep: result.onboarding.nextStep,
       completedAt: result.onboarding.completedAt?.toISOString() ?? null,
