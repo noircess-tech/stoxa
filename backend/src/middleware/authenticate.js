@@ -19,7 +19,7 @@ export async function loadSession(request) {
   if (!token) return null
 
   const session = await prisma.session.findUnique({
-    where: { tokenHash: hashToken(token), account: { platformRole: { is: null } } },
+    where: { tokenHash: hashToken(token), account: { OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] } },
     select: {
       id: true,
       kind: true,

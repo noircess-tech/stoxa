@@ -251,6 +251,8 @@ model MfaRecoveryCode {
 }
 
 model PlatformRoleAssignment {
+  customerAccessPreserved Boolean @default(false)
+  passwordHash String?
   setupStartedAt DateTime?
   photo Bytes?
   photoType String?
