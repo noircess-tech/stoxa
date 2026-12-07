@@ -36,7 +36,7 @@ Reference paths are `backend/src/app.js`, `backend/src/modules/organisations`, `
 
 Roll out additive nullable columns and enums before deploying query paths that select them. Backfill existing subscriptions as `PAID` and retain existing attempts, statuses and references. Add uniqueness and required constraints after checking for conflicts. Apply migrations against the same database production uses and confirm the deployed Prisma client matches the schema before enabling any feature. Keep the trial feature disabled while rolling out. Use a controlled migration step outside a frontend deployment.
 
-Dates represent five **calendar** months from verified activation using the agreed billing timezone, Africa/Nairobi. Clamp invalid month-end dates to the final day of the target month and convert the result to UTC for persistence. Define exact handling of leap years and subscription cycles in tests. Refund and trial expiry dates have distinct meanings.
+New trial dates represent one **calendar** month from verified activation using the agreed billing timezone, Africa/Nairobi. Clamp invalid month-end dates to the final day of the target month and convert the result to UTC for persistence. Existing active trials retain their stored expiry dates. Define exact handling of leap years and subscription cycles in tests. Refund and trial expiry dates have distinct meanings.
 
 ## C. Frontend API contracts
 
@@ -149,7 +149,7 @@ Return `401` for expired authentication, `403` for missing platform permissions,
 ## E. Activation rules
 
 1. **Paid.** Confirm the full charge and currency for the current approved price and billing cycle. Commit the paid invoice, subscription period and entitlements once. Queue the workspace transition with a durable retry path. A failed activation retains the confirmed payment for reconciliation.
-2. **Enterprise trial.** Validate eligibility and current recurring consent before creating a verification attempt. Check binding and success with the provider and retain the reusable card authorization securely. Consume the unique trial participation record and start the five-calendar-month period exactly once. Set Enterprise entitlements and schedule a permitted first debit. Complete the organisation handoff only after activation succeeds. Confirm backend zero-charge support or separate approved temporary verification first.
+2. **Enterprise trial.** Validate eligibility and current recurring consent before creating a verification attempt. Check binding and success with the provider and retain any reusable card authorization securely. Consume the unique trial participation record and start the one-calendar-month period exactly once. Set Enterprise entitlements and schedule a permitted first debit. Complete the organisation handoff only after activation succeeds. Existing active trials retain their stored expiry dates.
 3. **Complimentary.** Check the backend grant, platform authorization, effective dates and allowed plan. Create or update a zero-price, renewal-disabled arrangement. Apply the plan’s entitlements and activate the workspace once. This authorization originates in platform administration and works without a payment attempt. On revocation or expiry, remove complimentary entitlements unless another independently valid subscription applies.
 
 Use a transaction and outbox for state changes and dispatch. A unique activation identity links the organization and its billing evidence to the workspace transition. Retrying an activation performs reconciliation rather than requesting a second payment.
@@ -189,7 +189,7 @@ Use verified sessions, owner permissions, separate platform roles, tenant-bound 
 - Verified provider evidence, duplicate and delayed webhooks, forged payloads, amount or currency mismatch, cancelled popup and provider timeouts.
 - Refresh and Back with pending, unknown, expired, failed, cancelled or confirmed attempt. Double submissions, different keys and stale UI tabs.
 - Trial activation once, calendar-month boundaries, workspace activation recovery, accurate seats and modules.
-- Renewal cancellation competing with the first debit, five-month expiry, trial extension, conversion, payment failure and delinquent partner recovery.
+- Renewal cancellation competing with the first debit, one-calendar-month expiry, trial extension, conversion, payment failure and delinquent partner recovery. Existing active trials keep their original expiry dates.
 - If approved, KES 3.00 verification, refund exactly once, rejected refunds, changed provider status and reusable authorization after refund.
 - Platform approval and revocation, complimentary expiry, audit and unauthorised or cross-tenant requests.
 - Restricted billing reads after expiry, secure actions, no leaked provider credentials, idempotent notification delivery and complete archive retention.
@@ -198,7 +198,7 @@ Use verified sessions, owner permissions, separate platform roles, tenant-bound 
 ## K. Implementation order and production gates
 
 1. **Production paid-flow baseline.** Confirm the payment-attempt migration and correct KES merchant/channel configuration. Add safe provider diagnostics, atomic attempt claims, recovery from confirmation to activation, and authoritative retry eligibility. The web Back loop can then handle pending and terminal attempts for all paid plans.
-2. **Trial catalogue and persistence.** Add policy, consumption, consent, selection and quote contracts. Preserve Enterprise pricing and entitlements. Deploy with verification unavailable. The web can show the five-month offer, eligibility, selected cycle and authoritative quote when those endpoints are operational.
+2. **Trial catalogue and persistence.** Add policy, consumption, consent, selection and quote contracts. Preserve Enterprise pricing and entitlements. Deploy with verification unavailable. The web can show the one-calendar-month offer, eligibility, selected cycle and authoritative quote when those endpoints are operational.
 3. **Provider decision.** Obtain Paystack’s confirmation of a hosted KES zero-charge path. If absent, obtain explicit business approval and verify the temporary charge, refund and authorization economics in Test Mode before designing that branch. Keep the customer launch gate closed until approved provider evidence and integration tests are complete.
 4. **Verification, activation and billing.** Implement verified attempt reconciliation, atomic trial consumption, workspace activation, secure reusable authorization and consent, scheduled conversion, cancellation, and billing reads. The web test fixtures must be replaced by real staging responses for acceptance. Verify a full transition from eligibility through workspace readiness and a test-mode first debit using controlled dates.
 5. **Complimentary and administration.** Implement permissioned grants, expiry enforcement and audit. Then expose operator controls in the existing platform app once that app is available. The web complimentary route can be enabled when the backend returns the authorized activation payload.

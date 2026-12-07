@@ -1,5 +1,5 @@
 import { getAnnualPriceMinor, previewPlans } from '../../../../../shared/onboarding/plans.mjs'
-import { trialVerificationAmountMinor } from '../services/subscriptionLifecycle.js'
+import { trialMonths, trialVerificationAmountMinor } from '../services/subscriptionLifecycle.js'
 
 export const catalogueVersion = '2026-12-expansion'
 export const cycles = ['MONTHLY', 'ANNUAL']
@@ -57,7 +57,7 @@ const capacityPrices = [
 ]
 
 export function createCatalogue({
-  released = [], starterWarehouses = null, taxMode = null, taxBps = null, preorders = false, enabled = false,
+  released = [], starterWarehouses = null, taxMode = 'DISABLED', taxBps = 0, preorders = false, enabled = false,
 } = {}) {
   const release = new Set(released)
   const modules = businessModules.map(module => ({ ...module, released: release.has(module.code) }))
@@ -69,6 +69,7 @@ export function createCatalogue({
   return {
     version: catalogueVersion, enabled, currency: 'KES', trialVerificationAmountMinor, plans, modules, preorders, starterWarehouses,
     tax: { mode: taxMode, rateBps: taxBps },
+    trialOffer: { enabled: false, durationMonths: trialMonths },
     moduleAddons: modulePrices.map(([id, monthlyPriceMinor, annualPriceMinor, description]) => {
       const code = moduleAddonCodes[id]
       return { ...modules.find(module => module.code === code), id, description, monthlyPriceMinor, annualPriceMinor,
@@ -155,12 +156,14 @@ export function calculateConfiguration(catalogue, configuration) {
   const moduleMinor = moduleLines.reduce((sum, line) => sum + line.amountMinor, 0)
   const capacityMinor = capacityLines.reduce((sum, line) => sum + line.amountMinor, 0)
   const subtotalMinor = baseMinor + moduleMinor + capacityMinor
-  const rate = catalogue.tax.rateBps
-  const hasTax = ['INCLUSIVE', 'EXCLUSIVE'].includes(catalogue.tax.mode) && Number.isInteger(rate) && rate >= 0 && rate <= 10000
-  if (!hasTax) gates.push('Tax treatment needs approval before payment.')
-  const taxMinor = !hasTax ? null : catalogue.tax.mode === 'INCLUSIVE'
+  const rate = catalogue.tax?.rateBps
+  const taxMode = catalogue.tax?.mode
+  const taxDisabled = taxMode === 'DISABLED' && rate === 0
+  const hasTax = ['INCLUSIVE', 'EXCLUSIVE'].includes(taxMode) && Number.isInteger(rate) && rate >= 0 && rate <= 10000
+  if (!taxDisabled && !hasTax) gates.push('Tax treatment needs approval before payment.')
+  const taxMinor = taxDisabled ? 0 : !hasTax ? null : taxMode === 'INCLUSIVE'
     ? Math.round(subtotalMinor * rate / (10000 + rate)) : Math.round(subtotalMinor * rate / 10000)
-  const totalMinor = subtotalMinor + (catalogue.tax.mode === 'EXCLUSIVE' ? taxMinor ?? 0 : 0)
+  const totalMinor = subtotalMinor + (taxMode === 'EXCLUSIVE' ? taxMinor ?? 0 : 0)
   if (!Number.isSafeInteger(totalMinor) || totalMinor > maxPaymentMinor) issues.push('The total exceeds the checkout limit.')
   const release = new Set(catalogue.modules.filter(module => module.released).map(module => module.code))
   if (!catalogue.preorders && moduleCodes.some(code => !release.has(code))) gates.push('Forthcoming modules require an approved pre-order before checkout.')

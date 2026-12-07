@@ -12,9 +12,10 @@ export default function PricingPreview() {
   const { publicCatalogue, publicCatalogueLoading, billingCycle, setBillingCycle } = useSubscriptionConfiguration()
   const annual = billingCycle === billingCycles.annual
   const reduceMotion = useReducedMotion()
+  const trialAvailable = publicCatalogue?.trialOffer?.enabled === true
 
   return (
-    <section id="pricing" aria-labelledby="pricing-title" className="section-spacing scroll-mt-6">
+    <section id="pricing" aria-labelledby="pricing-title" className="stoxa-pricing-surface section-spacing scroll-mt-6">
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h2 id="pricing-title" className="section-heading">Simple plans</h2>
@@ -51,6 +52,8 @@ export default function PricingPreview() {
                 plan={plan}
                 annual={annual}
                 taxMode={publicCatalogue.tax.mode}
+                trialAvailable={trialAvailable}
+                reserveTrialStrip={trialAvailable}
                 highlighted={plan.code === 'GROWTH'}
                 catalogueModules={publicCatalogue.modules}
                 comparisonTo={publicPaths.pricing + '#platform-comparison'}

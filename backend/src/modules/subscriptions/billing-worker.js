@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { prisma } from '../../config/database.js'
 import { recordBillingEvent } from './billing-history.service.js'
 import { createRenewalInvoice, startInvoicePayment, reconcileInvoiceReference } from './billing-lifecycle.service.js'
+import { renewalAmountMinor } from './renewal-pricing.js'
+import { enterpriseTrialTermsVersion } from '../../../../shared/onboarding/trial.mjs'
 
 // Invoke from the authenticated scheduler route. Flags default OFF; no implicit live collection.
 export async function runBillingSchedule(now = new Date()) {
@@ -11,17 +13,29 @@ export async function runBillingSchedule(now = new Date()) {
     const end = sub.arrangement === 'ENTERPRISE_TRIAL' ? sub.trialEndsAt : sub.currentPeriodEnd
     if (!end || sub.renewalCancelledAt || sub.trialCancelledAt || sub.arrangement === 'COMPLIMENTARY') continue
     const days = Math.ceil((end - now) / 86400000)
-    if (days <= 30 && days > 0) {
+    let upcomingAmountMinor
+    try { upcomingAmountMinor = await renewalAmountMinor(prisma, sub) }
+    catch (error) {
+      if (error.code !== 'RENEWAL_PRICE_REVIEW_REQUIRED') throw error
+      await recordBillingEvent(prisma, { key: `review:${sub.id}:${end.toISOString()}`, organisationId: sub.organisationId,
+        type: 'BILLING_CHECK_REQUIRED', payload: { reason: 'RENEWAL_PRICE_REVIEW_REQUIRED' } })
+      continue
+    }
+    // A one-month trial can be shorter than 30 days, so a 30-day warning would
+    // appear on activation. Older trials retain their original notice cadence.
+    const suppressInitialTrialNotice = sub.arrangement === 'ENTERPRISE_TRIAL' &&
+      sub.trialTermsVersion === enterpriseTrialTermsVersion && days > 7
+    if (days <= 30 && days > 0 && !suppressInitialTrialNotice) {
       const threshold = days <= 1 ? 1 : days <= 7 ? 7 : 30
       await recordBillingEvent(prisma, { key: `reminder:${sub.id}:${end.toISOString()}:${threshold}`, organisationId: sub.organisationId,
         type: sub.arrangement === 'ENTERPRISE_TRIAL' ? `TRIAL_EXPIRY_${threshold}_${threshold === 1 ? 'DAY' : 'DAYS'}` : 'BILLING_UPCOMING',
-        payload: { expiresAt: end.toISOString(), amountMinor: sub.recurringAmountMinor, currency: 'KES' } })
+        payload: { expiresAt: end.toISOString(), amountMinor: upcomingAmountMinor, currency: 'KES' } })
     }
     if (days <= 0) await recordBillingEvent(prisma, { key: `expired:${sub.id}:${end.toISOString()}`, organisationId: sub.organisationId,
       type: sub.arrangement === 'ENTERPRISE_TRIAL' ? 'TRIAL_EXPIRED' : 'SUBSCRIPTION_EXPIRED', payload: {} })
     if (days <= 30) {
       try { await createRenewalInvoice(sub.organisationId, now) }
-      catch (error) { if (!['RENEWAL_UNAVAILABLE', 'RENEWAL_NOT_DUE'].includes(error.code)) throw error }
+      catch (error) { if (!['RENEWAL_UNAVAILABLE', 'RENEWAL_NOT_DUE', 'RENEWAL_PRICE_REVIEW_REQUIRED'].includes(error.code)) throw error }
     }
   }
   // Reconcile uncertain debits before considering any new attempt.

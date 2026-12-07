@@ -154,9 +154,10 @@ export function calculateConfiguration(catalogue, configuration) {
   const capacityMinor = capacityLines.reduce((sum, line) => sum + line.amountMinor, 0)
   const subtotalMinor = baseMinor + moduleMinor + capacityMinor
   const rate = catalogue.tax.rateBps
-  const hasTax = ['INCLUSIVE', 'EXCLUSIVE'].includes(catalogue.tax.mode) && Number.isInteger(rate) && rate >= 0 && rate <= 10000
-  if (!hasTax) gates.push('Tax treatment needs approval before payment.')
-  const taxMinor = !hasTax ? null : catalogue.tax.mode === 'INCLUSIVE'
+  const taxDisabled = catalogue.tax.mode === 'DISABLED' && rate === 0
+  const validTax = taxDisabled || ['INCLUSIVE', 'EXCLUSIVE'].includes(catalogue.tax.mode) && Number.isInteger(rate) && rate >= 0 && rate <= 10000
+  if (!validTax) gates.push('Tax treatment needs approval before payment.')
+  const taxMinor = taxDisabled ? 0 : !validTax ? null : catalogue.tax.mode === 'INCLUSIVE'
     ? Math.round(subtotalMinor * rate / (10000 + rate)) : Math.round(subtotalMinor * rate / 10000)
   const totalMinor = subtotalMinor + (catalogue.tax.mode === 'EXCLUSIVE' ? taxMinor ?? 0 : 0)
   if (!Number.isSafeInteger(totalMinor) || totalMinor > maxPaymentMinor) issues.push('The total exceeds the checkout limit.')

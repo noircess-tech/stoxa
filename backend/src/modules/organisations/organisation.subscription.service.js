@@ -8,6 +8,7 @@ import * as repository from './organisation.repository.js'
 import { findPlan, publicPlan, totalMinorFor } from './organisation.subscription.validation.js'
 import { planCatalogue } from '../subscription/plan.catalog.js'
 import { TRIAL_PLAN_CODE, TRIAL_TERMS_VERSION, assertCurrentOffer, trialOffer } from '../subscriptions/trial.catalogue.js'
+import { renewalAmountMinor } from '../subscriptions/renewal-pricing.js'
 
 /**
  * The plan and billing cycle chosen for an organisation.
@@ -137,7 +138,7 @@ export async function setSubscription(organisationId, selection) {
  * The rules are the ones that cost money if skipped:
  *
  * - A trial must not be offered when the switch is off, or a deployment would
- *   hand out five months of Enterprise by default.
+ *   hand out a calendar month of Enterprise by default.
  * - An organisation that is already a customer does not need a trial, and
  *   granting one would silently downgrade a paying subscription.
  * - One trial per organisation. Without this the trial is a renewable free
@@ -226,7 +227,10 @@ export async function getWorkspace(organisationId, role) {
 async function billingProjection(organisationId, subscription, owner) {
   const authorization = await prisma.billingAuthorization.findUnique({ where: { organisationId } })
   const autoRenewal = process.env.BILLING_AUTOMATIC_COLLECTION_ENABLED === 'true' && Boolean(authorization && !authorization.revokedAt)
-  let view = subscriptionView(subscription, { owner, autoRenewal })
+  let upcomingAmountMinor = null
+  try { upcomingAmountMinor = await renewalAmountMinor(prisma, subscription) }
+  catch (error) { if (error.code !== 'RENEWAL_PRICE_REVIEW_REQUIRED') throw error }
+  let view = subscriptionView(subscription, { owner, autoRenewal, upcomingAmountMinor })
   if (subscription?.arrangement === 'COMPLIMENTARY') {
     const grant = await prisma.complimentaryGrant.findUnique({ where: { organisationId } })
     if (!grant || grant.revokedAt || grant.expiresAt <= new Date()) {

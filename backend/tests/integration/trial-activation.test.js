@@ -59,6 +59,12 @@ describe('trial activation', () => {
       'a charge confirmed after the offering was removed must be recorded, not granted')
   })
 
+  it('does not shorten an earlier accepted trial after payment confirmation', () => {
+    assert.match(reconcile, /attempt\.consent\.termsVersion !== offer\.terms\.version/,
+      'an in-flight attempt made under earlier terms needs support review')
+    assert.match(reconcile, /TRIAL_TERMS_CHANGED/)
+  })
+
   it('writes ACTIVE_TRIAL, not ACTIVE', () => {
     const activate = repository.slice(repository.indexOf('export function activateTrial'))
     const body = activate.slice(0, activate.indexOf('export function activateSubscription'))

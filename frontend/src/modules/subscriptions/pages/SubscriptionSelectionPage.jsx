@@ -22,6 +22,7 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
   const { plans, loadingPlans, plansError, retryPlans, choice, chosenPlan, canContinue, setChoice, submit, chooseTrial, trialCheck } =
     useSelectSubscription(preferredPlan, { autoStartTrial })
   const enterprise = canContinue && chosenPlan?.code === enterprisePlanCode ? chosenPlan : null
+  const trialPublished = publicCatalogue?.trialOffer?.enabled === true
   const trialVerificationKes = publicCatalogue?.trialVerificationAmountMinor === trialVerificationAmountMinor
     ? formatKes(trialVerificationAmountMinor) : null
   const configuredPlan = activeCatalogue?.plans.find(plan => plan.code === choice)
@@ -64,11 +65,11 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
           </fieldset>
         )}
         {displayPlans.length > 0 && <PlanAtAGlance plan={displayPlans.find(plan => plan.code === choice)} cycle={displayCycle} />}
-        {enterprise && (
+        {enterprise && trialPublished && (
           <Card as="section" surface="raised" aria-labelledby="enterprise-trial-title">
             <h2 id="enterprise-trial-title" className="font-bold text-heading">Enterprise Pack free trial</h2>
             <p className="mt-2 text-sm leading-relaxed">
-              Try all included Enterprise modules and seats for {trialMonths} calendar months.
+              Try all included Enterprise modules and seats for {trialMonths} calendar {trialMonths === 1 ? 'month' : 'months'}.
               {trialVerificationKes
                 ? ' Payment-method verification costs ' + trialVerificationKes + '.'
                 : ' Checkout shows the payment-method verification charge.'}

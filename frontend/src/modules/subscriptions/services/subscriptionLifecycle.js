@@ -1,3 +1,8 @@
+import {
+  enterpriseTrialDurationMonths,
+  trialVerificationAmountMinor as configuredTrialVerificationAmountMinor,
+} from '../../../../../shared/onboarding/trial.mjs'
+
 export const arrangements = {
   paid: 'PAID',
   trial: 'ENTERPRISE_TRIAL',
@@ -14,10 +19,10 @@ export const arrangements = {
 }
 
 export const enterprisePlanCode = 'ENTERPRISE'
-export const trialMonths = 5
+export const trialMonths = enterpriseTrialDurationMonths
 
 // Verification charge used by the revised pricing catalogue and local pricing preview.
-export const trialVerificationAmountMinor = 5000
+export const trialVerificationAmountMinor = configuredTrialVerificationAmountMinor
 export const trialDiscountBps = 10_000
 
 /**
@@ -59,6 +64,8 @@ export function validDate(value) {
 }
 
 export function parseTrialOffer(offer) {
+  // This parser validates a new checkout offer. Existing active trials display
+  // their persisted server expiry dates without passing through this parser.
   if (offer?.planCode !== enterprisePlanCode || !nonEmptyString(offer.offerId) ||
       offer.currency !== 'KES' || offer.durationMonths !== trialMonths || offer.discountBps !== trialDiscountBps ||
       offer.subscriptionAmountMinor !== 0 || !nonEmptyString(offer.terms?.version) ||

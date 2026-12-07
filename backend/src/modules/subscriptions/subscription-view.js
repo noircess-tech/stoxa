@@ -1,5 +1,5 @@
 // Pure access/billing projection. Expiry is enforced on reads, not merely by a cron job.
-export function subscriptionView(subscription, { now = new Date(), owner = false, autoRenewal = false } = {}) {
+export function subscriptionView(subscription, { now = new Date(), owner = false, autoRenewal = false, upcomingAmountMinor } = {}) {
   if (!subscription) return null
   const complimentary = subscription.arrangement === 'COMPLIMENTARY'
   const trial = subscription.arrangement === 'ENTERPRISE_TRIAL'
@@ -20,7 +20,7 @@ export function subscriptionView(subscription, { now = new Date(), owner = false
     moduleCodes: active ? entitlements?.moduleCodes ?? subscription.plan.moduleCodes : [],
     capacity: active ? entitlements?.capacity ?? null : null,
     currentAmountMinor: trial ? 0 : subscription.recurringAmountMinor ?? null,
-    upcomingAmountMinor: subscription.renewalCancelledAt ? null : subscription.recurringAmountMinor ?? null,
+    upcomingAmountMinor: subscription.renewalCancelledAt ? null : upcomingAmountMinor === undefined ? subscription.recurringAmountMinor ?? null : upcomingAmountMinor,
     nextBillingAt: subscription.renewalCancelledAt ? null : end?.toISOString?.() ?? null,
     // Automatic charging is not enabled merely by storing consent.
     autoRenewal: Boolean(autoRenewal && !subscription.renewalCancelledAt && !complimentary),

@@ -11,6 +11,7 @@ import { complimentaryAction } from '../../src/modules/subscriptions/complimenta
 import { createEntitledResource, assertEntitlement, addEntitledMember } from '../../src/modules/subscriptions/entitlement.service.js'
 import { subscriptionAction } from '../../src/modules/subscriptions/subscription-actions.service.js'
 import { deliverBillingNotices, runBillingSchedule } from '../../src/modules/subscriptions/billing-worker.js'
+import { enterpriseTrialTermsVersion } from '../../../shared/onboarding/trial.mjs'
 
 const orgs = [], accounts = [], originalFetch = globalThis.fetch
 let plan, admin
@@ -63,6 +64,35 @@ it('freezes add-on-inclusive renewal price and replays the same period invoice',
   assert.equal(first.amountMinor, 1234500)
   assert.equal((await createRenewalInvoice(f.org.id)).id, first.id)
   assert.equal(await prisma.billingEvent.count({ where: { organisationId: f.org.id } }), 1)
+})
+it('removes old exclusive tax from a future invoice while retaining historical payments', async () => {
+  const previousTaxFlag = process.env.SUBSCRIPTION_TAX_ENABLED
+  delete process.env.SUBSCRIPTION_TAX_ENABLED
+  try {
+    const f = await fixture({ recurringAmountMinor: 116000, configurationVersion: '2026-12-expansion' })
+    const attempt = await prisma.paymentAttempt.create({ data: { subscriptionId: f.sub.id,
+      method: 'CARD', status: 'CONFIRMED', amountMinor: 116000, currency: 'KES', idempotencyKey: randomUUID(),
+      configurationSnapshot: { breakdown: { subtotalMinor: 100000, taxMinor: 16000, totalMinor: 116000 } } } })
+    await prisma.subscription.update({ where: { id: f.sub.id }, data: { activationPaymentId: attempt.id } })
+    const historical = await prisma.billingInvoice.create({ data: { key: randomUUID(), organisationId: f.org.id,
+      subscriptionId: f.sub.id, purpose: 'RENEWAL', status: 'PAID', amountMinor: 116000,
+      periodStart: new Date('2026-09-01T00:00:00Z'), periodEnd: new Date('2026-10-01T00:00:00Z'),
+      dueAt: new Date('2026-09-01T00:00:00Z'), paidAt: new Date('2026-09-01T00:00:00Z') } })
+    const upcoming = await createRenewalInvoice(f.org.id)
+    assert.equal(upcoming.amountMinor, 100000)
+    assert.equal((await prisma.billingInvoice.findUnique({ where: { id: historical.id } })).amountMinor, 116000)
+    assert.equal((await prisma.subscription.findUnique({ where: { id: f.sub.id } })).recurringAmountMinor, 116000)
+  } finally {
+    if (previousTaxFlag === undefined) delete process.env.SUBSCRIPTION_TAX_ENABLED
+    else process.env.SUBSCRIPTION_TAX_ENABLED = previousTaxFlag
+  }
+})
+it('uses the persisted expiry for an existing five-month trial conversion', async () => {
+  const f = await fixture({ status: 'ACTIVE_TRIAL', arrangement: 'ENTERPRISE_TRIAL',
+    trialEndsAt: new Date('2027-04-30T09:00:00Z') })
+  const invoice = await createRenewalInvoice(f.org.id, new Date('2027-04-10T09:00:00Z'))
+  assert.equal(invoice.dueAt.toISOString(), '2027-04-30T09:00:00.000Z')
+  assert.equal(invoice.purpose, 'TRIAL_CONVERSION')
 })
 it('blocks complimentary, cancelled, missing-price and too-early invoicing', async () => {
   for (const patch of [{ arrangement: 'COMPLIMENTARY' }, { status: 'CANCELLED' }, { recurringAmountMinor: null }, { renewalCancelledAt: new Date() }, { currentPeriodEnd: new Date(Date.now() + 40 * 86400000) }]) {
@@ -239,6 +269,13 @@ it('schedules deduplicated trial reminders and invoices without automatically ch
   assert.equal(await prisma.billingEvent.count({ where: { organisationId: f.org.id, type: 'TRIAL_EXPIRY_7_DAYS' } }), 1)
   assert.equal(await prisma.billingInvoice.count({ where: { organisationId: f.org.id } }), 1)
   assert.equal(await prisma.billingCollection.count({ where: { organisationId: f.org.id } }), 0)
+})
+it('does not send a 30-day notice as a one-month trial starts, but still creates its invoice', async () => {
+  const f = await fixture({ status: 'ACTIVE_TRIAL', arrangement: 'ENTERPRISE_TRIAL',
+    trialTermsVersion: enterpriseTrialTermsVersion, trialEndsAt: new Date(Date.now() + 28 * 86400000) })
+  await runBillingSchedule()
+  assert.equal(await prisma.billingEvent.count({ where: { organisationId: f.org.id, type: 'TRIAL_EXPIRY_30_DAYS' } }), 0)
+  assert.equal(await prisma.billingInvoice.count({ where: { organisationId: f.org.id, purpose: 'TRIAL_CONVERSION' } }), 1)
 })
 it('prevents CSRF, non-owner billing reads and foreign-tenant resource mutation', async () => {
   const { hashToken } = await import('../../src/utils/tokens.js')

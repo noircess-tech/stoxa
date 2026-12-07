@@ -136,7 +136,7 @@ function ConfiguredCheckout({ details, catalogue, savedConfiguration, sample }) 
 function CheckoutForm({ details, configurationQuote, catalogue }) {
   const { organisationId, selectedPlan, billingCycle, trialOffer, csrfToken, preferredPlan, retry } = details
   return trialOffer ? <TrialCheckoutForm organisationId={organisationId} plan={selectedPlan} offer={trialOffer}
-    billingCycle={billingCycle} csrfToken={csrfToken} retryOf={retry} configurationQuote={configurationQuote} /> :
+    billingCycle={billingCycle} csrfToken={csrfToken} retryOf={retry} configurationQuote={configurationQuote} catalogue={catalogue} /> :
     <PaidCheckoutForm organisationId={organisationId} selectedPlan={selectedPlan} billingCycle={billingCycle}
       csrfToken={csrfToken} preferredPlan={preferredPlan} retryOf={retry} configurationQuote={configurationQuote} catalogue={catalogue} />
 }

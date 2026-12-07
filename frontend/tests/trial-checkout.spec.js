@@ -36,7 +36,7 @@ async function startPaidCard(page) {
 test('eligible Enterprise trial has an annual quote and requires explicit billing consent', async ({ page }) => {
   const api = await mockCheckout(page, { delayStart: 150 })
   await choosePlan(page, { trial: true, annual: true })
-  await expect(page.getByText('5 calendar months', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 calendar month', { exact: true })).toBeVisible()
   await expect(page.getByText('Verification charge today', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 50', { exact: true })).toBeVisible()
   await expect(page.getByText('KES 383,990.40', { exact: true }).first()).toBeVisible()
@@ -77,6 +77,21 @@ test('missing eligibility and previously consumed trials retain paid Enterprise 
   await startPaidCard(page)
   expect(api.starts[0]).toMatchObject({ expectedAmountMinor: 3999900, billingCycle: 'MONTHLY', method: 'CARD' })
   expect(api.starts[0].arrangement).toBeUndefined()
+})
+
+test('disabled Enterprise trial is absent from onboarding and a direct trial link cannot request eligibility', async ({ page }) => {
+  let eligibilityCalls = 0
+  await mockCheckout(page, { trialFeatureEnabled: false })
+  await page.route('**/api/organisations/*/subscription/trial', route => {
+    eligibilityCalls += 1
+    return route.fulfill({ json: { eligible: false } })
+  })
+  await page.goto('/choose-plan?plan=ENTERPRISE&trial=1')
+  await expect(page.getByRole('radio', { name: 'Enterprise', exact: true })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Start Free Trial' })).toHaveCount(0)
+  await expect(page.getByText('Enterprise Pack free trial')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Subscribe Now' })).toBeVisible()
+  expect(eligibilityCalls).toBe(0)
 })
 
 test('configuration and quote review work with the published catalogue and no add-on API', async ({ page }) => {

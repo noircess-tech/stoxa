@@ -61,7 +61,7 @@ export default function BillingCycleSelection({ preferredPlan }) {
             <BillingCycleToggle value={cycle} onChange={setCycle} annualDiscountBps={selectedPlan.annualDiscountBps} />}
           <SubscriptionSummary plan={billingPlan} cycle={cycle} trial={Boolean(trialOffer)}
             taxMode={activeCatalogue?.tax.mode} configurable={Boolean(configuredPlan)} />
-          {trialOffer && <p className="text-sm">The trial lasts {trialOffer.durationMonths} calendar months after activation.</p>}
+          {trialOffer && <p className="text-sm">The trial lasts {trialOffer.durationMonths} calendar {trialOffer.durationMonths === 1 ? 'month' : 'months'} after activation.</p>}
         </fieldset>
         <FormError>{error}</FormError>
         <StepNavigation backTo={active && !submitting ? registrationPaths.plan : undefined}>

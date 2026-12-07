@@ -205,7 +205,7 @@ function trialView(attempt) {
    * VERIFIED means confirmed *and* actually granted.
    *
    * A confirmed attempt whose subscription never activated is not a verified
-   * trial, and reporting it as one would show a customer five months of access
+   * trial, and reporting it as one would show a customer access
    * that does not exist.
    */
   const granted = status === 'CONFIRMED' && attempt.subscription?.arrangement === 'ENTERPRISE_TRIAL' &&
@@ -596,6 +596,12 @@ async function reconcile(attempt) {
        * the product has withdrawn.
        */
       if (offer) {
+        // A payment initiated under older trial terms needs manual review.
+        // Granting the current one-month term against a five-month consent
+        // would silently change the agreement after the charge succeeded.
+        if (attempt.consent.termsVersion !== offer.terms.version) {
+          throw conflict('TRIAL_TERMS_CHANGED', 'Payment was verified under earlier trial terms. Contact support; do not pay again.')
+        }
         await repository.activateTrial(attempt.subscriptionId, {
           trialEndsAt: trialEndsAtFrom(confirmedAt),
           trialOfferId: `enterprise-trial-${attempt.consent.termsVersion}`,

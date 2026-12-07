@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 /**
- * Trial eligibility decides who gets five months of Enterprise for free, so the
+ * Trial eligibility decides who gets one calendar month of Enterprise for free, so the
  * rules are the expensive part of this feature.
  *
  * Asserted against the source rather than by calling the function: it reads a

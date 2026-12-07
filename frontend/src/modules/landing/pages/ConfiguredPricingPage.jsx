@@ -53,6 +53,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
 
   const cycle = configuration.billingCycle
   const annual = cycle === billingCycles.annual
+  const trialAvailable = catalogue.trialOffer?.enabled === true
   const calculation = active && !sample ? calculateConfiguration(catalogue, configuration) : null
   const configurationAvailable = !calculation || (!calculation.issues.length && !calculation.gates.length)
 
@@ -98,7 +99,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
 
   return (
     <LazyMotion features={domAnimation}>
-      <div className="space-y-13 sm:space-y-17">
+      <div className="stoxa-pricing-surface space-y-13 sm:space-y-17">
         <div className="space-y-6 sm:space-y-7">
           <header className="public-glass relative overflow-hidden rounded-panel px-5 py-7 sm:px-9 sm:py-9">
             <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-accent/75" />
@@ -155,6 +156,8 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
                     annual={annual}
                     taxMode={catalogue.tax.mode}
                     catalogueModules={catalogue.modules}
+                    trialAvailable={trialAvailable}
+                    reserveTrialStrip={trialAvailable}
                     chooseAction={canPurchase ? chooseAction(plan) : null}
                   >
                     {active && canPurchase && <Button
@@ -172,7 +175,7 @@ export default function ConfiguredPricingPage({ catalogue, preferredPlanCode }) 
                 )
               })}
             </m.ul>
-            {catalogue.trialVerificationAmountMinor === trialVerificationAmountMinor && (
+            {trialAvailable && catalogue.trialVerificationAmountMinor === trialVerificationAmountMinor && (
               <p className="mt-4 text-xs leading-relaxed text-body/90">
                 Eligible Enterprise trials require a {formatKes(trialVerificationAmountMinor)} payment-method verification charge.
               </p>

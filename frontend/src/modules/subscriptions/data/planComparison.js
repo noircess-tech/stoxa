@@ -3,6 +3,7 @@ import {
   Palette, PanelsTopLeft, Plus, Receipt, Settings, ShieldCheck, SlidersHorizontal,
   Sparkles, Users, Workflow,
 } from 'lucide-react'
+import { formatKes } from '../../../../../shared/onboarding/plans.mjs'
 import { modules as publishedModules } from '../../landing/data/modules.js'
 import { businessModulePresentation, capacityItems, includedCapacity } from './planPresentation.js'
 import { configurableCapacityKeys } from './subscriptionConfiguration.js'
@@ -72,6 +73,20 @@ export function planComparisonCategories(catalogue, plans) {
     valueFor: plan => includedCapacity(plan, key) ?? 'unpublished',
   }))
   const platform = capabilityRows(platformCapabilities)
+  if (catalogue?.trialOffer?.enabled === true) {
+    const months = catalogue.trialOffer.durationMonths
+    const duration = Number.isSafeInteger(months) && months > 0
+      ? `${months} calendar ${months === 1 ? 'month' : 'months'}`
+      : 'the published trial period'
+    const charge = Number.isSafeInteger(catalogue.trialVerificationAmountMinor)
+      ? ` A ${formatKes(catalogue.trialVerificationAmountMinor)} payment-method verification charge applies.`
+      : ''
+    platform.push({
+      id: 'enterprise-trial', label: 'Enterprise free trial', Icon: BadgeCheck,
+      description: `Eligible organisations can use Enterprise for ${duration}.${charge} Eligibility is confirmed during onboarding.`,
+      valueFor: plan => plan.code === 'ENTERPRISE' ? 'Eligibility required' : null,
+    })
+  }
   if (!catalogue) {
     for (const [label, Icon, value] of publishedEnterpriseOptions) {
       platform.push({ id: label, label, Icon, valueFor: plan => plan.code === 'ENTERPRISE' ? value : null })

@@ -7,7 +7,7 @@ const termsVersion = '2026-12-expansion-v1'
 const fingerprint = catalogue => createHash('sha256').update(JSON.stringify(catalogue)).digest('hex')
 
 export function makeQuote(draft, arrangement, catalogue, now = new Date()) {
-  if (!catalogue.enabled) throw new AppError('CONFIGURATION_UNAVAILABLE', 'Expanded pricing awaits approved tax and module settings.', 503)
+  if (!catalogue.enabled) throw new AppError('CONFIGURATION_UNAVAILABLE', 'Expanded pricing is currently unavailable.', 503)
   if (!isSubscriptionConfiguration(draft)) throw new AppError('INVALID_CONFIGURATION', 'Check the configuration selections.', 400)
   const breakdown = calculateConfiguration(catalogue, draft)
   if (breakdown.issues.length || breakdown.gates.length) {

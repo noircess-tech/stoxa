@@ -26,7 +26,7 @@ const submitLabels = {
   [paymentMethods.pesalink]: 'Verify with PesaLink',
 }
 
-export default function TrialCheckoutForm({ organisationId, plan, offer, billingCycle, csrfToken, retryOf, configurationQuote }) {
+export default function TrialCheckoutForm({ organisationId, plan, offer, billingCycle, csrfToken, retryOf, configurationQuote, catalogue }) {
   const navigate = useNavigate()
   const { state: { organisation } } = useRegistration()
   const { state: { account } } = useAuth()
@@ -132,7 +132,7 @@ export default function TrialCheckoutForm({ organisationId, plan, offer, billing
           </div>
           <div className="grid min-w-0 gap-3 lg:sticky lg:top-5">
             <TrialPaymentSummary plan={plan} billingCycle={billingCycle} offer={offer} quote={quote}
-              configurationQuote={configurationQuote} verificationAvailable={available} method={method} />
+              configurationQuote={configurationQuote} taxMode={catalogue?.tax?.mode} verificationAvailable={available} method={method} />
             {signInRequired ? <Button to={publicPaths.signIn}>Sign in</Button> :
               needsReview ? <Button to={registrationPaths.planReview}>Review subscription</Button> :
                 checkout.quoteError || shouldRefresh || unavailable ? (

@@ -1,20 +1,22 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { URL } from 'node:url'
 import { previewPlans } from '../../../shared/onboarding/plans.mjs'
+import { enterpriseTrialDurationMonths, trialVerificationAmountMinor } from '../../../shared/onboarding/trial.mjs'
+import { createCatalogue } from '../../src/modules/subscriptions/data/subscriptionConfiguration.js'
 
 export const organisationId = 'test-organisation'
-export const trialVerification = { mode: 'CHARGE_AND_REFUND', amountMinor: 5_000 }
+export const trialVerification = { mode: 'CHARGE_AND_REFUND', amountMinor: trialVerificationAmountMinor }
 const plans = previewPlans.map(({ modules, ...plan }) => ({
   ...plan, currency: 'KES', annualDiscountBps: 2000,
   moduleCodes: modules.map(name => name.toUpperCase().replaceAll(' ', '_')),
 }))
 
 export const offer = {
-  offerId: 'enterprise-five-month-trial',
-  planCode: 'ENTERPRISE', currency: 'KES', durationMonths: 5, discountBps: 10000, subscriptionAmountMinor: 0,
+  offerId: 'enterprise-one-month-trial',
+  planCode: 'ENTERPRISE', currency: 'KES', durationMonths: enterpriseTrialDurationMonths, discountBps: 10000, subscriptionAmountMinor: 0,
   terms: {
     version: 'trial-terms-test',
-    trial: 'One five-month trial per eligible organisation.',
+    trial: 'One calendar month per eligible organisation.',
     renewal: 'An eligible card may renew automatically when authorised. Other methods require a new payment at renewal.',
     cancellation: 'You may cancel before the trial ends.',
   },
@@ -38,7 +40,7 @@ export function savedSelection(planCode = 'ENTERPRISE', billingCycle = 'MONTHLY'
 
 export async function mockCheckout(page, options = {}) {
   const state = {
-    eligible: true, verificationSupported: true, verification: trialVerification, signedOut: false, step: 'CHOOSE_PLAN', selection: null,
+    eligible: true, trialFeatureEnabled: true, verificationSupported: true, verification: trialVerification, signedOut: false, step: 'CHOOSE_PLAN', selection: null,
     attempt: null, activation: null, subscription: null, starts: [], actions: [], statusReads: 0,
     delayStart: 0, immediateStatusReads: 0, rejectStart: false, ...options,
   }
@@ -85,6 +87,9 @@ export async function mockCheckout(page, options = {}) {
       })
     }
     if (path === '/api/subscription/plans') return json(plans)
+    if (path === '/api/subscription/configuration') return json({ ...createCatalogue(), trialOffer: {
+      enabled: state.trialFeatureEnabled, durationMonths: enterpriseTrialDurationMonths,
+    } })
     if (path === orgPath + '/onboarding') {
       return json({ nextStep: state.step, payment: state.attempt, activation: state.activation })
     }

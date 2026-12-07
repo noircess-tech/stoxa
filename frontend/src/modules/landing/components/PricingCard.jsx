@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { formatKes, getAnnualPriceMinor } from '../../../../../shared/onboarding/plans.mjs'
 import Button from '../../../components/ui/Button.jsx'
 import { businessModulePresentation, capacityItems, includedCapacity, tierIcons } from '../../subscriptions/data/planPresentation.js'
+import './PricingCard.css'
 const highlightedModules = {
   STARTER: ['POINT_OF_SALE', 'INVENTORY', 'SALES', 'PROCUREMENT'],
   GROWTH: ['CRM', 'SRM', 'WAREHOUSE', 'PRODUCT', 'PROCUREMENT'],
@@ -21,7 +22,7 @@ function listHighlights(plan, catalogueModules) {
 
 export default function PricingCard({
   plan, annual = false, highlighted = false, taxMode, catalogueModules, chooseAction, comparisonTo = '#platform-comparison',
-  selection, children,
+  selection, children, trialAvailable = false, reserveTrialStrip = false,
 }) {
   const { name, monthlyPriceMinor, audience, capacity } = plan
   const annualPriceMinor = plan.annualPriceMinor ?? getAnnualPriceMinor(monthlyPriceMinor)
@@ -33,15 +34,19 @@ export default function PricingCard({
   const includedModules = selection ? catalogueModules?.filter(module => plan.moduleCodes?.includes(module.code)) ?? [] : []
   const capacities = capacityItems.filter(({ key }) => Number.isSafeInteger(includedCapacity(plan, key)))
   const reducedMotion = useReducedMotion()
+  const promotedTrial = trialAvailable && plan.code === 'ENTERPRISE'
 
   return (
     <m.article
-      className={'stoxa-original-theme stoxa-nav-glass flex h-full min-w-0 flex-col p-5 text-body ' +
+      className={'stoxa-original-theme stoxa-nav-glass pricing-card flex h-full min-w-0 flex-col p-5 text-body ' +
+        (reserveTrialStrip ? 'pricing-card--strip-space ' : '') +
+        (promotedTrial ? 'pricing-card--trial ' : '') +
         'motion-safe:transition-colors hover:border-accent/70 focus-within:border-accent/70 ' +
         (selection?.selected ? 'border-accent! ring-1 ring-accent/65' : highlighted ? 'border-accent/55!' : '')}
       whileHover={reducedMotion ? undefined : { y: -3 }}
       transition={{ duration: 0.18, ease: 'easeOut' }}
     >
+      {promotedTrial && <div className="pricing-card-trial-strip">Free trial available</div>}
       <div className="grid size-12 place-items-center rounded-control border border-accent/30 bg-surface/55 text-accent">
         <TierIcon size={28} strokeWidth={1.5} aria-hidden="true" />
       </div>
@@ -56,7 +61,7 @@ export default function PricingCard({
           <span className="text-[clamp(1.75rem,3vw,2.25rem)] font-semibold tracking-[-.05em] tabular-nums text-heading">{amount}</span>
         </m.p>
         <p className="mt-1.5 text-xs leading-4">Per {annual ? 'year' : 'month'} / organisation</p>
-        {taxMode && <p className="mt-1 text-xs">{taxMode === 'INCLUSIVE' ? 'Tax included' : 'Before tax'}</p>}
+        {['INCLUSIVE', 'EXCLUSIVE'].includes(taxMode) && <p className="mt-1 text-xs">{taxMode === 'INCLUSIVE' ? 'Tax included' : 'Before tax'}</p>}
         {capacity && annual && (
           <div className="mt-1 min-h-4 text-xs leading-4">
             {saving > 0 && <p>Save {formatKes(saving)} per year</p>}

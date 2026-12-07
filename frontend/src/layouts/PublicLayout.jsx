@@ -33,7 +33,7 @@ export default function PublicLayout() {
   if (legacyFaq) return <Navigate replace to={contactFaqPath} />
 
   return (
-    <div className={`public-background flex min-h-screen flex-col px-[clamp(0.875rem,4vw,3rem)] ${originalTheme ? 'stoxa-original-theme' : ''}`}>
+    <div className={`public-background flex min-h-screen flex-col px-[clamp(0.875rem,4vw,3rem)] ${originalTheme ? 'stoxa-original-theme' : ''} ${pathname === publicPaths.pricing ? 'subscription-billing-theme' : ''}`}>
       <Navbar />
       <main ref={main} id="public-content" tabIndex={-1}
         className="mx-auto w-full max-w-6xl flex-1 pb-[clamp(2rem,7vw,6rem)] pt-[clamp(0.75rem,2.5vw,2rem)]">

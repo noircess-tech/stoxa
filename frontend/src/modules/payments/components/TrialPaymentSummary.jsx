@@ -10,17 +10,18 @@ function trialDate(value) {
   return validDate(value) ? dateFormat.format(new Date(value)) : null
 }
 
-export default function TrialPaymentSummary({ plan, billingCycle, offer, quote, configurationQuote, verificationAvailable, method }) {
+export default function TrialPaymentSummary({ plan, billingCycle, offer, quote, configurationQuote, taxMode, verificationAvailable, method }) {
   const dates = quote?.trial
   const terms = dates?.offer.terms ?? offer.terms
   const recurring = dates ? formatKes(dates.recurringAmountMinor) : 'Awaiting confirmed pricing'
   const verification = verificationAvailable && validAmount(dates?.verification?.amountMinor) ? dates.verification.amountMinor : null
   const breakdown = quote ? configurationQuote?.breakdown : null
-  const tax = minorAmount(breakdown?.taxMinor) ? ['VAT on renewal', formatKes(breakdown.taxMinor)] : null
+  const tax = ['INCLUSIVE', 'EXCLUSIVE'].includes(taxMode) && minorAmount(breakdown?.taxMinor)
+    ? ['VAT on renewal', formatKes(breakdown.taxMinor)] : null
   const details = [
     ['Plan', plan.name],
     ['Billing cycle', billingCycle === billingCycles.annual ? 'Annual' : 'Monthly'],
-    ['Trial duration', `${offer.durationMonths} calendar months`],
+    ['Trial duration', `${offer.durationMonths} calendar ${offer.durationMonths === 1 ? 'month' : 'months'}`],
     ['Trial subscription price', formatKes(offer.subscriptionAmountMinor)],
     // The verification charge is real money, so it is listed rather than hidden
     // behind "KES 0.00". The summary must state what the customer pays.

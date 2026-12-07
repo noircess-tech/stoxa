@@ -259,6 +259,9 @@ export function findWorkspace(organisationId) {
       subscription: {
         select: {
           status: true,
+          configurationVersion: true,
+          activationPaymentId: true,
+          verificationPaymentId: true,
           effectiveEntitlements: true,
           recurringAmountMinor: true,
           arrangement: true,

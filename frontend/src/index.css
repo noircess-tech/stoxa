@@ -45,6 +45,25 @@
   --radius-panel: 2rem;
 }
 
+.subscription-billing-theme {
+  --color-canvas: #00010D;
+  --color-accent: #A4A1B5;
+  --color-accent-strong: #3A3A52;
+  --color-on-accent: #00010D;
+  background-image: none;
+}
+
+.subscription-billing-theme .public-action-primary {
+  background: #010326;
+  border-color: color-mix(in srgb, var(--color-heading) 30%, transparent);
+  color: var(--color-stoxa-ivory);
+}
+
+.subscription-billing-theme .public-action-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, #010326 88%, var(--color-heading));
+  border-color: color-mix(in srgb, var(--color-heading) 55%, transparent);
+}
+
 @utility stoxa-nav-glass {
   @apply rounded-2xl border border-accent/35 bg-linear-to-br from-panel/85 to-surface/80 backdrop-blur-lg;
   box-shadow:

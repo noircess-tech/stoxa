@@ -11,7 +11,7 @@ import { canPurchasePlan } from '../services/subscriptionPricingService.js'
 export function useSelectSubscription(preferredPlan, { autoStartTrial = false } = {}) {
   const { plans, loadingPlans, plansError, retryPlans, selectedPlan, choosePlan } = useSubscription()
   const { state: { organisation } } = useRegistration()
-  const { activeCatalogue, draft, changePlan } = useSubscriptionConfiguration()
+  const { activeCatalogue, publicCatalogue, publicCatalogueLoading, draft, changePlan } = useSubscriptionConfiguration()
   const [selection, setChoice] = useState(null)
   const [trialCheck, setTrialCheck] = useState({ checking: false, error: '' })
   const request = useRef(null)
@@ -19,6 +19,7 @@ export function useSelectSubscription(preferredPlan, { autoStartTrial = false } 
   const choice = selection ?? selectedPlan?.code ?? draft?.planCode ?? preferredPlan?.code ?? ''
   const chosenPlan = plans.find(plan => plan.code === choice)
   const canContinue = Boolean(chosenPlan && canPurchasePlan(activeCatalogue, choice, draft?.billingCycle))
+  const trialPublished = publicCatalogue?.trialOffer?.enabled === true
   const next = withPreferredPlan(registrationPaths.billing, choice || preferredPlan?.code)
 
   useEffect(() => () => request.current?.abort(), [])
@@ -36,10 +37,11 @@ export function useSelectSubscription(preferredPlan, { autoStartTrial = false } 
   const startAutoTrial = useEffectEvent(() => { void chooseTrial() })
   useEffect(() => {
     if (!autoStartTrial || autoTrial.current || request.current) return
-    if (!organisation?.organisationId || loadingPlans || chosenPlan?.code !== enterprisePlanCode) return
+    if (!organisation?.organisationId || loadingPlans || publicCatalogueLoading || !trialPublished ||
+        chosenPlan?.code !== enterprisePlanCode) return
     autoTrial.current = true
     startAutoTrial()
-  }, [autoStartTrial, organisation?.organisationId, loadingPlans, chosenPlan?.code])
+  }, [autoStartTrial, organisation?.organisationId, loadingPlans, publicCatalogueLoading, trialPublished, chosenPlan?.code])
 
   function submit(event) {
     event.preventDefault()
@@ -50,7 +52,8 @@ export function useSelectSubscription(preferredPlan, { autoStartTrial = false } 
   }
 
   async function chooseTrial() {
-    if (!canContinue || !organisation?.organisationId || chosenPlan?.code !== enterprisePlanCode || request.current) return
+    if (!canContinue || !trialPublished || !organisation?.organisationId ||
+        chosenPlan?.code !== enterprisePlanCode || request.current) return
     const controller = new AbortController()
     request.current = controller
     setTrialCheck({ checking: true, error: '' })

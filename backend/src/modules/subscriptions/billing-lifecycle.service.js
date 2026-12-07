@@ -6,6 +6,7 @@ import { recordBillingEvent } from './billing-history.service.js'
 import { decryptAuthorization } from './billing-authorization.js'
 import * as provider from '../../integrations/card-payments/card.client.js'
 import { bankTransferMaterial } from '../payments/provider-contract.js'
+import { renewalAmountMinor } from './renewal-pricing.js'
 
 export const lockBilling = (tx, id) => tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))::text`
 export async function createRenewalInvoice(organisationId, now = new Date(), { manual = false } = {}) {
@@ -31,9 +32,10 @@ export async function createRenewalInvoice(organisationId, now = new Date(), { m
       }
       return existing
     }
+    const amountMinor = await renewalAmountMinor(tx, sub)
     const invoice = await tx.billingInvoice.create({ data: { key: invoiceKey, organisationId, subscriptionId: sub.id,
       purpose: sub.arrangement === 'ENTERPRISE_TRIAL' ? 'TRIAL_CONVERSION' : 'RENEWAL',
-      amountMinor: sub.recurringAmountMinor, currency: 'KES', periodStart,
+      amountMinor, currency: 'KES', periodStart,
       periodEnd: addBillingPeriod(periodStart, sub.billingCycle), dueAt: end } })
     await recordBillingEvent(tx, { key: `invoice:${invoice.id}`, organisationId, type: 'BILLING_UPCOMING',
       payload: { invoiceId: invoice.id, amountMinor: invoice.amountMinor, currency: 'KES', dueAt: end.toISOString() } })

@@ -1,4 +1,9 @@
 import { AppError } from '../../utils/AppError.js'
+import {
+  enterpriseTrialDurationMonths,
+  enterpriseTrialTermsVersion,
+  trialVerificationAmountMinor,
+} from '../../../../shared/onboarding/trial.mjs'
 
 /**
  * The Enterprise trial offering.
@@ -14,9 +19,9 @@ import { AppError } from '../../utils/AppError.js'
  * document that no longer exists.
  */
 export const TRIAL_PLAN_CODE = 'ENTERPRISE'
-export const TRIAL_DURATION_MONTHS = 5
+export const TRIAL_DURATION_MONTHS = enterpriseTrialDurationMonths
 export const TRIAL_DISCOUNT_BPS = 10_000
-export const TRIAL_TERMS_VERSION = '2026-12-all-methods-kes50'
+export const TRIAL_TERMS_VERSION = enterpriseTrialTermsVersion
 
 /**
  * The amount charged to verify the selected payment method, in minor units.
@@ -28,11 +33,11 @@ export const TRIAL_TERMS_VERSION = '2026-12-all-methods-kes50'
  * Refunds are currently handled manually from Paystack. Do not report a
  * completed refund until the provider confirms it.
  */
-export const TRIAL_VERIFICATION_AMOUNT_MINOR = 5000
+export const TRIAL_VERIFICATION_AMOUNT_MINOR = trialVerificationAmountMinor
 
 const terms = {
   version: TRIAL_TERMS_VERSION,
-  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} months. We charge KES 50.00 through your chosen payment method for verification and issue a refund after confirmation. Refund processing may take time.`,
+  trial: `Enterprise is free for ${TRIAL_DURATION_MONTHS} calendar month. We charge KES 50.00 through your chosen payment method for verification and issue a refund after confirmation. Refund processing may take time.`,
   renewal: 'After the trial, the selected Enterprise billing price applies. Card renewal may be collected automatically only with a reusable authorization and consent. M-PESA, M-PESA Till and PesaLink require a new manual payment.',
   cancellation: 'Cancel before the trial ends to avoid a subscription charge. The verification refund is handled separately.',
 }
@@ -40,7 +45,7 @@ const terms = {
 /**
  * Whether trials are offered at all.
  *
- * Off by default. A trial grants five months of Enterprise, so it must be
+ * Off by default. A trial grants one calendar month of Enterprise, so it must be
  * switched on deliberately rather than by deploying. The same switch is what
  * withdraws the offer: turning it off stops new trials without touching the
  * ones already running, which is revoked separately.
@@ -95,13 +100,17 @@ export function assertCurrentOffer(offerId) {
 /**
  * When a trial granted now would end.
  *
- * Set by calendar months because the terms are expressed in months. Adding
- * months directly handles month lengths, instead of approximating with 30-day
- * blocks that drift by days over five months.
+ * Set by calendar months because the terms are expressed in months. Clamp
+ * dates at month end, so a January 31 start ends on February 28 or 29 rather
+ * than overflowing into March. Preserve the start time in UTC.
  */
 export function trialEndsAtFrom(start) {
   const endsAt = new Date(start)
-  endsAt.setMonth(endsAt.getMonth() + TRIAL_DURATION_MONTHS)
+  if (Number.isNaN(endsAt.getTime())) throw new RangeError('A valid trial start date is required.')
+  const year = endsAt.getUTCFullYear()
+  const month = endsAt.getUTCMonth() + TRIAL_DURATION_MONTHS
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  endsAt.setUTCFullYear(year, month, Math.min(endsAt.getUTCDate(), lastDay))
   return endsAt
 }
 

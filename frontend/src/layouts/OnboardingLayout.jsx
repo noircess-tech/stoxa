@@ -17,7 +17,7 @@ export default function OnboardingLayout({ progress, wide = false }) {
   }, [navigationType, pathname])
 
   return (
-    <div className="public-background min-h-dvh">
+    <div className="public-background subscription-billing-theme min-h-dvh">
       <main className={progress ? `registration-layout${wide ? ' registration-layout-wide' : ''}` : 'mx-auto max-w-4xl p-4 sm:p-8'}>
         {progress}
         <section ref={panel} className="registration-panel public-glass">

@@ -54,7 +54,9 @@ export function SubscriptionConfigurationProvider({ children }) {
   const active = Boolean(catalogue || sample)
   const activeCatalogue = catalogue ?? (sample ? draftCatalogue : null)
   const trialVerificationAmount = serverCatalogue?.trialVerificationAmountMinor
-  const baseCatalogue = useMemo(() => publishedCatalogue(plans, trialVerificationAmount), [plans, trialVerificationAmount])
+  const publicTrialOffer = serverCatalogue?.trialOffer
+  const baseCatalogue = useMemo(() => publishedCatalogue(plans, trialVerificationAmount, publicTrialOffer),
+    [plans, trialVerificationAmount, publicTrialOffer])
   const publicCatalogue = activeCatalogue ?? baseCatalogue
   const billingCycle = cycles.includes(draft?.billingCycle) ? draft.billingCycle : 'MONTHLY'
   const catalogueRelevant = needsSubscriptionCatalogue(pathname)

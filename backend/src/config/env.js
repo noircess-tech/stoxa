@@ -101,7 +101,7 @@ export const env = {
   /**
    * Enterprise trial checkout.
    *
-   * Off unless explicitly switched on. A trial grants five months of
+   * Off unless explicitly switched on. A trial grants one calendar month of
    * Enterprise after a KES 50 verification charge, refunded separately, so a
    * deploy must not offer it by accident.
    */

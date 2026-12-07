@@ -112,7 +112,7 @@ test('FAQ links and old anchors land on a keyboard-operated Contact accordion', 
   await expect(faq.getByText(/Annual base plans save 20%/)).toBeVisible()
   const trial = faq.locator('summary').filter({ hasText: 'How does the Enterprise trial work?' })
   await trial.press('Space')
-  await expect(faq.getByText(/5 months.*KES 50/)).toBeVisible()
+  await expect(faq.getByText(/1 calendar month.*KES 50/)).toBeVisible()
   await expect(faq.getByText(/Annual base plans save 20%/)).toBeHidden()
 
   await page.setViewportSize({ width: 390, height: 844 })

@@ -38,7 +38,7 @@ export default function SubscriptionSummary({ plan, cycle, trial = false, taxMod
           <dt className="font-semibold text-heading">{configurable ? 'Base subscription price' : trial ? 'Subscription price after trial' : 'Subscription total'}</dt>
           <dd aria-live="polite" aria-atomic="true" className="text-heading">
             <span className="text-xl font-bold tabular-nums">{formatKes(totalMinor)}</span> per {period}
-            {taxMode && <span className="block text-xs text-body">{taxMode === 'INCLUSIVE' ? 'Tax included' : 'Before tax'}</span>}
+            {['INCLUSIVE', 'EXCLUSIVE'].includes(taxMode) && <span className="block text-xs text-body">{taxMode === 'INCLUSIVE' ? 'Tax included' : 'Before tax'}</span>}
           </dd>
         </div>
       </dl>

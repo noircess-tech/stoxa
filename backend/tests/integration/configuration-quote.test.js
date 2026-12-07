@@ -1,8 +1,9 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createCatalogue, calculateConfiguration, businessModules } from '../../src/modules/subscriptions/configuration-pricing.js'
+import { createCatalogue, calculateConfiguration, businessModules, catalogueVersion } from '../../src/modules/subscriptions/configuration-pricing.js'
 import { configurationCatalogue } from '../../src/modules/subscriptions/configuration.catalogue.js'
 import { makeQuote, assertConfirmedQuote } from '../../src/modules/subscriptions/configuration-quote.js'
+import { taxAdjustedRecurringAmountMinor } from '../../src/modules/subscriptions/renewal-pricing.js'
 
 // Explicit fixture settings only; these are NOT production tax/release approvals.
 const catalogue = createCatalogue({ enabled: true, released: businessModules.map(x => x.code), taxMode: 'EXCLUSIVE', taxBps: 0, starterWarehouses: 0 })
@@ -11,6 +12,36 @@ const now = new Date('2026-11-23T10:00:00Z')
 it('keeps expansion disabled without explicit product settings', () => {
   assert.equal(configurationCatalogue({}).enabled, false)
   assert.throws(() => makeQuote(draft, 'PAID', configurationCatalogue({})), { code: 'CONFIGURATION_UNAVAILABLE' })
+})
+it('disables automatic tax by default even when old tax settings remain deployed', () => {
+  const settings = { SUBSCRIPTION_CONFIGURATION_ENABLED: 'true',
+    SUBSCRIPTION_RELEASED_MODULES: businessModules.map(module => module.code).join(','),
+    STARTER_INCLUDED_WAREHOUSES: '0', SUBSCRIPTION_TAX_MODE: 'EXCLUSIVE', SUBSCRIPTION_TAX_BPS: '1600' }
+  const disabled = configurationCatalogue(settings)
+  assert.equal(disabled.enabled, true)
+  assert.deepEqual(disabled.tax, { mode: 'DISABLED', rateBps: 0 })
+  const quote = makeQuote(draft, 'PAID', disabled, now)
+  assert.equal(quote.breakdown.taxMinor, 0)
+  assert.equal(quote.breakdown.totalMinor, quote.breakdown.subtotalMinor)
+  assert.equal(quote.amountDueMinor, quote.breakdown.subtotalMinor)
+  const enabled = configurationCatalogue({ ...settings, SUBSCRIPTION_TAX_ENABLED: 'true' })
+  assert.equal(enabled.tax.mode, 'EXCLUSIVE')
+  assert.ok(makeQuote(draft, 'PAID', enabled, now).amountDueMinor > quote.amountDueMinor)
+  assert.equal(configurationCatalogue({ ...settings, SUBSCRIPTION_TAX_ENABLED: 'true', SUBSCRIPTION_TAX_BPS: 'invalid' }).enabled, false)
+})
+it('publishes trial availability independently of configuration approval', () => {
+  assert.deepEqual(configurationCatalogue({ ENTERPRISE_TRIAL_ENABLED: 'true' }).trialOffer, { enabled: true, durationMonths: 1 })
+  assert.deepEqual(configurationCatalogue({}).trialOffer, { enabled: false, durationMonths: 1 })
+})
+it('removes provable exclusive tax from future renewals without changing the accepted price record', () => {
+  const subscription = { configurationVersion: catalogueVersion, recurringAmountMinor: 116000 }
+  const snapshot = { breakdown: { subtotalMinor: 100000, taxMinor: 16000, totalMinor: 116000 } }
+  assert.equal(taxAdjustedRecurringAmountMinor(subscription, snapshot, { taxEnabled: false }), 100000)
+  assert.equal(subscription.recurringAmountMinor, 116000)
+  assert.equal(taxAdjustedRecurringAmountMinor(subscription, snapshot, { taxEnabled: true }), 116000)
+  assert.throws(() => taxAdjustedRecurringAmountMinor(subscription, null, { taxEnabled: false }),
+    { code: 'RENEWAL_PRICE_REVIEW_REQUIRED' })
+  assert.equal(taxAdjustedRecurringAmountMinor({ recurringAmountMinor: 116000 }, null, { taxEnabled: false }), 116000)
 })
 it('prices annual base at 20% discount and uses explicit annual add-on rates', () => {
   const quote = makeQuote(draft, 'PAID', catalogue, now)

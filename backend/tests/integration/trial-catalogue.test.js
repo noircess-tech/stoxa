@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { enterpriseTrialDurationMonths, trialVerificationAmountMinor } from '../../../shared/onboarding/trial.mjs'
+import { enterprisePlanCode, trialMonths, trialDiscountBps, trialVerificationAmountMinor as frontendVerificationMinor } from '../../../frontend/src/modules/subscriptions/services/subscriptionLifecycle.js'
+import { subscriptionView } from '../../src/modules/subscriptions/subscription-view.js'
 import {
   TRIAL_DURATION_MONTHS,
   TRIAL_PLAN_CODE,
@@ -39,19 +41,12 @@ const trialQuote = (overrides = {}) => buildTrialQuote({
  * error to explain why. These tests pin the contract so that cannot happen
  * quietly.
  */
-const lifecycle = await readFile(
-  new URL('../../../frontend/src/modules/subscriptions/services/subscriptionLifecycle.js', import.meta.url),
-  'utf8',
-)
-
 describe('trial catalogue', () => {
   it('agrees with the constants the checkout validates against', () => {
-    assert.match(lifecycle, new RegExp(`export const trialMonths = ${TRIAL_DURATION_MONTHS}\\b`),
-      'the trial length must match what the checkout accepts')
-    assert.match(lifecycle, new RegExp(`export const enterprisePlanCode = '${TRIAL_PLAN_CODE}'`),
-      'the trial plan must match what the checkout accepts')
-    assert.match(lifecycle, /export const trialDiscountBps = 10_000/,
-      'a 100% discount is what makes the trial free')
+    assert.equal(trialMonths, enterpriseTrialDurationMonths)
+    assert.equal(TRIAL_DURATION_MONTHS, trialMonths)
+    assert.equal(enterprisePlanCode, TRIAL_PLAN_CODE)
+    assert.equal(trialDiscountBps, 10_000)
   })
 
   it('carries every field the checkout parses', () => {
@@ -66,7 +61,7 @@ describe('trial catalogue', () => {
   })
 
   it('is off unless the deployment turns it on', () => {
-    // Default off, so a deploy never starts handing out five months of
+    // Default off, so a deploy never starts handing out a calendar month of
     // Enterprise by accident.
     if (process.env.ENTERPRISE_TRIAL_ENABLED !== 'true') {
       assert.equal(trialEnabled(), false)
@@ -81,15 +76,49 @@ describe('trial catalogue', () => {
       `enterprise-trial-${TRIAL_TERMS_VERSION}`)
   })
 
-  it('ends five calendar months after it starts', () => {
-    const start = new Date('2026-11-30T09:00:00.000Z')
-    const endsAt = trialEndsAtFrom(start)
-    // Calendar months, not 30-day blocks: those drift by days over five months
-    // and would bill a customer on the wrong date.
-    assert.equal(endsAt.getUTCMonth(), (start.getUTCMonth() + 5) % 12)
-    assert.equal(endsAt.getUTCDate(), start.getUTCDate())
-    assert.equal(endsAt.getUTCFullYear(), 2027)
+  it('rejects a five-month offer and quotes the new one-month version', () => {
+    const prior = process.env.ENTERPRISE_TRIAL_ENABLED
+    process.env.ENTERPRISE_TRIAL_ENABLED = 'true'
+    try {
+      assert.throws(() => assertCurrentOffer('enterprise-trial-2026-12-all-methods-kes50'),
+        { code: 'TRIAL_INELIGIBLE' })
+      const offer = trialOffer()
+      assert.equal(offer.durationMonths, 1)
+      assert.equal(offer.terms.version, TRIAL_TERMS_VERSION)
+      const quote = trialQuote({ now: new Date('2027-01-31T12:30:00.000Z') })
+      assert.equal(quote.trial.expiresAt, '2027-02-28T12:30:00.000Z')
+      assert.equal(quote.trial.firstBillingAt, quote.trial.expiresAt)
+    } finally {
+      if (prior === undefined) delete process.env.ENTERPRISE_TRIAL_ENABLED
+      else process.env.ENTERPRISE_TRIAL_ENABLED = prior
+    }
   })
+
+  it('ends one calendar month later and clamps month-end dates', () => {
+    for (const [start, expected] of [
+      ['2026-11-30T09:00:00.000Z', '2026-12-30T09:00:00.000Z'],
+      ['2026-12-31T09:00:00.000Z', '2027-01-31T09:00:00.000Z'],
+      ['2027-01-31T09:00:00.000Z', '2027-02-28T09:00:00.000Z'],
+      ['2028-01-31T09:00:00.000Z', '2028-02-29T09:00:00.000Z'],
+      ['2028-03-31T09:00:00.000Z', '2028-04-30T09:00:00.000Z'],
+    ]) {
+      assert.equal(trialEndsAtFrom(new Date(start)).toISOString(), expected)
+    }
+    assert.throws(() => trialEndsAtFrom('invalid date'), RangeError)
+  })
+})
+
+it('keeps an already active five-month trial on its persisted expiry', () => {
+  const oldExpiry = new Date('2027-04-30T09:00:00.000Z')
+  const view = subscriptionView({
+    plan: { name: 'Enterprise', includedUsers: 250, moduleCodes: [] },
+    arrangement: 'ENTERPRISE_TRIAL', status: 'ACTIVE_TRIAL', billingCycle: 'MONTHLY',
+    currentPeriodStart: new Date('2026-11-30T09:00:00.000Z'), trialEndsAt: oldExpiry,
+    recurringAmountMinor: 3999900,
+  }, { now: new Date('2026-12-07T09:00:00.000Z') })
+  assert.equal(view.trial.expiresAt, oldExpiry.toISOString())
+  assert.equal(view.nextBillingAt, oldExpiry.toISOString())
+  assert.equal(view.accessGranted, true)
 })
 
 describe('trial quote', () => {
@@ -144,12 +173,8 @@ describe('trial quote', () => {
      * the card said KES 0.00 while the checkout charged fifty shillings -- so
      * they are pinned together here rather than trusted to stay in step.
      */
-    const lifecycle = await readFile(
-      new URL('../../../frontend/src/modules/subscriptions/services/subscriptionLifecycle.js', import.meta.url),
-      'utf8')
-    const match = lifecycle.match(/export const trialVerificationAmountMinor = (\d+)/)
-    assert.ok(match, 'the checkout must export the verification amount it displays')
-    assert.equal(Number(match[1]), TRIAL_VERIFICATION_AMOUNT_MINOR,
+    assert.equal(frontendVerificationMinor, trialVerificationAmountMinor)
+    assert.equal(frontendVerificationMinor, TRIAL_VERIFICATION_AMOUNT_MINOR,
       'the amount the customer is shown must equal the amount the server charges')
   })
 

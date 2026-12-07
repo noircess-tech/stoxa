@@ -26,8 +26,10 @@ export default function ConfigurationTotals({ catalogue, calculation, quote, chi
     ...(calculation.moduleMinor > 0 ? [['Module add-ons', formatKes(calculation.moduleMinor)]] : []),
     ...(calculation.capacityMinor > 0 ? [['Capacity add-ons', formatKes(calculation.capacityMinor)]] : []),
     ...(calculation.savingsMinor ? [['Annual savings included', formatKes(calculation.savingsMinor)]] : []),
-    ['Taxes', calculation.taxMinor === null ? 'Confirmed before payment' :
-      formatKes(calculation.taxMinor) + (catalogue.tax.mode === 'INCLUSIVE' ? ' included' : '')],
+    ...(catalogue.tax?.mode === 'DISABLED' ? [] : [[
+      'Taxes', calculation.taxMinor === null ? 'Confirmed before payment' :
+        formatKes(calculation.taxMinor) + (catalogue.tax?.mode === 'INCLUSIVE' ? ' included' : ''),
+    ]]),
   ]
   return (
     <Card as="section" aria-label={quote ? 'Billing summary' : 'Subscription estimate'} className="space-y-5">

@@ -21,12 +21,14 @@ export function getBillingCycleMeta(billingCycle) {
   return billingCycleOptions.find(option => option.value === billingCycle) ?? billingCycleOptions[0]
 }
 
-export function publishedCatalogue(plans, trialVerificationAmountMinor) {
+export function publishedCatalogue(plans, trialVerificationAmountMinor, trialOffer) {
   if (!plans.length) return null
   const moduleNames = new Map(plans.flatMap(plan => plan.moduleCodes.map((code, index) => [code, plan.modules[index]])))
   return {
     enabled: false,
     trialVerificationAmountMinor,
+    trialOffer: trialOffer?.enabled === true && trialOffer.durationMonths === trialMonths
+      ? trialOffer : { enabled: false, durationMonths: trialMonths },
     plans: plans.map(plan => ({ ...plan,
       audience: previewPlans.find(item => item.code === plan.code)?.audience,
       annualPriceMinor: getSubscriptionPrice(plan.monthlyPriceMinor, 'ANNUAL', plan.annualDiscountBps).totalMinor,
@@ -35,7 +37,7 @@ export function publishedCatalogue(plans, trialVerificationAmountMinor) {
     modules: businessModules.map(module => ({ ...module, name: moduleNames.get(module.code) ?? module.name })),
     moduleAddons: [],
     capacityAddons: [],
-    tax: { mode: null, rateBps: null },
+    tax: { mode: 'DISABLED', rateBps: 0 },
   }
 }
 

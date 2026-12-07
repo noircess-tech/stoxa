@@ -28,9 +28,8 @@ describe('plan selection parsing', () => {
   /**
    * The trial used to be accepted and then quietly turned into a paid
    * selection: this function kept only planCode and billingCycle, so the
-   * arrangement the client sent was dropped and the checkout priced five months
-   * of Enterprise as a subscription instead of the three shillings it charges to
-   * verify the card.
+   * arrangement the client sent was dropped and the checkout priced an
+   * Enterprise subscription instead of the KES 50 verification charge.
    */
   it('keeps the trial arrangement and the offer it was quoted', () => {
     assert.deepEqual(
