@@ -1,75 +1,102 @@
 import { useState } from 'react'
-import { KeyRound, ShieldCheck } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, LockKeyhole } from 'lucide-react'
 import Button from '../../../components/ui/Button.jsx'
 import Input from '../../../components/ui/Input.jsx'
-import { validatePassword, passwordRequirements } from '../../authentication/validation/passwordSchema.js'
+import { passwordRequirements, validatePassword } from '../../authentication/validation/passwordSchema.js'
 import { changeAdminPassword } from '../services/adminAccountApi.js'
 
-export default function SecuritySection({ csrfToken, sessionExpiresAt, onSignOut }) {
-  const [values, setValues] = useState({ currentPassword: '', password: '', confirmPassword: '' })
+const emptyValues = { currentPassword: '', password: '', confirmPassword: '' }
+
+function PasswordField({ label, name, value, onChange, autoComplete, disabled }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <label className="grid gap-2 text-sm font-medium text-heading">
+      {label}
+      <span className="relative block">
+        <Input name={name} value={value} type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete} required disabled={disabled} onChange={onChange}
+          className="w-full pr-12" />
+        <button type="button" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          aria-pressed={visible} disabled={disabled} onClick={() => setVisible(current => !current)}
+          className="absolute inset-y-0 right-0 grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-control text-body hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          {visible ? <EyeOff className="size-[18px]" aria-hidden="true" /> : <Eye className="size-[18px]" aria-hidden="true" />}
+        </button>
+      </span>
+    </label>
+  )
+}
+
+export default function SecuritySection({ csrfToken, onPasswordChanged }) {
+  const [editing, setEditing] = useState(false)
+  const [values, setValues] = useState(emptyValues)
   const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState('')
-  const expiry = typeof sessionExpiresAt === 'string' ? Date.parse(sessionExpiresAt) : sessionExpiresAt
+  const [error, setError] = useState('')
+
+  function close() {
+    if (pending) return
+    setValues(emptyValues)
+    setError('')
+    setEditing(false)
+  }
 
   async function submit(event) {
     event.preventDefault()
-    if (!values.currentPassword) { setMessage('Enter your current password.'); return }
+    if (!values.currentPassword) { setError('Enter your current password.'); return }
     const errors = validatePassword(values)
-    if (Object.keys(errors).length) { setMessage(Object.values(errors)[0]); return }
+    if (Object.keys(errors).length) { setError(Object.values(errors)[0]); return }
+    if (!csrfToken) { setError('Your admin session has ended. Sign in again.'); return }
     setPending(true)
-    setMessage('')
+    setError('')
     try {
       await changeAdminPassword({ currentPassword: values.currentPassword, password: values.password }, csrfToken)
-      setValues({ currentPassword: '', password: '', confirmPassword: '' })
-      setMessage('Password changed successfully.')
-    } catch (error) {
-      setMessage(error.message)
+      setValues(emptyValues)
+      onPasswordChanged()
+    } catch (cause) {
+      setError(cause.code === 'CURRENT_PASSWORD_INVALID'
+        ? 'The current password is incorrect.' : cause.message)
     } finally {
       setPending(false)
     }
   }
 
-  async function signOut() {
-    try {
-      const result = await onSignOut()
-      if (result?.form) setMessage(result.form)
-    } catch {
-      setMessage('We couldn’t sign you out. Please try again.')
-    }
-  }
-
   return (
-    <section className="workspace-frame rounded-panel p-5 sm:p-7" aria-labelledby="admin-security-title">
-      <div className="flex items-center gap-3">
-        <div className="workspace-tile grid size-10 place-items-center rounded-xl text-heading"><ShieldCheck className="size-5" aria-hidden="true" /></div>
+    <section className="workspace-frame max-w-3xl rounded-panel p-5 sm:p-7" aria-labelledby="admin-security-title">
+      <h2 id="admin-security-title" className="workspace-section-title">Authentication</h2>
+      <p className="mt-1 text-sm">Manage how you sign in to the Admin Portal.</p>
+
+      {!editing ? <button type="button" onClick={() => setEditing(true)} disabled={!csrfToken}
+        className="mt-6 flex min-h-16 w-full cursor-pointer items-center gap-4 border-t border-(--workspace-divider) pt-5 text-left focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-60">
+        <span className="workspace-tile grid size-11 shrink-0 place-items-center rounded-xl text-heading">
+          <LockKeyhole className="size-5" strokeWidth={1.6} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold text-heading">Password</span>
+          <span className="mt-0.5 block text-sm text-body">Change your account password.</span></span>
+        <ChevronRight className="size-5 shrink-0 text-body" strokeWidth={1.5} aria-hidden="true" />
+      </button> : <form onSubmit={submit} aria-busy={pending}
+        className="mt-6 space-y-5 border-t border-(--workspace-divider) pt-6">
         <div>
-          <h2 id="admin-security-title" className="workspace-section-title">Security</h2>
-          <p className="mt-1 text-sm">Protect your administrator access.</p>
+          <h3 className="text-lg font-semibold text-heading">Change password</h3>
+          <p className="mt-1 text-sm">Confirm your current password before setting a new one.</p>
         </div>
-      </div>
-      {Number.isFinite(expiry) && <p className="mt-5 text-sm">Current session expires {new Date(expiry).toLocaleString()}.</p>}
-      <form onSubmit={submit} className="mt-5 border-t border-(--workspace-divider) pt-5" aria-busy={pending}>
-        <div className="mb-4 flex items-center gap-2 text-heading"><KeyRound aria-hidden="true" className="size-5" />
-          <h3 className="text-base font-semibold">Change password</h3>
+        <div className="grid max-w-xl gap-5">
+          <PasswordField name="currentPassword" label="Current password" value={values.currentPassword}
+            autoComplete="current-password" disabled={pending}
+            onChange={event => setValues(current => ({ ...current, currentPassword: event.target.value }))} />
+          <PasswordField name="password" label="New password" value={values.password}
+            autoComplete="new-password" disabled={pending}
+            onChange={event => setValues(current => ({ ...current, password: event.target.value }))} />
+          <PasswordField name="confirmPassword" label="Confirm new password" value={values.confirmPassword}
+            autoComplete="new-password" disabled={pending}
+            onChange={event => setValues(current => ({ ...current, confirmPassword: event.target.value }))} />
         </div>
-        <p className="mb-5 max-w-xl text-sm">{passwordRequirements}</p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[
-            ['currentPassword', 'Current password', 'current-password'],
-            ['password', 'New password', 'new-password'],
-            ['confirmPassword', 'Confirm new password', 'new-password'],
-          ].map(([name, label, autoComplete]) => <label key={name} className="grid gap-2 text-sm font-medium text-heading">
-            {label}<Input type="password" name={name} value={values[name]} autoComplete={autoComplete} required disabled={pending}
-              onChange={event => setValues(current => ({ ...current, [name]: event.target.value }))} />
-          </label>)}
+        <p className="max-w-xl text-sm leading-relaxed">{passwordRequirements}</p>
+        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={pending}>{pending ? 'Updating password…' : 'Update password'}</Button>
+          <Button variant="outline" onClick={close} disabled={pending}>Cancel</Button>
         </div>
-        <div className="mt-5"><Button type="submit" disabled={pending || !csrfToken}>{pending ? 'Changing…' : 'Change password'}</Button></div>
-        {!csrfToken && <p className="mt-3 text-sm">Refresh your admin session to change your password.</p>}
-        {message && <p role="status" className="mt-3 text-sm text-heading">{message}</p>}
-      </form>
-      <div className="mt-6 border-t border-(--workspace-divider) pt-5">
-        <Button variant="outline" onClick={signOut}>Sign out of this session</Button>
-      </div>
+      </form>}
+      {!csrfToken && <p role="status" className="mt-4 text-sm">Sign in again to manage your password.</p>}
     </section>
   )
 }

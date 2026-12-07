@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { applicationRegistry } from '../../applications/application.registry.js'
 import { defaultPersonalisation, iconSizes, layouts, themes } from '../../config/workspace.config.js'
+import { resolveWorkspaceTheme } from './useResolvedWorkspaceTheme.js'
 
 export const PersonalisationContext = createContext(null)
 
@@ -9,7 +10,7 @@ export function workspacePreferenceKey(organisationId, email) {
 }
 
 export function readWorkspaceTheme(key) {
-  return readPreferences(key).theme
+  return resolveWorkspaceTheme(readPreferences(key).theme)
 }
 
 function readPreferences(key) {

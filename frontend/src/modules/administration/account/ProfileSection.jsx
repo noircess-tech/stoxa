@@ -1,138 +1,143 @@
-import { useState } from 'react'
-import { Camera, UserRound } from 'lucide-react'
-import Button from '../../../components/ui/Button.jsx'
-import Input from '../../../components/ui/Input.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { AtSign, BriefcaseBusiness, Camera, ChevronRight, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react'
 import { adminRoleLabels } from '../../../constants/roles.js'
 import { usernameHint, validUsername } from '../../authentication/validation/usernameSchema.js'
 import { saveAdminProfile, uploadAdminProfilePhoto } from '../services/adminAccountApi.js'
+import ProfilePhotoEditor from './ProfilePhotoEditor.jsx'
+import { adminPhotoSource } from './adminPhotoSource.js'
 
-const editableFields = [
-  { name: 'firstName', label: 'First name', autoComplete: 'given-name' },
-  { name: 'lastName', label: 'Last name', autoComplete: 'family-name' },
-  { name: 'username', label: 'Username', autoComplete: 'username' },
-  { name: 'phoneNumber', label: 'Phone number', autoComplete: 'tel' },
-  { name: 'jobTitle', label: 'Job title', autoComplete: 'organization-title', optional: true },
-]
-
-function initialValues(profile) {
-  return Object.fromEntries(editableFields.map(({ name }) => [name, profile?.[name] ?? '']))
+function Row({ icon: Icon, label, value, description, onClick, expanded }) {
+  return <button type="button" onClick={onClick} aria-expanded={expanded} aria-controls="admin-profile-editor"
+    className="flex min-h-18 w-full items-center gap-4 border-b border-(--workspace-divider) py-4 text-left last:border-b-0 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-heading) hover:bg-(--workspace-hover)">
+    <span className="workspace-tile grid size-11 shrink-0 place-items-center rounded-xl text-heading"><Icon aria-hidden="true" className="size-5" strokeWidth={1.7} /></span>
+    <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-heading">{label}</span>
+      <span className="mt-0.5 block truncate text-sm text-body">{value || 'Not added'}</span>
+      {description && <span className="mt-0.5 block text-xs text-body">{description}</span>}</span>
+    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-body" />
+  </button>
 }
 
-function validate(values) {
-  if (!values.firstName.trim()) return 'Enter your first name.'
-  if (!values.lastName.trim()) return 'Enter your last name.'
-  if (!validUsername(values.username)) return usernameHint
-  const phone = values.phoneNumber.trim()
-  if (!/^\+?[\d ()-]+$/.test(phone) || phone.replace(/\D/g, '').length < 7 || phone.replace(/\D/g, '').length > 15) {
-    return 'Enter a valid phone number.'
-  }
-  return null
+function Field({ label, name, value, onChange, disabled, autoComplete }) {
+  return <label className="grid gap-2 text-sm font-medium text-heading">{label}
+    <input name={name} value={value ?? ''} onChange={event => onChange(current => ({ ...current, [name]: event.target.value }))}
+      autoComplete={autoComplete} maxLength={name === 'username' ? 30 : name === 'phoneNumber' ? 30 : 100}
+      required={name !== 'jobTitle'} disabled={disabled}
+      className="min-h-11 w-full rounded-xl border border-(--workspace-line) bg-(--color-surface) px-3 text-heading outline-none focus:border-(--color-heading)" />
+  </label>
 }
 
-export default function ProfileSection({ profile, adminId, role, csrfToken, serviceReady, onSaved }) {
-  const [editing, setEditing] = useState(false)
-  const [values, setValues] = useState(() => initialValues(profile))
+export default function ProfileSection({ profile, adminId, role, csrfToken, serviceReady, verifiedSession, onSaved }) {
+  const [editor, setEditor] = useState(null)
+  const [draft, setDraft] = useState({})
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
-  const [photoPending, setPhotoPending] = useState(false)
+  const [error, setError] = useState('')
+  const [photoRevision, setPhotoRevision] = useState(0)
+  const editorRef = useRef(null)
+
+  useEffect(() => { if (editor) editorRef.current?.focus() }, [editor])
+  if (!profile) return null
+
+  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Administrator'
+  const photoUrl = adminPhotoSource(profile, photoRevision)
+  const verified = verifiedSession || profile.emailVerifiedAt || profile.emailVerified === true
+  const verification = verified ? 'Verified' : 'Verification status unavailable'
+  const status = typeof profile.status === 'string'
+    ? profile.status.replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase()) : 'Unavailable'
+
+  function openEditor(name) {
+    setEditor(name)
+    setError('')
+    setMessage('')
+    setDraft({ firstName: profile.firstName ?? '', lastName: profile.lastName ?? '', username: profile.username ?? '',
+      phoneNumber: profile.phoneNumber ?? '', jobTitle: profile.jobTitle ?? '' })
+  }
 
   async function save(event) {
     event.preventDefault()
-    const validation = validate(values)
-    if (validation) { setMessage(validation); return }
+    const values = {
+      firstName: draft.firstName?.trim() ?? profile.firstName ?? '',
+      lastName: draft.lastName?.trim() ?? profile.lastName ?? '',
+      username: draft.username?.trim().toLowerCase() ?? profile.username ?? '',
+      phoneNumber: draft.phoneNumber?.trim() ?? profile.phoneNumber ?? '',
+      jobTitle: draft.jobTitle?.trim() ?? profile.jobTitle ?? '',
+    }
+    if (!values.firstName || !values.lastName) { setError('Enter your first and last name.'); return }
+    if (!validUsername(values.username)) { setError(usernameHint); return }
+    if (!/^\+?[\d ()-]{7,30}$/.test(values.phoneNumber)) { setError('Enter a valid phone number.'); return }
     setPending(true)
-    setMessage('')
+    setError('')
     try {
-      const next = await saveAdminProfile({
-        firstName: values.firstName.trim(), lastName: values.lastName.trim(),
-        username: values.username.trim().toLowerCase(), phoneNumber: values.phoneNumber.trim(),
-        jobTitle: values.jobTitle.trim(),
-      }, csrfToken)
-      onSaved(next)
-      setValues(initialValues(next))
-      setEditing(false)
-      setMessage('Profile saved.')
-    } catch (error) {
-      setMessage(error.code === 'USERNAME_ALREADY_REGISTERED'
-        ? 'That username is taken. Choose another one.' : error.message)
-    } finally {
-      setPending(false)
-    }
+      const next = await saveAdminProfile(values, csrfToken)
+      await onSaved(next)
+      setEditor(null)
+      setMessage('Profile updated.')
+    } catch (cause) {
+      setError(cause.code === 'USERNAME_ALREADY_REGISTERED' ? 'That username is already in use. Choose another.' : cause.message)
+    } finally { setPending(false) }
   }
 
-  async function uploadPhoto(event) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
-      setMessage('Choose a JPG, PNG or WebP photo smaller than 2 MB.')
-      return
-    }
-    setPhotoPending(true)
-    setMessage('')
+  async function uploadPhoto(file) {
+    setPending(true)
+    setError('')
     try {
-      onSaved(await uploadAdminProfilePhoto(file, csrfToken))
-      setMessage('Profile photo updated.')
-    } catch (error) {
-      setMessage(error.message)
-    } finally {
-      setPhotoPending(false)
-    }
+      const next = await uploadAdminProfilePhoto(file, csrfToken)
+      await onSaved(next, { photoUpdated: true })
+      setPhotoRevision(Date.now())
+      setEditor(null)
+      setMessage('Profile picture updated.')
+    } catch (cause) { setError(cause.message) }
+    finally { setPending(false) }
   }
 
-  if (!profile) return null
-  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
-  const initials = [profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()
-  const fields = [
-    ['Admin ID', adminId], ['Role', adminRoleLabels[role] ?? role], ['Status', profile.status?.replaceAll('_', ' ').toLowerCase()],
-    ['Username', profile.username], ['Email', profile.email],
-    ['Phone', profile.phoneNumber], ['Job title', profile.jobTitle],
-  ].filter(([, value]) => typeof value === 'string' && value.trim())
-
-  return (
-    <section className="workspace-frame rounded-panel p-5 sm:p-7" aria-labelledby="admin-profile-title">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 id="admin-profile-title" className="workspace-section-title">Profile</h2>
-          <p className="mt-1 text-sm">Your identity in the STOXA Admin Portal.</p>
-        </div>
-        {serviceReady && <Button variant="outline" onClick={() => { setValues(initialValues(profile)); setEditing(value => !value); setMessage('') }}>
-          {editing ? 'Cancel' : 'Edit profile'}
-        </Button>}
+  return <section className="space-y-6" aria-labelledby="admin-profile-title">
+    <div className="workspace-frame rounded-panel p-5 sm:p-7">
+      <h2 id="admin-profile-title" className="text-base font-semibold text-heading">Personal information</h2>
+      <div className="mt-3">
+        <Row icon={UserRound} label="Full name" value={fullName} onClick={() => openEditor('name')} expanded={editor === 'name'} />
+        <Row icon={AtSign} label="Username" value={profile.username ? `@${profile.username}` : ''} onClick={() => openEditor('username')} expanded={editor === 'username'} />
+        <Row icon={Camera} label="Profile picture" value={photoUrl ? 'Picture added' : 'Add a picture'} onClick={() => openEditor('photo')} expanded={editor === 'photo'} />
+        <Row icon={BriefcaseBusiness} label="Job title" value={profile.jobTitle} onClick={() => openEditor('jobTitle')} expanded={editor === 'jobTitle'} />
       </div>
+    </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-4">
-        <div className="workspace-tile grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl text-xl font-semibold text-heading">
-          {profile.profilePhotoUrl ? <img src={profile.profilePhotoUrl} alt={`${fullName || 'Admin'} profile`} className="size-full object-cover" />
-            : initials || <UserRound aria-hidden="true" className="size-8" />}
-        </div>
-        <div className="min-w-0">
-          <p className="text-lg font-semibold text-heading">{fullName || profile.username || 'Administrator'}</p>
-          <p className="wrap-anywhere text-sm">{profile.email}</p>
-          {serviceReady && <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-heading hover:underline">
-            <Camera aria-hidden="true" className="size-4" />{photoPending ? 'Uploading…' : 'Change photo'}
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={photoPending}
-              onChange={uploadPhoto} aria-label="Upload profile photo" />
-          </label>}
-        </div>
+    <div className="workspace-frame rounded-panel p-5 sm:p-7">
+      <h3 className="text-base font-semibold text-heading">Contact information</h3>
+      <div className="mt-3">
+        <Row icon={Mail} label="Email address" value={profile.email} description={verification} onClick={() => openEditor('email')} expanded={editor === 'email'} />
+        <Row icon={Phone} label="Phone number" value={profile.phoneNumber} onClick={() => openEditor('phoneNumber')} expanded={editor === 'phoneNumber'} />
       </div>
+    </div>
 
-      {editing ? <form onSubmit={save} className="mt-6 grid gap-4 sm:grid-cols-2" aria-busy={pending}>
-        {editableFields.map(field => <label key={field.name} className="grid gap-2 text-sm font-medium text-heading">
-          {field.label}{field.optional && <span className="font-normal text-body">Optional</span>}
-          <Input name={field.name} value={values[field.name]} autoComplete={field.autoComplete}
-            maxLength={field.name === 'username' ? 30 : 120} required={!field.optional} disabled={pending}
-            onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))} />
-        </label>)}
-        <p className="sm:col-span-2 text-xs">Your verified email and Admin ID cannot be changed here.</p>
-        <div className="sm:col-span-2"><Button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save profile'}</Button></div>
-      </form> : <dl className="mt-6 grid gap-x-8 gap-y-4 border-t border-(--workspace-divider) pt-6 sm:grid-cols-2">
-        {fields.map(([label, value]) => <div key={label} className="min-w-0">
-          <dt className="text-xs font-medium uppercase tracking-[.12em]">{label}</dt>
-          <dd className="mt-1 wrap-anywhere text-sm font-medium text-heading">{value}</dd>
-        </div>)}
-      </dl>}
-      {message && <p role="status" className="mt-4 text-sm text-heading">{message}</p>}
-    </section>
-  )
+    {editor && <div ref={editorRef} tabIndex={-1} id="admin-profile-editor" className="workspace-frame scroll-mt-24 rounded-panel p-5 outline-none sm:p-7" aria-labelledby="admin-profile-edit-title">
+      <div className="flex items-start justify-between gap-4">
+        <h3 id="admin-profile-edit-title" className="text-lg font-semibold text-heading">{({ name: 'Edit full name', username: 'Change username', photo: 'Profile picture', jobTitle: 'Edit job title', email: 'Change email address', phoneNumber: 'Edit phone number' })[editor]}</h3>
+        <button type="button" onClick={() => { if (!pending) setEditor(null) }} disabled={pending} className="min-h-11 rounded-lg px-3 text-sm font-medium text-heading hover:bg-(--workspace-hover)">Close</button>
+      </div>
+      {editor === 'email' ? <div className="mt-4 space-y-3 text-sm text-body">
+        <p>Your current address is <span className="font-medium text-heading">{profile.email}</span>. {verification}.</p>
+        <p>Changing it requires identity verification and a code sent to the new address. Secure email changes are not available in the Admin Portal yet.</p>
+      </div> : editor === 'photo' ? <ProfilePhotoEditor currentUrl={photoUrl} initials={[profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()}
+        disabled={!serviceReady || pending} pending={pending} onUpload={uploadPhoto} onError={setError} /> : <form onSubmit={save} className="mt-5 space-y-4" aria-busy={pending}>
+        {editor === 'name' ? <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="First name" name="firstName" value={draft.firstName} onChange={setDraft} disabled={pending} autoComplete="given-name" />
+          <Field label="Last name" name="lastName" value={draft.lastName} onChange={setDraft} disabled={pending} autoComplete="family-name" />
+        </div> : <Field label={({ username: 'Username', phoneNumber: 'Phone number', jobTitle: 'Job title' })[editor]} name={editor}
+          value={draft[editor]} onChange={setDraft} disabled={pending} autoComplete={({ username: 'username', phoneNumber: 'tel', jobTitle: 'organization-title' })[editor]} />}
+        {editor === 'username' && <p className="text-xs text-body">{usernameHint} Availability is confirmed when you save.</p>}
+        <button type="submit" disabled={!serviceReady || pending} className="workspace-button-primary inline-flex min-h-11 items-center justify-center rounded-xl border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-heading) disabled:opacity-50">{pending ? 'Saving…' : 'Save changes'}</button>
+        {!serviceReady && <p className="text-sm text-body">Account updates are unavailable until your admin session loads.</p>}
+      </form>}
+      {error && <p role="alert" className="mt-4 text-sm text-red-400">{error}</p>}
+    </div>}
+
+    <div className="workspace-frame rounded-panel p-5 sm:p-7">
+      <h3 className="flex items-center gap-2 text-base font-semibold text-heading"><ShieldCheck className="size-5" strokeWidth={1.7} aria-hidden="true" />Administrator information</h3>
+      <dl className="mt-5 divide-y divide-(--workspace-divider) text-sm">
+        {[['Administrator ID', profile.adminId ?? adminId], ['Assigned role', adminRoleLabels[role] ?? role], ['Account status', status]].map(([label, value]) =>
+          <div key={label} className="flex flex-wrap justify-between gap-2 py-3 first:pt-0 last:pb-0"><dt className="text-body">{label}</dt><dd className="wrap-anywhere font-medium text-heading">{value || 'Unavailable'}</dd></div>)}
+      </dl>
+    </div>
+    {message && <p role="status" className="text-sm text-heading">{message}</p>}
+  </section>
 }

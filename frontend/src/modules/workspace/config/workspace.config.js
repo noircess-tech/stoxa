@@ -12,6 +12,7 @@ export const iconSizes = [
 export const themes = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
+  { value: 'system', label: 'System' },
 ]
 
 export const defaultPersonalisation = {
