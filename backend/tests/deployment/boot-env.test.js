@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 
 const run = promisify(execFile)
 const root = fileURLToPath(new URL('../../../', import.meta.url))
+const apiEntryUrl = new URL('../../../api/index.js', import.meta.url).href
 
 /**
  * Booting the deployed function with an incomplete environment must fail with
@@ -20,7 +21,7 @@ async function bootWith(env) {
     const required = { ...process.env }
     ${Object.keys(env).map((key) => `process.env.${key} = ${JSON.stringify(env[key])}`).join('\n')}
     try {
-      await import(${JSON.stringify(`${root}api/index.js`)})
+      await import(${JSON.stringify(apiEntryUrl)})
       console.log('BOOTED')
     } catch (error) {
       console.log('ERROR:' + error.message)

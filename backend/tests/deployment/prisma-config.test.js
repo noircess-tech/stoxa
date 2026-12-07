@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 
 const run = promisify(execFile)
 const backend = fileURLToPath(new URL('../../', import.meta.url))
+const prismaConfigUrl = new URL('../../prisma.config.js', import.meta.url).href
 
 /**
  * `prisma generate` runs inside the deploy build, and the build must not depend
@@ -21,7 +22,7 @@ const backend = fileURLToPath(new URL('../../', import.meta.url))
  */
 async function loadConfig(env) {
   const script = `
-    const config = (await import(${JSON.stringify(`${backend}prisma.config.js`)})).default
+    const config = (await import(${JSON.stringify(prismaConfigUrl)})).default
     console.log(JSON.stringify({ url: Boolean(config.datasource?.url), schema: config.schema }))
   `
   const { stdout } = await run(process.execPath, ['--input-type=module', '-e', script], {
