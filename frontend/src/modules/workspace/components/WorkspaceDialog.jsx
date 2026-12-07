@@ -6,6 +6,7 @@ import { workspacePanels } from '../config/navigation.config.js'
 import CommandPalette from '../features/command/CommandPalette.jsx'
 import NotificationPanel from '../features/notifications/NotificationPanel.jsx'
 import { useWorkspace } from '../hooks/useWorkspace.js'
+import { usePersonalisation } from '../features/personalisation/usePersonalisation.js'
 import AccountMenu from './header/AccountMenu.jsx'
 
 const panels = {
@@ -17,6 +18,7 @@ const panels = {
 export default function WorkspaceDialog() {
   const { panel, setPanel } = useWorkspace()
   const reducedMotion = useReducedMotion()
+  const { preferences } = usePersonalisation()
   const commandInput = useRef(null)
   const Panel = panels[panel]
 
@@ -35,7 +37,7 @@ export default function WorkspaceDialog() {
   return (
     <Modal open={Boolean(Panel)} title={workspacePanels[panel]} onClose={() => setPanel(null)}
       initialFocusRef={panel === 'command' ? commandInput : undefined} className="workspace-dialog">
-      {Panel && <m.div key={panel} {...overlayEntrance(reducedMotion)}><Panel inputRef={commandInput} /></m.div>}
+      {Panel && <m.div key={panel} {...overlayEntrance(reducedMotion || preferences.reduceMotion)}><Panel inputRef={commandInput} /></m.div>}
     </Modal>
   )
 }

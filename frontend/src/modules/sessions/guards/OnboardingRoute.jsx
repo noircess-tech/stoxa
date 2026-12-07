@@ -9,6 +9,8 @@ import { useAuth } from '../../../context/AuthContext.jsx'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isDirectWorkspacePreview, isOnboardingPreview, isSitePreview } from '../../onboarding-preview/previewConfig.js'
 import { getOnboardingResume } from '../../organisation-onboarding/services/onboardingResume.js'
+import { workspacePreferenceKey } from '../../workspace/features/personalisation/usePersonalisation.js'
+import { preferredWorkspaceLanding } from '../../workspace/utils/landingPreference.js'
 import SessionExpiryDialog from '../components/SessionExpiryDialog.jsx'
 import { useSession } from '../hooks/useSession.js'
 import { useSessionRefresh } from '../hooks/useSessionRefresh.js'
@@ -64,7 +66,7 @@ function ResumeStatus({ error, onRetry, onSignIn }) {
 }
 
 function ResumeOnboarding({ onSignIn, returnTo }) {
-  const { state: { signInSession }, finishResume } = useAuth()
+  const { state: { signInSession, account }, finishResume } = useAuth()
   const { restoreSelection } = useSubscription()
   const navigate = useNavigate()
   const [attempt, setAttempt] = useState(0)
@@ -81,7 +83,11 @@ function ResumeOnboarding({ onSignIn, returnTo }) {
         if (controller.signal.aborted) return
         if (!returningToSessions) restoreSelection(selection)
         finishResume(signInSession)
-        navigate(resumeDestination(path, returnTo), {
+        const landingPath = !returnTo?.pathname && matchPath(organisationDashboardRoute, path)
+          ? preferredWorkspaceLanding(
+            workspacePreferenceKey(signInSession.organisationId, account?.email), path,
+          ) : path
+        navigate(resumeDestination(landingPath, returnTo), {
           replace: true, state: returnTo?.registrationReview ? { registrationReview: true } : undefined,
         })
       },
@@ -90,7 +96,7 @@ function ResumeOnboarding({ onSignIn, returnTo }) {
       },
     )
     return () => controller.abort()
-  }, [attempt, finishResume, navigate, restoreSelection, returnTo, signInSession])
+  }, [account?.email, attempt, finishResume, navigate, restoreSelection, returnTo, signInSession])
 
   const error = failure?.attempt === attempt ? failure.error : null
   if (error?.status === 403) return <Navigate to={publicPaths.unauthorized} replace />

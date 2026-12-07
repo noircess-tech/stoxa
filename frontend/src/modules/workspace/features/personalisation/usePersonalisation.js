@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { applicationRegistry } from '../../applications/application.registry.js'
 import { defaultPersonalisation, iconSizes, layouts, themes } from '../../config/workspace.config.js'
 import { resolveWorkspaceTheme } from './useResolvedWorkspaceTheme.js'
@@ -9,79 +9,127 @@ export function workspacePreferenceKey(organisationId, email) {
   return 'stoxa:workspace:' + JSON.stringify([organisationId, email?.trim().toLowerCase() ?? ''])
 }
 
-export function readWorkspaceTheme(key) {
-  return resolveWorkspaceTheme(readPreferences(key).theme)
+function oneOf(value, choices, fallback) {
+  return choices.includes(value) ? value : fallback
 }
 
 function readPreferences(key) {
-  if (!key) return defaultPersonalisation
+  if (!key) return { ...defaultPersonalisation }
   try {
     const saved = JSON.parse(localStorage.getItem(key))
-    if (!saved || typeof saved !== 'object') return defaultPersonalisation
+    if (!saved || typeof saved !== 'object') return { ...defaultPersonalisation }
     const knownIds = new Set(applicationRegistry.map(app => app.id))
     return {
-      layout: layouts.some(option => option.value === saved.layout) ? saved.layout : defaultPersonalisation.layout,
-      iconSize: iconSizes.some(option => option.value === saved.iconSize) ? saved.iconSize : defaultPersonalisation.iconSize,
-      theme: themes.some(option => option.value === saved.theme) ? saved.theme : defaultPersonalisation.theme,
+      ...defaultPersonalisation,
+      layout: oneOf(saved.layout, layouts.map(option => option.value), defaultPersonalisation.layout),
+      iconSize: oneOf(saved.iconSize, iconSizes.map(option => option.value), defaultPersonalisation.iconSize),
+      theme: oneOf(saved.theme, themes.map(option => option.value),
+        saved.theme === 'system' ? resolveWorkspaceTheme('system') : defaultPersonalisation.theme),
       reduceMotion: saved.reduceMotion === true,
+      raisedGlass: saved.raisedGlass !== false,
+      transparency: saved.transparency !== false,
+      displayDensity: oneOf(saved.displayDensity, ['comfortable', 'compact'], 'comfortable'),
+      language: oneOf(saved.language, ['en', 'sw'], 'en'),
+      timeZone: oneOf(saved.timeZone, ['auto', 'Africa/Nairobi', 'UTC'], 'auto'),
+      dateFormat: oneOf(saved.dateFormat, ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'], 'DD/MM/YYYY'),
+      timeFormat: oneOf(saved.timeFormat, ['12h', '24h'], '24h'),
+      defaultLanding: oneOf(saved.defaultLanding, ['home', 'space', 'last'], 'home'),
+      emailNotifications: saved.emailNotifications !== false,
+      notificationSounds: saved.notificationSounds !== false,
+      highContrast: saved.highContrast === true,
       favourites: Array.isArray(saved.favourites) ? [...new Set(saved.favourites.filter(id => knownIds.has(id)))] : [],
     }
   } catch {
-    return defaultPersonalisation
+    return { ...defaultPersonalisation }
   }
 }
 
-export function usePersonalisationState(key, availableIds) {
-  const accessKey = [...availableIds].sort().join('|')
-  const [previousAccess, setPreviousAccess] = useState(accessKey)
-  const [preferences, setPreferences] = useState(() => {
-    const saved = readPreferences(key)
-    return { ...saved, favourites: saved.favourites.filter(id => availableIds.has(id)) }
-  })
-  if (previousAccess !== accessKey) {
-    setPreviousAccess(accessKey)
-    setPreferences({ ...preferences, favourites: preferences.favourites.filter(id => availableIds.has(id)) })
+export function readWorkspacePreferences(key) {
+  return readPreferences(key)
+}
+
+export function readWorkspaceAppearance(key) {
+  const preferences = readPreferences(key)
+  return {
+    theme: resolveWorkspaceTheme(preferences.theme),
+    surface: preferences.raisedGlass ? 'glass' : 'flat',
+    transparency: preferences.raisedGlass && preferences.transparency ? 'on' : 'off',
+    density: preferences.displayDensity,
+    contrast: preferences.highContrast ? 'high' : 'normal',
+    language: preferences.language,
   }
-  useEffect(() => {
-    if (!key) return
-    try {
-      localStorage.setItem(key, JSON.stringify(preferences))
-    } catch {
-      // Preferences remain available for this visit when storage is blocked.
+}
+
+export function readWorkspaceTheme(key) {
+  return readWorkspaceAppearance(key).theme
+}
+
+export function usePersonalisationState(key, availableIds) {
+  const [preferences, setPreferences] = useState(() => readPreferences(key))
+  const [saveError, setSaveError] = useState('')
+  const current = useRef(preferences)
+
+  function commit(next) {
+    if (key) {
+      try {
+        localStorage.setItem(key, JSON.stringify(next))
+      } catch {
+        setSaveError('Your preference could not be saved in this browser. Please try again.')
+        return false
+      }
     }
-  }, [key, preferences])
+    current.current = next
+    setPreferences(next)
+    setSaveError('')
+    return true
+  }
+
+  useEffect(() => {
+    if (!key) return undefined
+    const sync = event => {
+      if (event.key !== key) return
+      const next = readPreferences(key)
+      current.current = next
+      setPreferences(next)
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [key])
 
   function setPreference(name, value) {
-    setPreferences(current => ({ ...current, [name]: value }))
+    if (!(name in defaultPersonalisation)) return false
+    return commit({ ...current.current, [name]: value })
   }
 
   function toggleFavourite(id) {
     if (!availableIds.has(id)) return
-    setPreferences(current => ({
-      ...current,
-      favourites: current.favourites.includes(id)
-        ? current.favourites.filter(favourite => favourite !== id)
-        : [...current.favourites, id],
-    }))
+    const favourites = current.current.favourites.includes(id)
+      ? current.current.favourites.filter(favourite => favourite !== id)
+      : [...current.current.favourites, id]
+    commit({ ...current.current, favourites })
   }
 
   function moveFavourite(id, target) {
-    setPreferences(current => {
-      const favourites = [...current.favourites]
-      const from = favourites.indexOf(id)
-      const to = typeof target === 'number' ? from + target : favourites.indexOf(target)
-      if (from < 0 || to < 0 || to >= favourites.length || from === to) return current
-      favourites.splice(from, 1)
-      favourites.splice(to, 0, id)
-      return { ...current, favourites }
-    })
+    const favourites = [...current.current.favourites]
+    const from = favourites.indexOf(id)
+    const to = typeof target === 'number' ? from + target : favourites.indexOf(target)
+    if (from < 0 || to < 0 || to >= favourites.length || from === to) return
+    favourites.splice(from, 1)
+    favourites.splice(to, 0, id)
+    commit({ ...current.current, favourites })
   }
 
   function resetAppearance() {
-    setPreferences(current => ({ ...defaultPersonalisation, favourites: current.favourites }))
+    commit({ ...current.current, layout: 'grid', iconSize: 'regular', theme: 'dark',
+      reduceMotion: false, raisedGlass: true, transparency: true, displayDensity: 'comfortable',
+      highContrast: false })
   }
 
-  return { preferences, setPreference, toggleFavourite, moveFavourite, resetAppearance }
+  function resetPreferences() {
+    commit({ ...defaultPersonalisation })
+  }
+
+  return { preferences, setPreference, toggleFavourite, moveFavourite, resetAppearance, resetPreferences, saveError }
 }
 
 export function usePersonalisation() {

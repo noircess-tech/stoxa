@@ -15,6 +15,8 @@ import PageHeader from '../workspace/components/PageHeader.jsx'
 import AdminHomePage from './pages/AdminHomePage.jsx'
 import AdminSpacePage from './pages/AdminSpacePage.jsx'
 import AdminAccountPage from './pages/AdminAccountPage.jsx'
+import AdminSettingsPage from './pages/AdminSettingsPage.jsx'
+import PreferencesPage from '../workspace/features/personalisation/PreferencesPage.jsx'
 import AdministratorsPage from './account/administrators/AdministratorsPage.jsx'
 import InviteAdministratorPage from './account/administrators/InviteAdministratorPage.jsx'
 import AdministratorDetailsPage from './account/administrators/AdministratorDetailsPage.jsx'
@@ -40,6 +42,8 @@ function AdminPortalRoutes() {
           <Route index element={<AdminHomePage />} />
           <Route path="space" element={<AdminSpacePage />} />
           <Route path="account" element={<AdminAccountPage />} />
+          <Route path="preferences" element={<PreferencesPage accountPath={adminPaths.account} />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="organisations/:organisationId/access" element={<OrganisationAccessPage />} />
           <Route element={<PlatformAdminRoute requiredRoles={[adminRoles.SUPER_ADMIN]} />}>
             <Route path="account/administrators" element={<AdministratorsPage />} />

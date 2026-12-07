@@ -1,10 +1,15 @@
+import { useContext } from 'react'
 import Badge from '../../../components/ui/Badge.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 
-const dateFormat = new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' })
+import { defaultPersonalisation } from '../../workspace/config/workspace.config.js'
+import { PersonalisationContext } from '../../workspace/features/personalisation/usePersonalisation.js'
+import { formatPersonalDate } from '../../workspace/utils/formatPersonalDate.js'
 
 export default function SessionCard({ session, onEnd }) {
+  const personalisation = useContext(PersonalisationContext)
+  const preferences = personalisation?.preferences ?? defaultPersonalisation
   const name = session.deviceName || (session.current ? 'This device' : 'Other device')
   const times = [['Signed in', session.createdAt], ['Last active', session.lastSeenAt], ['Expires', session.expiresAt]]
 
@@ -19,7 +24,7 @@ export default function SessionCard({ session, onEnd }) {
           {times.filter(([, value]) => value != null).map(([label, value]) => (
             <div key={label}>
               <dt className="font-semibold text-heading">{label}</dt>
-              <dd><time dateTime={new Date(value).toISOString()}>{dateFormat.format(value)} EAT</time></dd>
+              <dd><time dateTime={new Date(value).toISOString()}>{formatPersonalDate(value, preferences, { includeTime: true })}</time></dd>
             </div>
           ))}
         </dl>

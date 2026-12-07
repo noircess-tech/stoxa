@@ -26,7 +26,7 @@ function Field({ label, name, value, onChange, disabled, autoComplete }) {
   </label>
 }
 
-export default function ProfileSection({ profile, adminId, role, csrfToken, serviceReady, verifiedSession, onSaved }) {
+export default function ProfileSection({ profile, adminId, role, csrfToken, serviceReady, verifiedSession, onSaved, sections = ['personal', 'contact', 'admin'] }) {
   const [editor, setEditor] = useState(null)
   const [draft, setDraft] = useState({})
   const [pending, setPending] = useState(false)
@@ -90,8 +90,8 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
     finally { setPending(false) }
   }
 
-  return <section className="space-y-6" aria-labelledby="admin-profile-title">
-    <div className="workspace-frame rounded-panel p-5 sm:p-7">
+  return <section className="space-y-6" aria-label="Administrator profile details">
+    {sections.includes('personal') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
       <h2 id="admin-profile-title" className="text-base font-semibold text-heading">Personal information</h2>
       <div className="mt-3">
         <Row icon={UserRound} label="Full name" value={fullName} onClick={() => openEditor('name')} expanded={editor === 'name'} />
@@ -99,15 +99,15 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
         <Row icon={Camera} label="Profile picture" value={photoUrl ? 'Picture added' : 'Add a picture'} onClick={() => openEditor('photo')} expanded={editor === 'photo'} />
         <Row icon={BriefcaseBusiness} label="Job title" value={profile.jobTitle} onClick={() => openEditor('jobTitle')} expanded={editor === 'jobTitle'} />
       </div>
-    </div>
+    </div>}
 
-    <div className="workspace-frame rounded-panel p-5 sm:p-7">
+    {sections.includes('contact') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
       <h3 className="text-base font-semibold text-heading">Contact information</h3>
       <div className="mt-3">
         <Row icon={Mail} label="Email address" value={profile.email} description={verification} onClick={() => openEditor('email')} expanded={editor === 'email'} />
         <Row icon={Phone} label="Phone number" value={profile.phoneNumber} onClick={() => openEditor('phoneNumber')} expanded={editor === 'phoneNumber'} />
       </div>
-    </div>
+    </div>}
 
     {editor && <div ref={editorRef} tabIndex={-1} id="admin-profile-editor" className="workspace-frame scroll-mt-24 rounded-panel p-5 outline-none sm:p-7" aria-labelledby="admin-profile-edit-title">
       <div className="flex items-start justify-between gap-4">
@@ -131,13 +131,13 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
       {error && <p role="alert" className="mt-4 text-sm text-red-400">{error}</p>}
     </div>}
 
-    <div className="workspace-frame rounded-panel p-5 sm:p-7">
+    {sections.includes('admin') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
       <h3 className="flex items-center gap-2 text-base font-semibold text-heading"><ShieldCheck className="size-5" strokeWidth={1.7} aria-hidden="true" />Administrator information</h3>
       <dl className="mt-5 divide-y divide-(--workspace-divider) text-sm">
         {[['Administrator ID', profile.adminId ?? adminId], ['Assigned role', adminRoleLabels[role] ?? role], ['Account status', status]].map(([label, value]) =>
           <div key={label} className="flex flex-wrap justify-between gap-2 py-3 first:pt-0 last:pb-0"><dt className="text-body">{label}</dt><dd className="wrap-anywhere font-medium text-heading">{value || 'Unavailable'}</dd></div>)}
       </dl>
-    </div>
+    </div>}
     {message && <p role="status" className="text-sm text-heading">{message}</p>}
   </section>
 }

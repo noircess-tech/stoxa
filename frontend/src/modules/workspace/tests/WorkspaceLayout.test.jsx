@@ -22,6 +22,7 @@ test('black workspace presents the persistent header and four mobile dock links 
   await expect(page.getByRole('dialog', { name: 'Account' })).toContainText('owner@example.test')
   await page.getByRole('link', { name: 'Account details' }).click()
   await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Security Password and active sessions/ }).click()
   await expect(page.getByRole('link', { name: 'Manage active sessions' })).toBeVisible()
   await expect(dock).toBeVisible()
 })
@@ -39,7 +40,7 @@ test('opt-in branding falls back to the STOXA logo when the custom image cannot 
   await expect(brand.getByRole('img')).toHaveAttribute('src', /\/logo\.svg$/)
 })
 
-test('Account opens live session management and uses the existing sign-out API', async ({ page }) => {
+test('Account opens live sessions and requires confirmation before signing out', async ({ page }) => {
   const api = await workspaceSession(page)
   await page.route('**/api/auth/organisation/sessions', route => route.fulfill({ json: {
     sessions: [{ id: 'current-session', current: true, deviceName: 'This browser' }],
@@ -51,11 +52,19 @@ test('Account opens live session management and uses the existing sign-out API',
   })
   await page.goto(workspacePath)
   await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'Account', exact: true }).click()
+  await page.getByRole('button', { name: /Security Password and active sessions/ }).click()
   await page.getByRole('link', { name: 'Manage active sessions' }).click()
   await expect(page.getByRole('heading', { name: 'Active sessions', exact: true })).toBeVisible()
   await expect(page.getByText('Current session', { exact: true })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).toBeVisible()
-  await page.getByRole('button', { name: 'Open Account' }).click()
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'Account', exact: true }).click()
+  await page.locator('main').getByRole('button', { name: 'Sign out', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Sign out of STOXA?' })
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Cancel' }).click()
+  expect(api.signedOut).toBe(false)
+  await page.locator('main').getByRole('button', { name: 'Sign out', exact: true }).click()
+  await confirmation.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL('/auth/login')
+  expect(api.signedOut).toBe(true)
 })
