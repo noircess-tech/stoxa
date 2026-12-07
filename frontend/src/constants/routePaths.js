@@ -29,6 +29,25 @@ export const accountPaths = {
   subscription: '/account/subscription',
 }
 
+export const adminPaths = {
+  home: '/admin',
+  login: '/admin/login',
+  activate: '/admin/activate',
+  setup: '/admin/setup',
+  forgotPassword: '/admin/forgot-password',
+  verifyRecovery: '/admin/verify-recovery',
+  resetPassword: '/admin/reset-password',
+  space: '/admin/space',
+  account: '/admin/account',
+  administrators: '/admin/account/administrators',
+  inviteAdministrator: '/admin/account/administrators/invite',
+  organisationAccess: '/admin/organisations/:organisationId/access',
+}
+
+export function administratorDetailsPath(adminId) {
+  return adminPaths.administrators + '/' + encodeURIComponent(adminId)
+}
+
 export const registrationPaths = {
   account: '/create-account',
   verify: '/verify-email',

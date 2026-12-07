@@ -58,6 +58,7 @@ import Unauthorized from './pages/Unauthorized.jsx'
 
 const OrganisationWorkspace = lazy(() => import('./modules/workspace/index.js'))
 const InteractiveDemo = lazy(() => import('./modules/interactive-demo/InteractiveDemo.jsx'))
+const AdminPortal = lazy(() => import('./modules/administration/administration.routes.jsx'))
 const WebPreview = import.meta.env.DEV ? lazy(() => import('./modules/onboarding-preview/WebPreview.jsx')) : null
 
 const registrationScreens = {
@@ -221,6 +222,13 @@ export default function App() {
               <Spinner label="Opening the STOXA Interactive Demo" />
             </main>
           }><InteractiveDemo /></Suspense>
+        } />
+        <Route path="/admin/*" element={
+          <Suspense fallback={
+            <main className="workspace-shell grid min-h-dvh place-items-center bg-canvas text-body">
+              <Spinner label="Opening the STOXA Admin Portal" />
+            </main>
+          }><AdminPortal /></Suspense>
         } />
         <Route path="*" element={<LiveSite />} />
       </Routes>

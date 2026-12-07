@@ -5,16 +5,22 @@ import WorkspaceCanvas from '../components/WorkspaceCanvas.jsx'
 import WorkspaceDialog from '../components/WorkspaceDialog.jsx'
 import AdaptiveCanvas from '../features/personalisation/AdaptiveCanvas.jsx'
 
-export default function WorkspaceLayout({ toolbar }) {
+export default function WorkspaceLayout({
+  toolbar,
+  Canvas = AdaptiveCanvas,
+  Header = WorkspaceHeader,
+  Dock = FloatingDock,
+  Dialog = WorkspaceDialog,
+}) {
   return (
-    <AdaptiveCanvas>
+    <Canvas>
       <LazyMotion features={domMax}>
-        <WorkspaceHeader />
+        <Header />
         {toolbar}
         <WorkspaceCanvas />
-        <FloatingDock />
-        <WorkspaceDialog />
+        <Dock />
+        {Dialog && <Dialog />}
       </LazyMotion>
-    </AdaptiveCanvas>
+    </Canvas>
   )
 }
