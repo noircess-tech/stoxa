@@ -10,7 +10,7 @@ import { prisma } from '../../config/database.js'
  */
 
 export function findAccountIdByEmail(email) {
-  return prisma.account.findUnique({ where: { email }, select: { id: true } })
+  return prisma.account.findUnique({ where: { email, platformRole: { is: null } }, select: { id: true } })
 }
 
 export function createRecoveryChallenge(accountId, verifier, expiresAt) {
@@ -27,12 +27,12 @@ export function createRecoveryChallenge(accountId, verifier, expiresAt) {
 }
 
 export function setChallengeVerifier(challengeId, verifier) {
-  return prisma.authChallenge.update({ where: { id: challengeId }, data: { verifier } })
+  return prisma.authChallenge.update({ where: { id: challengeId, account: { platformRole: { is: null } } }, data: { verifier } })
 }
 
 export function findRecoveryChallenge(challengeId) {
   return prisma.authChallenge.findUnique({
-    where: { id: challengeId },
+    where: { id: challengeId, account: { platformRole: { is: null } } },
     select: {
       id: true,
       accountId: true,
@@ -77,13 +77,13 @@ export function consumeChallenge(challengeId, now) {
 
 export function recordFailedAttempt(challengeId) {
   return prisma.authChallenge
-    .update({ where: { id: challengeId }, data: { attempts: { increment: 1 } }, select: { attempts: true } })
+    .update({ where: { id: challengeId, account: { platformRole: { is: null } } }, data: { attempts: { increment: 1 } }, select: { attempts: true } })
     .catch(() => null)
 }
 
 export function invalidateChallenge(challengeId) {
   return prisma.authChallenge
-    .update({ where: { id: challengeId }, data: { invalidatedAt: new Date() } })
+    .update({ where: { id: challengeId, account: { platformRole: { is: null } } }, data: { invalidatedAt: new Date() } })
     .catch(() => null)
 }
 
@@ -129,7 +129,7 @@ export function findAccountEmailById(accountId) {
  */
 export function findRecoveryChallengeByVerifier(verifier) {
   return prisma.authChallenge.findFirst({
-    where: { verifier, purpose: 'RECOVERY' },
+    where: { verifier, portal: 'ORGANISATION', purpose: 'RECOVERY', account: { platformRole: { is: null } } },
     select: {
       id: true,
       accountId: true,

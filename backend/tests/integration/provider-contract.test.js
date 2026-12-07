@@ -117,7 +117,7 @@ it('activates a trial only after verified settlement for every supported method'
       chargeStatus: async () => ({ status: 'success' }),
       addBillingPeriod: start => start,
       trialEndsAtFrom: start => start,
-      trialOffer: () => ({ offerId: 'current-offer' }),
+      trialOffer: () => ({ offerId: 'current-offer', terms: { version: 'agreed-version' } }),
       isExpired: () => false,
       present: row => row,
       repository: {
