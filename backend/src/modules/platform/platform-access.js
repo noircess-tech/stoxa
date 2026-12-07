@@ -14,6 +14,10 @@ export function canPlatform(role, operation) {
   return PLATFORM_ROLES.includes(role) && (ownAccount.has(operation) || role === 'SUPER_ADMIN' && operation.startsWith('administrators:') &&
     ['read','invite','resend','role','lifecycle'].includes(operation.slice('administrators:'.length)))
 }
+export function platformPassword(account) {
+  // Linked identities MUST NEVER fall back to their customer credential.
+  return account.platformRole?.passwordHash ?? (account.platformRole?.customerAccessPreserved ? null : account.passwordHash)
+}
 export function activeAssignment(assignment) {
   return Boolean(assignment?.activatedAt && !assignment.suspendedAt && !assignment.revokedAt)
 }

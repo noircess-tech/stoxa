@@ -2,7 +2,7 @@ import { prisma } from '../../config/database.js'
 import { env } from '../../config/env.js'
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../utils/AppError.js'
 import { generateOpaqueToken, hashToken, generateCode, codeVerifier, verifierMatches } from '../../utils/tokens.js'
-import { hashPassword } from '../../utils/password.js'
+import { hashPassword, verifyPassword } from '../../utils/password.js'
 import { isEmail, isPasswordAcceptable } from '../authentication/auth.validation.js'
 import { PLATFORM_ROLES, activeAssignment, platformAudit } from './platform-access.js'
 
@@ -60,10 +60,13 @@ export async function inviteAdministrator(actor, email, role, bootstrap = false)
       if (role !== 'SUPER_ADMIN') throw forbidden()
     } else await requireCurrent(tx, actor, true)
     let account = await tx.account.findUnique({ where: { email }, include: { platformRole: true } })
-    // Never change an existing customer's password or turn it into a platform identity.
-    if (account) throw conflict('ACCOUNT_EXISTS', 'This email already has an account. Use a dedicated administrator email.')
-    account = await tx.account.create({ data: { email, status: 'EMAIL_VERIFICATION_PENDING' } })
-    const assignment = await tx.platformRoleAssignment.create({ data: { accountId: account.id, role } })
+    const linked = Boolean(account)
+    // Invitation grants NO authority yet and never changes the customer record.
+    if (account && (account.platformRole || account.status !== 'ACTIVE' || !account.emailVerifiedAt || !account.passwordHash)) {
+      throw conflict('ACCOUNT_NOT_ELIGIBLE', 'This account cannot accept a linked administrator invitation. Contact the operator; do not delete the account.')
+    }
+    if (!account) account = await tx.account.create({ data: { email, status: 'EMAIL_VERIFICATION_PENDING' } })
+    const assignment = await tx.platformRoleAssignment.create({ data: { accountId: account.id, role, customerAccessPreserved: linked } })
     await issue(tx, account, 'INVITATION', role)
     await platformAudit(tx, bootstrap ? assignment : actor, bootstrap ? 'PLATFORM_BOOTSTRAP_INVITED' : 'PLATFORM_ADMIN_INVITED', assignment.adminId)
     return directoryView({ ...assignment, account })
@@ -74,11 +77,16 @@ export async function invitationFor(tx, token) {
   if (typeof token !== 'string' || token.length < 32 || token.length > 256) throw gone()
   const c = await tx.platformChallenge.findUnique({ where: { tokenHash: hashToken(token) }, include: { account: { include: { platformRole: true } } } })
   if (!c || c.purpose !== 'INVITATION' || c.consumedAt || c.expiresAt <= new Date() || c.attempts >= 5 || !c.account ||
-    c.account.status !== 'EMAIL_VERIFICATION_PENDING' || c.account.platformRole?.role !== c.role || c.account.email !== c.email || c.account.platformRole.activatedAt || c.account.platformRole.revokedAt || c.account.platformRole.suspendedAt) throw gone()
+    !invitationAccountEligible(c.account) || c.account.platformRole?.role !== c.role || c.account.email !== c.email || c.account.platformRole.activatedAt || c.account.platformRole.revokedAt || c.account.platformRole.suspendedAt) throw gone()
   return c
 }
+function invitationAccountEligible(account) {
+  return account.platformRole?.customerAccessPreserved
+    ? account.status === 'ACTIVE' && Boolean(account.emailVerifiedAt && account.passwordHash)
+    : account.status === 'EMAIL_VERIFICATION_PENDING'
+}
 export function invitationView(c) {
-  return { adminId: c.account.platformRole.adminId, email: c.email, role: c.role, expiresAt: c.expiresAt.toISOString() }
+  return { existingAccount: Boolean(c.account.platformRole.customerAccessPreserved), adminId: c.account.platformRole.adminId, email: c.email, role: c.role, expiresAt: c.expiresAt.toISOString() }
 }
 export async function verifyChallenge(token, code, purpose) {
   const result = await locked(async tx => {
@@ -115,23 +123,38 @@ export async function completeChallenge(token, password, purpose, body = {}) {
   if (!isPasswordAcceptable(password)) throw badRequest('INVALID_PASSWORD', 'Use 8–128 characters with uppercase, lowercase, number and symbol.')
   if (typeof token !== 'string' || token.length < 32 || token.length > 256) throw gone()
   const passwordHash = await hashPassword(password)
-  const profile = purpose === 'INVITATION' ? profileInput(body) : null
-  return locked(async tx => {
+  const result = await locked(async tx => {
     const c = await tx.platformChallenge.findUnique({ where: { grantHash: hashToken(token) }, include: { account: { include: { platformRole: true } } } })
     if (!c || c.purpose !== purpose || c.consumedAt || !c.verifiedAt || !c.grantExpiresAt || c.grantExpiresAt <= new Date() || !c.account ||
       c.account.email !== c.email || c.account.platformRole?.role !== c.role || c.account.platformRole.revokedAt || c.account.platformRole.suspendedAt ||
-      purpose === 'INVITATION' && (c.account.platformRole.activatedAt || c.account.status !== 'EMAIL_VERIFICATION_PENDING') || purpose === 'RECOVERY' && (c.account.status !== 'ACTIVE' || !activeAssignment(c.account.platformRole))) throw gone()
+      purpose === 'INVITATION' && (c.account.platformRole.activatedAt || !invitationAccountEligible(c.account)) || purpose === 'RECOVERY' && (c.account.status !== 'ACTIVE' || !activeAssignment(c.account.platformRole))) throw gone()
+    const linked = c.account.platformRole.customerAccessPreserved
+    const activation = purpose === 'INVITATION'
+    const profile = activation && !linked ? profileInput(body) : null
+    if (activation && linked) {
+      if (body.acceptPlatformRole !== true) throw badRequest('ACCEPTANCE_REQUIRED', 'Explicitly accept the assigned platform role to continue.')
+      if (c.attempts >= 5) throw gone()
+      if (typeof body.currentPassword !== 'string' || body.currentPassword.length > 256 || !await verifyPassword(body.currentPassword, c.account.passwordHash)) {
+        await tx.platformChallenge.update({ where: { id: c.id }, data: { attempts: { increment: 1 } } })
+        return { invalidCurrentPassword: true }
+      }
+      if (password.normalize('NFKC') === body.currentPassword.normalize('NFKC')) throw badRequest('SEPARATE_PASSWORD_REQUIRED', 'Choose an Admin Portal password different from your customer password.')
+    }
     if (profile) {
       await uniqueUsername(tx, profile.username, c.accountId)
-      await tx.platformRoleAssignment.update({ where: { accountId: c.accountId }, data: { activatedAt: new Date(), jobTitle: profile.jobTitle } })
+      await tx.account.update({ where: { id: c.accountId }, data: { passwordHash, username: profile.username, firstName: profile.firstName,
+        lastName: profile.lastName, phoneNumber: profile.phoneNumber, emailVerifiedAt: new Date(), status: 'ACTIVE' } })
     }
-    await tx.account.update({ where: { id: c.accountId }, data: { passwordHash, ...(profile ? { username: profile.username, firstName: profile.firstName, lastName: profile.lastName,
-      phoneNumber: profile.phoneNumber, emailVerifiedAt: new Date(), status: 'ACTIVE' } : {}) } })
+    await tx.platformRoleAssignment.update({ where: { accountId: c.accountId }, data: {
+      passwordHash, ...(activation ? { activatedAt: new Date(), ...(profile ? { jobTitle: profile.jobTitle } : {}) } : {}),
+    } })
     await tx.platformChallenge.updateMany({ where: { accountId: c.accountId, consumedAt: null }, data: { consumedAt: new Date() } })
     await tx.session.updateMany({ where: { accountId: c.accountId, portal: 'PLATFORM', revokedAt: null }, data: { revokedAt: new Date() } })
-    await platformAudit(tx, c.account.platformRole, profile ? 'PLATFORM_ADMIN_ACTIVATED' : 'PLATFORM_PASSWORD_RECOVERED')
+    await platformAudit(tx, c.account.platformRole, activation ? 'PLATFORM_ADMIN_ACTIVATED' : 'PLATFORM_PASSWORD_RECOVERED')
     return { status: 'ACTIVE' }
   })
+  if (result.invalidCurrentPassword) throw forbidden('CURRENT_PASSWORD_INVALID', 'Current customer password is incorrect.')
+  return result
 }
 export async function resendInvitation(token, actor, adminId) {
   assertMailConfigured()

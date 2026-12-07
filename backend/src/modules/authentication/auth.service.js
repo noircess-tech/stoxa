@@ -216,7 +216,7 @@ export async function signIn(input, account) {
   // response time does not depend on whether the identifier exists.
   const passwordMatches = await verifyPassword(input.password, account?.passwordHash ?? DUMMY_PASSWORD_HASH)
 
-  if (!account || !passwordMatches || account.platformRole) {
+  if (!account || !passwordMatches || (account.platformRole && !account.platformRole.customerAccessPreserved)) {
     // One message for both cases. Saying "no such account" would hand an
     // attacker a list of valid emails, which is the input to credential
     // stuffing.

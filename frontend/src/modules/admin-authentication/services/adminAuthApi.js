@@ -48,6 +48,7 @@ function readInvitation(body) {
     email: invitation.email,
     role: invitation.role,
     adminId: invitation.adminId,
+    existingAccount: invitation.existingAccount === true,
     expiresAt: validExpiry(invitation.expiresAt),
   }
 }
@@ -131,11 +132,11 @@ export async function resendAdminInvitation(token) {
   if (status !== 202) throw new Error(unavailable)
 }
 
-export async function completeAdminSetup({ setupToken, username, password, firstName, lastName, phoneNumber, jobTitle }) {
+export async function completeAdminSetup({ setupToken, username, password, firstName, lastName, phoneNumber, jobTitle, currentPassword, acceptPlatformRole }) {
   const { status, body } = await send('POST', '/invitations/complete', {
-    setupToken, username: username.trim().toLowerCase(), password,
-    firstName: firstName.trim(), lastName: lastName.trim(),
-    phoneNumber: phoneNumber.trim(), jobTitle: jobTitle.trim(),
+    setupToken, username: username?.trim().toLowerCase(), password, currentPassword, acceptPlatformRole,
+    firstName: firstName?.trim(), lastName: lastName?.trim(),
+    phoneNumber: phoneNumber?.trim(), jobTitle: jobTitle?.trim(),
   })
   if (status !== 200 || body?.status !== 'ACTIVE') throw new Error(unavailable)
 }
