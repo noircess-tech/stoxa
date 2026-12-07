@@ -1,11 +1,13 @@
 import { Bell } from 'lucide-react'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
+import { useWorkspaceText } from '../../i18n/useWorkspaceText.js'
 import HeaderTrigger from './HeaderTrigger.jsx'
 
 export default function NotificationTrigger() {
+  const t = useWorkspaceText()
   const { workspace: { notifications } } = useWorkspace()
   const unread = Array.isArray(notifications?.items) && Number.isSafeInteger(notifications.unreadCount) ? notifications.unreadCount : 0
-  const label = unread > 0 ? 'Open Notifications, ' + unread + ' unread' : 'Open Notifications'
+  const label = unread > 0 ? t('openNotifications') + ', ' + unread + ' ' + t('unread') : t('openNotifications')
   return (
     <HeaderTrigger id="notifications" label={label}>
       <span className="relative">

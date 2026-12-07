@@ -6,6 +6,8 @@ import ComingSoon from './components/ComingSoon.jsx'
 import { accountSessions } from './config/navigation.config.js'
 import { useApplicationAccess } from './hooks/useApplicationAccess.js'
 import { useWorkspaceNavigation } from './hooks/useWorkspaceNavigation.js'
+import { useWorkspace } from './hooks/useWorkspace.js'
+import PreferencesPage from './features/personalisation/PreferencesPage.jsx'
 import WorkspaceLayout from './layouts/WorkspaceLayout.jsx'
 import AccountPage from './pages/account/AccountPage.jsx'
 import ApplicationPage from './pages/apps/ApplicationPage.jsx'
@@ -37,6 +39,13 @@ function WorkspaceNotFound() {
   )
 }
 
+function OrganisationPreferencesPage() {
+  const { workspace, demo } = useWorkspace()
+  const path = useWorkspaceNavigation()
+  return <PreferencesPage accountPath={path('account')}
+    spaceAvailable={demo || workspace.access?.resources?.spaces === true} demo={Boolean(demo)} />
+}
+
 export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
   return (
     <Routes>
@@ -52,6 +61,7 @@ export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
           <Route path="apps" element={<AppsPage />} />
           <Route path="apps/:appId" element={<ApplicationPage />} />
           <Route path="account" element={<AccountPage />} />
+          <Route path="preferences" element={<OrganisationPreferencesPage />} />
           {!demo && !isOnboardingPreview && <Route path={accountSessions} element={<SessionsPage />} />}
           <Route path="organisation" element={<SystemApplication id="organisation"><OrganisationPage /></SystemApplication>} />
           <Route path="subscription" element={<SystemApplication id="subscription"><WorkspaceSubscriptionPage /></SystemApplication>} />

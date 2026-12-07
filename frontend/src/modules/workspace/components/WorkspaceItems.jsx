@@ -6,6 +6,8 @@ import { useApplicationAccess } from '../hooks/useApplicationAccess.js'
 import { useWorkspace } from '../hooks/useWorkspace.js'
 import { useWorkspaceNavigation } from '../hooks/useWorkspaceNavigation.js'
 import { getWorkspaceItems } from '../services/workspace.service.js'
+import { usePersonalisation } from '../features/personalisation/usePersonalisation.js'
+import { formatPersonalDate } from '../utils/formatPersonalDate.js'
 import WorkspaceEmptyState from './WorkspaceEmptyState.jsx'
 
 const labels = {
@@ -14,7 +16,6 @@ const labels = {
   spaces: { title: 'Space', icon: 'spaces', absent: 'Authorised spaces will appear here when space management is connected.', emptyTitle: 'No spaces assigned',
     empty: 'Spaces assigned to your account will appear here.' },
 }
-const dueDate = new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium' })
 
 export default function WorkspaceItems({ resource }) {
   const { demo } = useWorkspace()
@@ -63,6 +64,7 @@ function LiveWorkspaceItems({ resource }) {
 }
 
 function WorkspaceItemList({ resource, items: source, demo }) {
+  const { preferences } = usePersonalisation()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const applications = useApplicationAccess().filter(app => app.canOpen)
@@ -99,7 +101,7 @@ function WorkspaceItemList({ resource, items: source, demo }) {
           {matches.map(item => {
             const app = applications.find(candidate => candidate.id === item.applicationId)
             const timestamp = Date.parse(item.dueAt)
-            const meta = [item.category, item.status, Number.isFinite(timestamp) ? 'Due ' + dueDate.format(timestamp) : null]
+            const meta = [item.category, item.status, Number.isFinite(timestamp) ? 'Due ' + formatPersonalDate(timestamp, preferences) : null]
               .filter(Boolean).join(' · ')
             return (
               <li key={item.id} className={`flex flex-wrap items-center justify-between gap-3 py-4

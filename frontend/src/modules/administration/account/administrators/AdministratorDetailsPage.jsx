@@ -8,6 +8,8 @@ import Select from '../../../../components/ui/Select.jsx'
 import { adminRoleLabels, assignableAdminRoles, canManageAdministrators } from '../../../../constants/roles.js'
 import { useAdminAuth } from '../../../admin-authentication/context/AdminAuthContext.jsx'
 import PageHeader from '../../../workspace/components/PageHeader.jsx'
+import { usePersonalisation } from '../../../workspace/features/personalisation/usePersonalisation.js'
+import { formatPersonalDate } from '../../../workspace/utils/formatPersonalDate.js'
 import { getAdministrator, resendAdministratorInvitation, updateAdministratorRole,
   updateAdministratorStatus } from '../../services/administratorsApi.js'
 
@@ -29,6 +31,7 @@ function Detail({ label, value }) {
 }
 
 export default function AdministratorDetailsPage() {
+  const { preferences } = usePersonalisation()
   const { state } = useAdminAuth()
   const { adminId } = useParams()
   const location = useLocation()
@@ -148,8 +151,8 @@ export default function AdministratorDetailsPage() {
           <Detail label="Phone" value={administrator.phoneNumber} />
           <Detail label="Job title" value={administrator.jobTitle} />
           <Detail label="Status" value={administrator.status?.replaceAll('_', ' ').toLowerCase()} />
-          <Detail label="Invited" value={administrator.invitedAt ? new Date(administrator.invitedAt).toLocaleString() : null} />
-          <Detail label="Activated" value={administrator.activatedAt ? new Date(administrator.activatedAt).toLocaleString() : null} />
+          <Detail label="Invited" value={administrator.invitedAt ? formatPersonalDate(administrator.invitedAt, preferences, { includeTime: true }) : null} />
+          <Detail label="Activated" value={administrator.activatedAt ? formatPersonalDate(administrator.activatedAt, preferences, { includeTime: true }) : null} />
         </dl>
       </section>
       <div className="space-y-6">

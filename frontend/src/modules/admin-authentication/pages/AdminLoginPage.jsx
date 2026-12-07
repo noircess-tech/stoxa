@@ -2,17 +2,28 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { adminPaths } from '../../../constants/routePaths.js'
 import AdminLoginForm from '../components/AdminLoginForm.jsx'
 import { useAdminAuth } from '../context/AdminAuthContext.jsx'
+import { preferredWorkspaceLanding } from '../../workspace/utils/landingPreference.js'
+
+function destination(adminId, from) {
+  if (typeof from === 'string' && (from === adminPaths.home || from.startsWith('/admin/')) &&
+      !/^\/admin\/(?:login|activate|setup|forgot-password|verify-recovery|reset-password)(?:\/|$)/.test(from)) {
+    return from
+  }
+  return preferredWorkspaceLanding(adminId ? `stoxa:admin:appearance:${adminId}` : null, adminPaths.home)
+}
 
 export default function AdminLoginPage() {
   const { state, login } = useAdminAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
-  if (state.status === 'authenticated') return <Navigate to={adminPaths.home} replace />
+  if (state.status === 'authenticated') {
+    return <Navigate to={destination(state.adminId, location.state?.from)} replace />
+  }
 
   async function submit(values) {
     const result = await login(values)
-    if (result?.ok) navigate(adminPaths.home, { replace: true })
+    if (result?.ok) navigate(destination(result.adminId, location.state?.from), { replace: true })
     return result?.form ? { form: result.form } : {}
   }
 

@@ -12,7 +12,6 @@ export const iconSizes = [
 export const themes = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
-  { value: 'system', label: 'System' },
 ]
 
 export const defaultPersonalisation = {
@@ -20,5 +19,16 @@ export const defaultPersonalisation = {
   iconSize: 'regular',
   theme: 'dark',
   reduceMotion: false,
+  raisedGlass: true,
+  transparency: true,
+  displayDensity: 'comfortable',
+  language: 'en',
+  timeZone: 'auto',
+  dateFormat: 'DD/MM/YYYY',
+  timeFormat: '24h',
+  defaultLanding: 'home',
+  emailNotifications: true,
+  notificationSounds: true,
+  highContrast: false,
   favourites: [],
 }

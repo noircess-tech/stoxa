@@ -1,73 +1,199 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  AtSign, Building2, ChevronRight, CircleUserRound, KeyRound, LogOut,
+  Mail, Monitor, Phone, Settings2, ShieldCheck, SlidersHorizontal, UserRound,
+} from 'lucide-react'
 import Button from '../../../../components/ui/Button.jsx'
-import { contactFaqPath, publicPaths } from '../../../../constants/routePaths.js'
+import { passwordResetPaths } from '../../../../constants/routePaths.js'
 import { useAuth } from '../../../../context/AuthContext.jsx'
 import AccountDetailsPanel from '../../../authentication/components/AccountDetailsPanel.jsx'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
-import SignOutButton from '../../../sessions/components/SignOutButton.jsx'
-import PageHeader from '../../components/PageHeader.jsx'
 import { accountSessions } from '../../config/navigation.config.js'
-import PersonalisationPanel from '../../features/personalisation/PersonalisationPanel.jsx'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
 import { useWorkspaceMembership } from '../../hooks/useWorkspaceMembership.js'
+import { useWorkspaceText } from '../../i18n/useWorkspaceText.js'
 import { accountName } from '../../utils/greeting.js'
+import AccountSignOutDialog from './AccountSignOutDialog.jsx'
+
+function InitialsAvatar({ src, name, className = '' }) {
+  const [failed, setFailed] = useState(false)
+  const initials = name?.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join('') || '?'
+  return (
+    <span className={'grid shrink-0 place-items-center overflow-hidden rounded-full border border-accent/20 bg-surface text-heading ' + className}>
+      {src && !failed
+        ? <img src={src} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
+        : <span aria-hidden="true" className="font-semibold tracking-tight">{initials}</span>}
+    </span>
+  )
+}
+
+function AccountRow({ icon: Icon, label, detail, onClick, to, expanded, controls }) {
+  const content = <>
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-heading">
+      <Icon size={19} strokeWidth={1.6} aria-hidden="true" />
+    </span>
+    <span className="min-w-0 flex-1 text-left">
+      <span className="block text-sm font-semibold text-heading">{label}</span>
+      {detail && <span className="mt-0.5 block truncate text-xs text-body">{detail}</span>}
+    </span>
+    <ChevronRight size={18} strokeWidth={1.6} aria-hidden="true" className={'shrink-0 text-body transition-transform ' + (expanded ? 'rotate-90' : '')} />
+  </>
+  const classes = 'flex min-h-16 w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-6'
+  if (to) return <Link className={classes} to={to}>{content}</Link>
+  return <button type="button" className={classes} onClick={onClick} aria-expanded={expanded} aria-controls={controls}>{content}</button>
+}
+
+function AccountSection({ title, children }) {
+  return (
+    <section className="workspace-frame workspace-account-section overflow-hidden rounded-panel">
+      <h2 className="px-5 pb-2 pt-5 text-sm font-semibold tracking-[0.02em] text-heading sm:px-6">{title}</h2>
+      <div className="divide-y divide-accent/12">{children}</div>
+    </section>
+  )
+}
+
+function Detail({ label, value, icon: Icon, verified }) {
+  const t = useWorkspaceText()
+  return (
+    <div className="flex items-start gap-3 py-3 text-sm">
+      <Icon size={18} strokeWidth={1.6} className="mt-0.5 shrink-0 text-body" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <dt className="text-xs text-body">{label}</dt>
+        <dd className="mt-0.5 wrap-anywhere font-medium text-heading">{value || t('notAdded')}{verified && <span className="ml-2 text-xs text-body">{t('verified')}</span>}</dd>
+      </div>
+    </div>
+  )
+}
 
 export default function AccountPage() {
+  const t = useWorkspaceText()
   const { account, demo, workspace } = useWorkspace()
   const { state: auth } = useAuth()
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
-  const details = [['Name', accountName(account)], ['Username', account?.username], ['Email', account?.email], ['Phone', account?.phoneNumber]]
-    .filter(([, value]) => value)
-  const assignment = [['Membership ID', !demo && auth.signInSession?.organisationId === workspace.organisation.id
-    ? auth.signInSession.membershipPublicId : null],
-    ['Organisation', membership.organisation], ['Role', membership.role],
-    ['Department', membership.department], ['Branch', membership.branch]].filter(([, value]) => typeof value === 'string' && value.trim())
+  const [activePanel, setActivePanel] = useState(null)
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
+  const liveAccount = !demo && !isOnboardingPreview && Boolean(auth.account && auth.emailVerified)
+  const name = accountName(account) || account?.email || t('account')
+  const organisation = workspace.organisation
+  const organisationName = membership.organisation || organisation.name
+  const organisationLogo = organisation.logoUrl || (workspace.branding?.enabled ? workspace.branding.logoUrl : null)
+  const profilePhoto = account?.profilePhotoUrl || account?.photoUrl || account?.avatarUrl
+  const membershipId = !demo && auth.signInSession?.organisationId === organisation.id
+    ? auth.signInSession.membershipPublicId : null
+  const togglePanel = panel => setActivePanel(current => current === panel ? null : panel)
 
   return (
-    <div className="space-y-7">
-      <PageHeader title="Account" description={demo ? 'Review the sample profile and personalise this workspace.' :
-        'Manage your workspace preferences and review your profile and security.'} />
-      <section className="workspace-frame max-w-2xl space-y-4 rounded-panel p-5 sm:p-7">
-        <h2 className="text-xl font-semibold text-heading">Profile</h2>
-        {!demo && !isOnboardingPreview && auth.account && auth.emailVerified
-          ? <AccountDetailsPanel className="mt-0" />
-          : <dl className="space-y-3">
-          {details.map(([label, value]) => <div key={label} className="grid gap-1 sm:grid-cols-[11rem_1fr]">
-            <dt className="text-sm">{label}</dt>
-            <dd className="text-sm wrap-anywhere font-semibold text-heading">{value}</dd>
-          </div>)}
-        </dl>}
+    <div className="mx-auto w-full max-w-3xl space-y-6 pb-8 sm:space-y-7">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight text-heading sm:text-4xl">{t('account')}</h1>
+        <Link to={path('settings')} aria-label={t('openSettings')}
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-heading transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+          <Settings2 size={21} strokeWidth={1.6} aria-hidden="true" />
+        </Link>
+      </header>
+
+      <section className="flex flex-col items-center gap-2.5 py-2 text-center" aria-label={t('profile')}>
+        <InitialsAvatar src={profilePhoto} name={name} className="size-22 text-2xl sm:size-24" />
+        <h2 className="max-w-full truncate text-xl font-semibold tracking-tight text-heading sm:text-2xl">{name}</h2>
+        <p className="max-w-full truncate text-sm text-body">{account?.username ? '@' + account.username : t('usernameNotSet')}</p>
+        {liveAccount && <Button variant="outline" className="mt-1 min-h-9 px-4 text-sm" onClick={() => setActivePanel('profile')}>{t('editProfile')}</Button>}
       </section>
-      <section className="workspace-frame max-w-2xl space-y-4 rounded-panel p-5 sm:p-7">
-        <h2 className="text-xl font-semibold text-heading">Membership</h2>
-        <dl className="space-y-3">
-          {assignment.map(([label, value]) => <div key={label} className="grid gap-1 sm:grid-cols-[11rem_1fr]">
-            <dt className="text-sm">{label}</dt>
-            <dd className="text-sm wrap-anywhere font-semibold text-heading">{value}</dd>
-          </div>)}
-        </dl>
-      </section>
-      <section id="appearance" className="workspace-frame max-w-2xl space-y-4 rounded-panel p-5 sm:p-7">
-        <h2 className="text-xl font-semibold text-heading">Appearance</h2>
-        <PersonalisationPanel />
-      </section>
-      {!demo && !isOnboardingPreview && (
-        <section className="workspace-frame max-w-2xl space-y-4 rounded-panel p-5 sm:p-7">
-          <h2 className="text-xl font-semibold text-heading">Security</h2>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" to={path(accountSessions)}>Manage active sessions</Button>
-            <SignOutButton />
+
+      <section className="workspace-frame workspace-account-section rounded-panel p-4 sm:p-5" aria-label={t('organisationIdentity')}>
+        <div className="flex items-center gap-3">
+          <InitialsAvatar src={organisationLogo} name={organisationName} className="size-12 text-base" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-heading">{organisationName}</p>
+            <p className="truncate text-xs capitalize text-body">{membership.role || t('roleNotAssigned')}</p>
           </div>
-        </section>
-      )}
-      {!demo && <section className="workspace-frame max-w-2xl space-y-4 rounded-panel p-5 sm:p-7">
-        <h2 className="text-xl font-semibold text-heading">Help and support</h2>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="outline" to={publicPaths.contact}>Contact STOXA</Button>
-          <Button variant="ghost" to={contactFaqPath}>View FAQs</Button>
+          <button type="button" onClick={() => setActivePanel('membership')}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-body hover:bg-surface hover:text-heading focus-visible:outline-2 focus-visible:outline-accent"
+            aria-label={t('viewMembership')}>
+            <ChevronRight size={19} strokeWidth={1.6} aria-hidden="true" />
+          </button>
         </div>
+      </section>
+
+      <AccountSection title={t('personalAccount')}>
+        <AccountRow icon={UserRound} label={t('profile')} detail={t('nameUsernamePhone')} onClick={() => togglePanel('profile')}
+          expanded={activePanel === 'profile'} controls="organisation-account-detail" />
+        <AccountRow icon={CircleUserRound} label={t('accountInformation')} detail={account?.email || t('accountDetails')}
+          onClick={() => togglePanel('information')} expanded={activePanel === 'information'} controls="organisation-account-detail" />
+        <AccountRow icon={ShieldCheck} label={t('security')} detail={t('passwordSessions')}
+          onClick={() => togglePanel('security')} expanded={activePanel === 'security'} controls="organisation-account-detail" />
+      </AccountSection>
+
+      {activePanel && ['profile', 'information', 'security'].includes(activePanel) && <section id="organisation-account-detail"
+        className="workspace-frame workspace-account-section rounded-panel p-5 sm:p-6" aria-label={activePanel === 'profile' ? t('profileDetails') : activePanel === 'information' ? t('accountInformation') : t('security')}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-heading">{activePanel === 'profile' ? t('profile') : activePanel === 'information' ? t('accountInformation') : t('security')}</h2>
+          <button type="button" onClick={() => setActivePanel(null)} className="cursor-pointer text-xs font-medium text-body hover:text-heading">{t('close')}</button>
+        </div>
+        {activePanel === 'profile' && (liveAccount
+          ? <AccountDetailsPanel key="organisation-profile-editor" initialEditing className="mt-4" />
+          : <dl className="mt-4 divide-y divide-accent/12">
+              <Detail icon={UserRound} label={t('name')} value={name} />
+              <Detail icon={AtSign} label={t('username')} value={account?.username ? '@' + account.username : null} />
+              <Detail icon={Phone} label={t('phone')} value={account?.phoneNumber} />
+            </dl>)}
+        {activePanel === 'information' && <>
+          <dl className="mt-3 divide-y divide-accent/12">
+            {account?.publicId && <Detail icon={CircleUserRound} label={t('accountId')} value={account.publicId} />}
+            <Detail icon={Mail} label={t('emailAddress')} value={account?.email} verified={!demo && auth.emailVerified} />
+            <Detail icon={Phone} label={t('phoneNumber')} value={account?.phoneNumber} />
+            <Detail icon={AtSign} label={t('username')} value={account?.username ? '@' + account.username : null} />
+          </dl>
+          {liveAccount && <Button variant="outline" className="mt-4 text-sm" onClick={() => setActivePanel('profile')}>{t('editContact')}</Button>}
+        </>}
+        {activePanel === 'security' && <div className="mt-4 divide-y divide-accent/12">
+          {!demo && !isOnboardingPreview && <>
+            <Link to={passwordResetPaths.request} className="flex min-h-14 items-center gap-3 py-3 text-sm font-medium text-heading hover:text-accent">
+              <KeyRound size={18} strokeWidth={1.6} aria-hidden="true" /> {t('resetPassword')} <ChevronRight size={17} className="ml-auto" aria-hidden="true" />
+            </Link>
+            <Link to={path(accountSessions)} className="flex min-h-14 items-center gap-3 py-3 text-sm font-medium text-heading hover:text-accent">
+              <Monitor size={18} strokeWidth={1.6} aria-hidden="true" /> {t('manageSessions')} <ChevronRight size={17} className="ml-auto" aria-hidden="true" />
+            </Link>
+          </>}
+          {demo && <p className="py-3 text-sm text-body">Security settings are available in an authenticated account.</p>}
+        </div>}
       </section>}
+
+      <AccountSection title={t('organisation')}>
+        <AccountRow icon={Building2} label={t('organisationMembership')} detail={organisationName} onClick={() => togglePanel('membership')}
+          expanded={activePanel === 'membership'} controls="organisation-membership-detail" />
+      </AccountSection>
+      {activePanel === 'membership' && <section id="organisation-membership-detail" className="workspace-frame workspace-account-section rounded-panel p-5 sm:p-6" aria-label={t('viewMembership')}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-heading">{t('organisationMembership')}</h2>
+          <button type="button" onClick={() => setActivePanel(null)} className="cursor-pointer text-xs font-medium text-body hover:text-heading">{t('close')}</button>
+        </div>
+        <dl className="mt-3 divide-y divide-accent/12">
+          {membershipId && <Detail icon={CircleUserRound} label={t('membershipId')} value={membershipId} />}
+          <Detail icon={Building2} label={t('organisation')} value={organisationName} />
+          <Detail icon={ShieldCheck} label={t('assignedRole')} value={membership.role} />
+          <Detail icon={UserRound} label={t('department')} value={membership.department} />
+          <Detail icon={Building2} label={t('branch')} value={membership.branch} />
+        </dl>
+        <Link to={path('organisation')} className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-heading hover:text-accent">{t('viewOrganisation')}</Link>
+      </section>}
+
+      <AccountSection title={t('yourExperience')}>
+        <AccountRow icon={SlidersHorizontal} label={t('preferences')} detail={t('personalExperience')} to={path('preferences')} />
+        <AccountRow icon={Settings2} label={t('settings')} detail={t('workspaceSettings')} to={path('settings')} />
+      </AccountSection>
+
+      {!demo && !isOnboardingPreview && <>
+        <div className="border-t border-accent/12 pt-5">
+          <button type="button" onClick={() => setConfirmSignOut(true)}
+            className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-red-500 transition-colors hover:bg-red-500/8 focus-visible:outline-2 focus-visible:outline-red-500">
+            <LogOut size={19} strokeWidth={1.6} aria-hidden="true" /> {t('signOut')}
+          </button>
+        </div>
+        <AccountSignOutDialog open={confirmSignOut} onClose={() => setConfirmSignOut(false)} />
+      </>}
     </div>
   )
 }

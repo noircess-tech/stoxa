@@ -39,6 +39,8 @@ export const adminPaths = {
   resetPassword: '/admin/reset-password',
   space: '/admin/space',
   account: '/admin/account',
+  preferences: '/admin/preferences',
+  settings: '/admin/settings',
   administrators: '/admin/account/administrators',
   inviteAdministrator: '/admin/account/administrators/invite',
   organisationAccess: '/admin/organisations/:organisationId/access',
