@@ -170,7 +170,7 @@ export default function PlanComparisonExplorer({ plans, catalogue, cycle, onConf
       </div>
       <LazyMotion features={domMax}>
         <LayoutGroup id={id}>
-          <div className="stoxa-nav-glass min-w-0 px-3 py-4 sm:p-6 lg:p-7">
+          <div className="stoxa-nav-glass min-w-0 overflow-x-clip px-3 py-4 sm:p-6 lg:p-7">
             <fieldset className="min-w-0" aria-describedby={id + '-min'}>
               <legend className="text-base font-semibold text-heading">Select plans to compare</legend>
               <p className="mt-1 text-sm" id={id + '-min'}>Keep at least two plans selected.</p>

@@ -38,7 +38,7 @@ export default function PricingCard({
 
   return (
     <m.article
-      className={'stoxa-original-theme stoxa-nav-glass pricing-card flex h-full min-w-0 flex-col p-5 text-body ' +
+      className={'stoxa-nav-glass pricing-card flex h-full min-w-0 flex-col p-5 text-body ' +
         (reserveTrialStrip ? 'pricing-card--strip-space ' : '') +
         (promotedTrial ? 'pricing-card--trial ' : '') +
         'motion-safe:transition-colors hover:border-accent/70 focus-within:border-accent/70 ' +
