@@ -56,6 +56,8 @@ import SubscriptionSelectionPage from './modules/subscriptions/pages/Subscriptio
 import WorkspaceLoading from './modules/workspace/components/WorkspaceLoading.jsx'
 import Unauthorized from './pages/Unauthorized.jsx'
 
+const Masomo = lazy(() => import('./modules/masomo/Masomo.jsx'))
+
 const OrganisationWorkspace = lazy(() => import('./modules/workspace/index.js'))
 const InteractiveDemo = lazy(() => import('./modules/interactive-demo/InteractiveDemo.jsx'))
 const AdminPortal = lazy(() => import('./modules/administration/administration.routes.jsx'))
@@ -216,6 +218,7 @@ export default function App() {
   return (
     <BrowserRouter basename={isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL}>
       <Routes>
+        <Route path="/masomo/*" element={<Suspense fallback={<Spinner label="Opening Masomo" />}><Masomo /></Suspense>} />
         <Route path={publicPaths.demo + '/*'} element={
           <Suspense fallback={
             <main className="workspace-shell grid min-h-dvh place-items-center bg-canvas text-body">
