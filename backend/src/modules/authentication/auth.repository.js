@@ -176,7 +176,7 @@ export function findAccountForSignIn({ email, username }) {
   return prisma.account.findUnique({
     where: email || identifier.includes('@') ? { email: identifier } : { username: identifier },
     select: {
-      platformRole: { select: { adminId: true } },
+      platformRole: { select: { adminId: true, customerAccessPreserved: true } },
       id: true,
       email: true,
       username: true,

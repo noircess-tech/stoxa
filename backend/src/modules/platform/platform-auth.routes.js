@@ -6,7 +6,7 @@ import { verifyPassword, hashPassword } from '../../utils/password.js'
 import { badRequest, unauthenticated, forbidden } from '../../utils/AppError.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
-import { PLATFORM_COOKIE, activeAssignment, loadPlatform, platformCsrf, platformPayload, platformCookieOptions, platformAudit } from './platform-access.js'
+import { PLATFORM_COOKIE, platformPassword, activeAssignment, loadPlatform, platformCsrf, platformPayload, platformCookieOptions, platformAudit } from './platform-access.js'
 
 export const platformAuthRoutes = Router()
 const limit = createRateLimiter({ scope: 'platform:login', windowMs: 900000, max: 10 })
@@ -18,7 +18,7 @@ platformAuthRoutes.post('/login', limit, asyncHandler(async (req, res) => {
   if (!identifier || identifier.length > 254 || typeof password !== 'string' || password.length > 256) throw badRequest('INVALID_CREDENTIALS', 'Enter your username or email and password.')
   const account = await prisma.account.findUnique({ where: identifier.includes('@') ? { email: identifier } : { username: identifier }, include: { platformRole: true } })
   dummyHash ??= hashPassword(generateOpaqueToken())
-  const valid = await verifyPassword(password, account?.passwordHash ?? await dummyHash)
+  const valid = await verifyPassword(password, (account ? platformPassword(account) : null) ?? await dummyHash)
   if (!valid || !account?.platformRole) throw unauthenticated('INVALID_CREDENTIALS', 'Check your username or email and password.')
   if (account.status !== 'ACTIVE' || !account.emailVerifiedAt || !activeAssignment(account.platformRole)) throw forbidden('ADMIN_NOT_ACTIVE', 'This administrator account is not active.')
   const token = generateOpaqueToken()
@@ -26,7 +26,7 @@ platformAuthRoutes.post('/login', limit, asyncHandler(async (req, res) => {
     // Re-read under a shared admin-lifecycle lock before creating a session.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('platform-admin-lifecycle', 0))::text`
     const current = await tx.account.findUnique({ where: { id: account.id }, include: { platformRole: true } })
-    if (current.status !== 'ACTIVE' || !activeAssignment(current.platformRole) || current.passwordHash !== account.passwordHash) throw unauthenticated()
+    if (current.status !== 'ACTIVE' || !activeAssignment(current.platformRole) || platformPassword(current) !== platformPassword(account)) throw unauthenticated()
     const created = await tx.session.create({ data: { accountId: account.id, tokenHash: hashToken(token), portal: 'PLATFORM', kind: 'AUTHENTICATED',
       expiresAt: new Date(Date.now() + Math.min(env.sessionTtlMinutes, 60) * 60000) }, include: { account: { include: { platformRole: true } } } })
     await platformAudit(tx, current.platformRole, 'PLATFORM_SIGNED_IN')

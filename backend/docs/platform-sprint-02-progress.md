@@ -1,3 +1,63 @@
+# Existing-account invitation update
+
+This update supersedes the earlier dedicated-email-only restriction below.
+
+The production-only deployment bootstrap can now invite an **existing ACTIVE,
+email-verified account with a password and no prior platform assignment**. It does
+not grant access when the email matches. The locked service creates only a pending
+assignment with `customerAccessPreserved=true`, sends the OTP/link to that existing
+inbox, and requires all of the following before activating:
+
+1. Valid unexpired invitation and single-use OTP.
+2. Explicit role acceptance (`acceptPlatformRole=true`).
+3. Correct current customer password (at most five guesses on the setup grant).
+4. A new, different Admin Portal password, stored only on the platform assignment.
+
+Frontend activation handles `invitation.existingAccount` by showing current-customer
+password, new platform password, confirmation and acceptance controls. Customer
+username/names/phone are not rewritten by activation. Existing account IDs, public
+IDs, password hash, memberships, onboarding and sessions are retained. Sign in to
+the Admin Portal by the existing username or email plus the PLATFORM password.
+
+Platform password change/recovery changes only the platform credential and revokes
+only platform sessions/challenges. Customer password recovery retains the platform
+credential; its session revocation is restricted to the organisation portal. All
+portal/session/role checks remain. Suspending a platform role does not suspend the
+customer account. Suspending the underlying account still blocks both portals.
+Existing dedicated platform identities remain barred from customer login/recovery.
+A linked account's explicitly requested later profile edits still use the shared
+account profile; activation itself never overwrites it.
+
+Migration `20261207000000_linked_platform_invitation` adds only two assignment
+columns. No customer data is migrated or deleted. Existing dedicated platform users
+keep legacy credential fallback until their next platform password change/recovery;
+linked assignments never fall back to the customer password for platform login.
+
+## One production handoff
+
+After merge, Vercel's production migration hook applies the new columns. Emmanuel
+sets these Production-only settings and redeploys once:
+
+```
+PLATFORM_INITIAL_SUPER_ADMIN_EMAIL=noircess@gmail.com
+PLATFORM_BOOTSTRAP_CONFIRM=INVITE_INITIAL_SUPER_ADMIN
+```
+
+The user explicitly approved this replacement recipient. No local secrets, SQL,
+account deletion, new domain or replacement peppers are needed. Keep RESEND_FROM
+unchanged. The recipient must satisfy the active/verified/password checks above.
+An existing platform assignment still closes bootstrap: do not delete it to retry.
+Check the job log AND inbox. Complete OTP/setup within 10 minutes, using the existing
+customer password to prove ownership, then remove both bootstrap settings. No
+invitation was sent or production setting changed during implementation.
+
+Local regression tests cover linked bootstrap races, pre-activation denial, OTP,
+explicit acceptance/current-password requirements, one-use activation, five-guess
+lockout, byte-for-byte retained customer record and membership, both portal logins,
+separate password recovery and suspended/unverified/passwordless identity refusal.
+
+---
+
 # Easier production provisioning — deployment job
 
 No local production secrets or terminal required. After this change is merged,

@@ -7,7 +7,7 @@ import { isPasswordAcceptable } from '../authentication/auth.validation.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { badRequest, conflict, forbidden, notFound } from '../../utils/AppError.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
-import { loadPlatform, platformCsrf, platformPermission, accountView, platformAudit, activeAssignment, PLATFORM_ROLES } from './platform-access.js'
+import { loadPlatform, platformCsrf, platformPermission, accountView, platformAudit, platformPassword, activeAssignment, PLATFORM_ROLES } from './platform-access.js'
 import { locked, requireCurrent, directoryView, inviteAdministrator, resendInvitation, profileInput, uniqueUsername } from './platform.service.js'
 
 export const platformRoutes = Router()
@@ -30,13 +30,13 @@ platformRoutes.post('/account/profile', platformPermission('account:profile'), a
 }))
 platformRoutes.post('/account/password', platformPermission('account:password'), asyncHandler(async (req,res) => {
   if (typeof req.body?.currentPassword !== 'string' || req.body.currentPassword.length > 256 || !isPasswordAcceptable(req.body?.password)) throw badRequest('INVALID_PASSWORD','Check the current password and new password requirements.')
-  const before = req.platform.session.account.passwordHash
+  const before = platformPassword(req.platform.session.account)
   if (!await verifyPassword(req.body.currentPassword,before)) throw forbidden('CURRENT_PASSWORD_INVALID','Current password is incorrect.')
   const passwordHash = await hashPassword(req.body.password)
   await locked(async tx => {
     const a = await requireCurrent(tx,req.platform.assignment)
-    if (a.account.passwordHash !== before) throw conflict('PASSWORD_CHANGED','Sign in again before changing your password.')
-    await tx.account.update({where:{id:a.accountId},data:{passwordHash}})
+    if (platformPassword({ ...a.account, platformRole: a }) !== before) throw conflict('PASSWORD_CHANGED','Sign in again before changing your password.')
+    await tx.platformRoleAssignment.update({where:{accountId:a.accountId},data:{passwordHash}})
     await tx.session.updateMany({where:{accountId:a.accountId,portal:'PLATFORM',revokedAt:null},data:{revokedAt:new Date()}})
     await tx.platformChallenge.updateMany({where:{accountId:a.accountId,consumedAt:null},data:{consumedAt:new Date()}})
     await platformAudit(tx,a,'PLATFORM_PASSWORD_CHANGED')
