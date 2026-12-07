@@ -23,6 +23,7 @@ enum AccountStatus {
 }
 
 enum PlatformRole {
+  ORGANISATION_ADMIN
   SUPER_ADMIN
   PLATFORM_ADMIN
   FINANCE_ADMIN
@@ -153,6 +154,7 @@ enum OnboardingStep {
 }
 
 model Account {
+  platformChallenges PlatformChallenge[]
   publicId String @unique @default(dbgenerated())
   username        String?       @unique
   id              String        @id @default(dbgenerated("stoxa_uuid_v7()"))
@@ -249,6 +251,12 @@ model MfaRecoveryCode {
 }
 
 model PlatformRoleAssignment {
+  setupStartedAt DateTime?
+  photo Bytes?
+  photoType String?
+  adminId String @unique @default(dbgenerated("stoxa_uuid_v7()"))
+  jobTitle String?
+  profilePhotoUrl String?
   accountId   String       @id
   role        PlatformRole
   activatedAt DateTime?
@@ -508,6 +516,10 @@ model OrganisationModuleConfiguration {
 }
 
 model AuditEvent {
+  details Json?
+  actorAdminId String?
+  targetAdminId String?
+  @@index([actorAdminId, createdAt])
   id             String   @id @default(dbgenerated("stoxa_uuid_v7()"))
   actorAccountId String?
   organisationId String?
@@ -670,4 +682,24 @@ model IdentifierCounter {
   lastValue Int
   organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   @@id([organisationId, kind])
+}
+
+model PlatformChallenge {
+ id String @id @default(dbgenerated("stoxa_uuid_v7()"))
+ accountId String?
+ account Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+ purpose String
+ role PlatformRole?
+ email String
+ tokenHash String @unique
+ codeHash String
+ grantHash String? @unique
+ expiresAt DateTime
+ grantExpiresAt DateTime?
+ verifiedAt DateTime?
+ consumedAt DateTime?
+ attempts Int @default(0)
+ sentAt DateTime @default(now())
+ createdAt DateTime @default(now())
+ @@index([accountId, purpose])
 }

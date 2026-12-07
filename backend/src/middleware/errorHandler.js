@@ -14,6 +14,10 @@ export function errorHandler(error, request, response, next) {
     return next(error)
   }
 
+  if (error.code === 'P2002' && JSON.stringify(error.meta?.target ?? '').toLowerCase().includes('username')) {
+    return response.status(409).json({ code: 'USERNAME_ALREADY_REGISTERED', message: 'That username is already registered.', error: 'That username is already registered.' })
+  }
+
   const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600
     ? error.status
     : 500

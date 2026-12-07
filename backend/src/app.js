@@ -1,3 +1,5 @@
+import { platformAuthRoutes } from './modules/platform/platform-auth.routes.js'
+import { platformRoutes } from './modules/platform/platform.routes.js'
 import billingOperationsRoutes from './modules/subscriptions/billing-operations.routes.js'
 import cookieParser from 'cookie-parser'
 import express from 'express'
@@ -47,6 +49,8 @@ app.get('/api/health', async (_request, response) => {
   }
 })
 
+app.use('/api/auth/platform', platformAuthRoutes)
+app.use('/api/platform', platformRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/billing-operations', billingOperationsRoutes)
 app.use('/api/organisations', organisationRoutes)
