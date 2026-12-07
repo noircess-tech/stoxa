@@ -10,7 +10,7 @@ import { prisma } from '../../config/database.js'
  */
 
 export function findAccountIdByEmail(email) {
-  return prisma.account.findUnique({ where: { email, platformRole: { is: null } }, select: { id: true } })
+  return prisma.account.findUnique({ where: { email, OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] }, select: { id: true } })
 }
 
 export function createRecoveryChallenge(accountId, verifier, expiresAt) {
@@ -27,12 +27,12 @@ export function createRecoveryChallenge(accountId, verifier, expiresAt) {
 }
 
 export function setChallengeVerifier(challengeId, verifier) {
-  return prisma.authChallenge.update({ where: { id: challengeId, account: { platformRole: { is: null } } }, data: { verifier } })
+  return prisma.authChallenge.update({ where: { id: challengeId, account: { OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] } }, data: { verifier } })
 }
 
 export function findRecoveryChallenge(challengeId) {
   return prisma.authChallenge.findUnique({
-    where: { id: challengeId, account: { platformRole: { is: null } } },
+    where: { id: challengeId, account: { OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] } },
     select: {
       id: true,
       accountId: true,
@@ -77,22 +77,23 @@ export function consumeChallenge(challengeId, now) {
 
 export function recordFailedAttempt(challengeId) {
   return prisma.authChallenge
-    .update({ where: { id: challengeId, account: { platformRole: { is: null } } }, data: { attempts: { increment: 1 } }, select: { attempts: true } })
+    .update({ where: { id: challengeId, account: { OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] } }, data: { attempts: { increment: 1 } }, select: { attempts: true } })
     .catch(() => null)
 }
 
 export function invalidateChallenge(challengeId) {
   return prisma.authChallenge
-    .update({ where: { id: challengeId, account: { platformRole: { is: null } } }, data: { invalidatedAt: new Date() } })
+    .update({ where: { id: challengeId, account: { OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] } }, data: { invalidatedAt: new Date() } })
     .catch(() => null)
 }
 
 /**
- * Replaces the password and revokes every live session in one transaction.
+ * Replaces the customer password and revokes every live organisation session.
  *
  * Revoking sessions is the whole point of a reset: if someone else is signed in
  * to the account, changing the password must throw them out. Leaving their
  * sessions alive would let an attacker who already had access keep it.
+ * Linked platform sessions use an independent credential and are not revoked.
  */
 export function completeReset(accountId, passwordHash) {
   return prisma.$transaction(async (tx) => {
@@ -103,7 +104,7 @@ export function completeReset(accountId, passwordHash) {
     })
 
     const revoked = await tx.session.updateMany({
-      where: { accountId, revokedAt: null },
+      where: { accountId, portal: 'ORGANISATION', revokedAt: null },
       data: { revokedAt: new Date() },
     })
 
@@ -129,7 +130,7 @@ export function findAccountEmailById(accountId) {
  */
 export function findRecoveryChallengeByVerifier(verifier) {
   return prisma.authChallenge.findFirst({
-    where: { verifier, portal: 'ORGANISATION', purpose: 'RECOVERY', account: { platformRole: { is: null } } },
+    where: { verifier, portal: 'ORGANISATION', purpose: 'RECOVERY', account: { OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] } },
     select: {
       id: true,
       accountId: true,

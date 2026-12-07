@@ -29,7 +29,7 @@ export default function AdminAccountSetupPage() {
     <>
       <AdminSetupStepper step={2} />
       <h1 tabIndex={-1} className="section-heading">Create your administrator account</h1>
-      <p className="page-intro">Set your username, profile and permanent password. Your invitation email and role are assigned by STOXA.</p>
+      <p className="page-intro">Accept your invitation and set up Admin Portal access. Existing customer accounts keep their customer credentials and memberships.</p>
       <AdminAccountSetupForm invitation={activation.invitation} onSubmit={submit} />
       <Link to={adminPaths.login} className="text-action mt-6 text-sm">Return to admin sign in</Link>
     </>

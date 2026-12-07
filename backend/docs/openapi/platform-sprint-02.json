@@ -864,38 +864,67 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "setupToken": {
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "setupToken": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "password": {
+                        "type": "string"
+                      },
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      },
+                      "phoneNumber": {
+                        "type": "string"
+                      },
+                      "jobTitle": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "setupToken",
+                      "username",
+                      "password",
+                      "firstName",
+                      "lastName",
+                      "phoneNumber",
+                      "jobTitle"
+                    ]
                   },
-                  "username": {
-                    "type": "string"
-                  },
-                  "password": {
-                    "type": "string"
-                  },
-                  "firstName": {
-                    "type": "string"
-                  },
-                  "lastName": {
-                    "type": "string"
-                  },
-                  "phoneNumber": {
-                    "type": "string"
-                  },
-                  "jobTitle": {
-                    "type": "string"
+                  {
+                    "type": "object",
+                    "required": [
+                      "setupToken",
+                      "password",
+                      "currentPassword",
+                      "acceptPlatformRole"
+                    ],
+                    "properties": {
+                      "setupToken": {
+                        "type": "string"
+                      },
+                      "password": {
+                        "type": "string",
+                        "description": "New separate platform password; must differ from customer password"
+                      },
+                      "currentPassword": {
+                        "type": "string",
+                        "description": "Current customer password; never replaced by linking"
+                      },
+                      "acceptPlatformRole": {
+                        "const": true
+                      }
+                    }
                   }
-                },
-                "required": [
-                  "setupToken",
-                  "username",
-                  "password",
-                  "firstName",
-                  "lastName",
-                  "phoneNumber",
-                  "jobTitle"
                 ]
               }
             }
@@ -2863,6 +2892,10 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "existingAccount": {
+            "type": "boolean",
+            "description": "True only for an owner-invited verified existing customer; requires current password and explicit acceptance."
           }
         },
         "required": [
