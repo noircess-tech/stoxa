@@ -54,7 +54,7 @@ export function AdminAuthProvider({ children }) {
       if (requestId !== generation.current) return { ignored: true }
       setState(current => ({ ...current, ...session, status: 'authenticated', error: null,
         activation: null, recovery: null }))
-      return { ok: true }
+      return { ok: true, adminId: session.adminId }
     } catch (error) {
       if (requestId !== generation.current) return { ignored: true }
       setState(current => ({ ...current, status: 'anonymous', error: error.message }))

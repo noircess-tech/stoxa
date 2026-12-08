@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { LogOut, ShieldUser, UserRound } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, ChevronRight, Clock3, IdCard, LockKeyhole, LogOut, Mail, Phone, Settings2, ShieldCheck, ShieldUser, SlidersHorizontal, UserRound } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import Button from '../../../components/ui/Button.jsx'
 import { adminPaths } from '../../../constants/routePaths.js'
 import { adminRoleLabels } from '../../../constants/roles.js'
@@ -8,27 +8,54 @@ import { useAdminAuth } from '../../admin-authentication/context/AdminAuthContex
 import PageHeader from '../../workspace/components/PageHeader.jsx'
 import ProfileSection from '../account/ProfileSection.jsx'
 import SecuritySection from '../account/SecuritySection.jsx'
-import PreferencesSection from '../account/PreferencesSection.jsx'
 import SignOutDialog from '../account/SignOutDialog.jsx'
 import { adminPhotoSource } from '../account/adminPhotoSource.js'
 import { getAdminAccount } from '../services/adminAccountApi.js'
+import { usePersonalisation } from '../../workspace/features/personalisation/usePersonalisation.js'
+import { useWorkspaceText } from '../../workspace/i18n/useWorkspaceText.js'
+import { formatPersonalDate } from '../../workspace/utils/formatPersonalDate.js'
 
-const tabs = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'security', label: 'Security' },
-  { id: 'preferences', label: 'Preferences' },
-]
+const sectionTitles = {
+  profile: 'profile',
+  information: 'accountInformation',
+  security: 'security',
+  access: 'administratorAccess',
+}
+
+function AccountRow({ icon: Icon, label, value, onClick, to }) {
+  const content = <>
+    <span className="workspace-tile grid size-10 shrink-0 place-items-center rounded-xl text-heading" aria-hidden="true">
+      <Icon className="size-5" strokeWidth={1.6} />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-medium text-heading">{label}</span>
+      {value && <span className="mt-0.5 block truncate text-sm text-body">{value}</span>}
+    </span>
+    <ChevronRight className="size-4 shrink-0 text-body" aria-hidden="true" />
+  </>
+  const className = 'flex min-h-17 w-full items-center gap-3 border-b border-(--workspace-divider) px-1 py-3 text-left last:border-b-0 hover:bg-(--workspace-hover) focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+  if (to) return <Link to={to} className={className}>{content}</Link>
+  return <button type="button" onClick={onClick} className={className}>{content}</button>
+}
+
+function AccountGroup({ title, children }) {
+  return <section className="workspace-frame rounded-panel px-5 py-5 sm:px-7" aria-label={title}>
+    <h2 className="mb-2 text-base font-semibold text-heading">{title}</h2>
+    <div>{children}</div>
+  </section>
+}
 
 export default function AdminAccountPage() {
+  const { preferences } = usePersonalisation()
+  const t = useWorkspaceText()
   const { state, logout, refresh } = useAdminAuth()
   const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [photoRevision, setPhotoRevision] = useState(0)
-  const [activeTab, setActiveTab] = useState('profile')
+  const [section, setSection] = useState(null)
   const [signOutOpen, setSignOutOpen] = useState(false)
-  const tabRefs = useRef({})
 
   const load = useCallback(async signal => {
     setLoading(true)
@@ -72,90 +99,122 @@ export default function AdminAccountPage() {
     else window.location.replace(adminPaths.login)
   }
 
-  function handleTabKeys(event, index) {
-    let next
-    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
-    else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = tabs.length - 1
-    else return
-    event.preventDefault()
-    setActiveTab(tabs[next].id)
-    tabRefs.current[tabs[next].id]?.focus()
-  }
-
   const currentProfile = profile ?? state.account
-  const fullName = [currentProfile?.firstName, currentProfile?.lastName].filter(Boolean).join(' ')
+  const fullName = [currentProfile?.firstName, currentProfile?.lastName].filter(Boolean).join(' ') || 'Administrator'
   const initials = [currentProfile?.firstName?.[0], currentProfile?.lastName?.[0]].filter(Boolean).join('').toUpperCase()
+  const roleName = adminRoleLabels[state.role] || state.role || 'Administrator'
+  const photoUrl = currentProfile?.profilePhotoUrl ? adminPhotoSource(currentProfile, photoRevision) : null
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-7 sm:space-y-8">
-      <PageHeader title="Account" description="Manage your personal information, security and preferences." />
+  return <div className="mx-auto max-w-3xl space-y-6 pb-4 sm:space-y-7">
+    <PageHeader title={section ? t(sectionTitles[section]) : t('account')}>
+      {section ? <button type="button" onClick={() => setSection(null)} aria-label={t('backToAccount')}
+        className="workspace-button-secondary inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        <ArrowLeft className="size-4" aria-hidden="true" />{t('backToAccount')}
+      </button> : <Link to="/admin/settings" aria-label={t('settings')} title={t('settings')}
+        className="workspace-button-secondary grid size-11 place-items-center rounded-control border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        <Settings2 className="size-5" strokeWidth={1.6} aria-hidden="true" />
+      </Link>}
+    </PageHeader>
 
-      {loading && <p role="status" className="text-sm">Loading your account…</p>}
-      {error && <div role="alert" className="workspace-frame rounded-panel p-5 text-sm">
-        <p>{error}</p>
-        <Button variant="text" onClick={() => void load()}>Try again</Button>
-      </div>}
-      {!currentProfile && !loading && !error && <p role="status" className="workspace-frame rounded-panel p-5 text-sm">
-        No administrator account details are available. Try reloading the page.
-      </p>}
+    {loading && <p role="status" className="text-sm">Loading your account…</p>}
+    {error && <div role="alert" className="workspace-frame rounded-panel p-5 text-sm">
+      <p>{error}</p><Button variant="text" onClick={() => void load()}>Try again</Button>
+    </div>}
+    {!currentProfile && !loading && !error && <p role="status" className="workspace-frame rounded-panel p-5 text-sm">
+      No administrator account details are available. Try reloading the page.
+    </p>}
 
-      {currentProfile && <>
-        <section aria-label="Administrator profile summary" className="workspace-frame rounded-panel p-5 sm:p-7">
-          <div className="flex flex-wrap items-center gap-4 sm:gap-5">
-            <span className="workspace-tile grid size-17 shrink-0 place-items-center overflow-hidden rounded-full text-xl font-semibold text-heading sm:size-20">
-              {currentProfile.profilePhotoUrl ? <img src={adminPhotoSource(currentProfile, photoRevision)}
-                alt={`${fullName || 'Administrator'} profile`} className="size-full object-cover" />
-                : initials || <UserRound className="size-8" aria-hidden="true" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl font-semibold tracking-tight text-heading sm:text-2xl">
-                {fullName || 'Administrator'}
-              </h2>
-              <p className="mt-1 wrap-anywhere text-sm">{currentProfile.username ? `@${currentProfile.username}` : 'Username not set'}</p>
-              <p className="mt-2 inline-flex rounded-full border border-(--workspace-line) bg-surface px-3 py-1 text-xs font-medium text-heading">
-                {adminRoleLabels[state.role] || 'Administrator'}
-              </p>
-            </div>
-            {state.role === 'SUPER_ADMIN' && <Button to="/admin/account/administrators" variant="outline"
-              className="w-full sm:w-auto"><ShieldUser className="size-4" aria-hidden="true" />Manage administrators</Button>}
-          </div>
-        </section>
+    {currentProfile && !section && <>
+      <section aria-label={t('profile')} className="pt-1 text-center">
+        <span className="workspace-tile mx-auto grid size-24 place-items-center overflow-hidden rounded-full text-2xl font-semibold text-heading sm:size-28">
+          {photoUrl ? <img src={photoUrl} alt={fullName + ' profile'} className="size-full object-cover" />
+            : initials || <UserRound className="size-9" aria-hidden="true" />}
+        </span>
+        <h2 className="mt-4 text-2xl font-semibold tracking-tight text-heading">{fullName}</h2>
+        <p className="mt-1 text-sm text-body">{currentProfile.username ? '@' + currentProfile.username : t('usernameNotSet')}</p>
+        <button type="button" onClick={() => setSection('profile')}
+          className="workspace-button-secondary mt-4 inline-flex min-h-10 items-center justify-center rounded-control border px-5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          {t('editProfile')}
+        </button>
+      </section>
 
-        <div className="border-b border-(--workspace-divider)" role="tablist" aria-label="Account sections">
-          <div className="flex gap-7 overflow-x-auto sm:gap-10">
-            {tabs.map((tab, index) => <button key={tab.id} ref={node => { tabRefs.current[tab.id] = node }}
-              id={`admin-account-tab-${tab.id}`} type="button" role="tab"
-              aria-selected={activeTab === tab.id} aria-controls={`admin-account-panel-${tab.id}`}
-              tabIndex={activeTab === tab.id ? 0 : -1} onKeyDown={event => handleTabKeys(event, index)}
-              onClick={() => setActiveTab(tab.id)}
-              className={'relative min-h-12 shrink-0 cursor-pointer border-b-2 px-1 pb-3 pt-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-                (activeTab === tab.id ? 'border-heading text-heading' : 'border-transparent text-body hover:text-heading')}>
-              {tab.label}
-            </button>)}
-          </div>
-        </div>
-
-        {tabs.map(tab => <div key={tab.id} id={`admin-account-panel-${tab.id}`} role="tabpanel"
-          aria-labelledby={`admin-account-tab-${tab.id}`} tabIndex={activeTab === tab.id ? 0 : -1}
-          hidden={activeTab !== tab.id}
-          className="outline-none focus-visible:rounded-panel focus-visible:outline-2 focus-visible:outline-accent">
-          {activeTab === tab.id && tab.id === 'profile' && <ProfileSection profile={currentProfile} adminId={state.adminId}
-            role={state.role} csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
-            verifiedSession={state.status === 'authenticated'} onSaved={saved} />}
-          {activeTab === tab.id && tab.id === 'security' && <SecuritySection csrfToken={state.csrfToken} onPasswordChanged={passwordChanged} />}
-          {activeTab === tab.id && tab.id === 'preferences' && <PreferencesSection />}
-        </div>)}
-
-        <div className="border-t border-(--workspace-divider) pt-6">
-          <button type="button" onClick={() => setSignOutOpen(true)}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-3 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-red-400">
-            <LogOut className="size-5" strokeWidth={1.6} aria-hidden="true" />Sign out
+      <section aria-label={t('administrationIdentity')} className="workspace-frame rounded-panel px-5 py-4 sm:px-6">
+        <div className="flex items-center gap-4">
+          <span className="workspace-tile grid size-12 shrink-0 place-items-center rounded-xl text-heading" aria-hidden="true">
+            <ShieldUser className="size-6" strokeWidth={1.5} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-heading">STOXA Administration</span>
+            <span className="mt-0.5 block text-sm text-body">{roleName}</span>
+          </span>
+          <button type="button" onClick={() => setSection('access')} aria-label={t('viewAccess')}
+            className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-(--workspace-hover) focus-visible:outline-2 focus-visible:outline-accent">
+            <ChevronRight className="size-5" aria-hidden="true" />
           </button>
         </div>
-      </>}
-      <SignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} onConfirm={confirmSignOut} />
-    </div>
-  )
+      </section>
+
+      <AccountGroup title={t('personalAccount')}>
+        <AccountRow icon={UserRound} label={t('profile')} value={t('nameUsernamePhoto')} onClick={() => setSection('profile')} />
+        <AccountRow icon={IdCard} label={t('accountInformation')} value={t('emailAndPhone')} onClick={() => setSection('information')} />
+        <div className="grid gap-1 border-b border-(--workspace-divider) px-1 py-3 text-sm sm:grid-cols-2">
+          <span className="flex min-w-0 items-center gap-2 text-body"><Mail className="size-4 shrink-0" aria-hidden="true" />{t('email')}</span>
+          <span className="wrap-anywhere text-heading">{currentProfile.email || t('notAvailable')}</span>
+        </div>
+        <div className="grid gap-1 border-b border-(--workspace-divider) px-1 py-3 text-sm sm:grid-cols-2">
+          <span className="flex min-w-0 items-center gap-2 text-body"><Phone className="size-4 shrink-0" aria-hidden="true" />{t('phone')}</span>
+          <span className="text-heading">{currentProfile.phoneNumber || t('notAdded')}</span>
+        </div>
+        <AccountRow icon={LockKeyhole} label={t('security')} value={t('passwordAndSession')} onClick={() => setSection('security')} />
+      </AccountGroup>
+
+      <AccountGroup title={t('administration')}>
+        <AccountRow icon={ShieldCheck} label={t('administratorAccess')} value={roleName} onClick={() => setSection('access')} />
+        {state.role === 'SUPER_ADMIN' && <AccountRow icon={ShieldUser} label={t('manageAdministrators')} to={adminPaths.administrators} />}
+      </AccountGroup>
+
+      <AccountGroup title={t('yourExperience')}>
+        <AccountRow icon={SlidersHorizontal} label={t('preferences')} to="/admin/preferences" />
+        <AccountRow icon={Settings2} label={t('settings')} to="/admin/settings" />
+      </AccountGroup>
+    </>}
+
+    {currentProfile && section === 'profile' && <ProfileSection profile={currentProfile} adminId={state.adminId}
+      role={state.role} csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
+      verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['personal']} />}
+
+    {currentProfile && section === 'information' && <ProfileSection profile={currentProfile} adminId={state.adminId}
+      role={state.role} csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
+      verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['contact']} />}
+
+    {currentProfile && section === 'security' && <div className="space-y-5">
+      <SecuritySection csrfToken={state.csrfToken} onPasswordChanged={passwordChanged} />
+      <section className="workspace-frame rounded-panel p-5 sm:p-7" aria-label={t('currentSession')}>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-heading"><Clock3 className="size-5" strokeWidth={1.6} aria-hidden="true" />{t('currentSession')}</h2>
+        <p className="mt-2 text-sm">{state.sessionExpiresAt
+          ? 'This sign-in is scheduled to expire ' + formatPersonalDate(state.sessionExpiresAt, preferences, { includeTime: true }) + '.'
+          : t('currentDevice')}</p>
+      </section>
+    </div>}
+
+    {currentProfile && section === 'access' && <div className="space-y-5">
+      <ProfileSection profile={currentProfile} adminId={state.adminId} role={state.role}
+        csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
+        verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['admin']} />
+      {Array.isArray(state.permissions) && state.permissions.length > 0 && <section className="workspace-frame rounded-panel p-5 sm:p-7" aria-label="Assigned permissions">
+        <h2 className="text-base font-semibold text-heading">Assigned permissions</h2>
+        <ul className="mt-4 space-y-2 text-sm text-body">
+          {state.permissions.filter(permission => typeof permission === 'string').map(permission => <li key={permission} className="font-medium text-heading">{permission}</li>)}
+        </ul>
+      </section>}
+    </div>}
+
+    {currentProfile && <div className="border-t border-(--workspace-divider) pt-6">
+      <button type="button" onClick={() => setSignOutOpen(true)}
+        className="inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-3 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-red-400">
+        <LogOut className="size-5" strokeWidth={1.6} aria-hidden="true" />{t('signOut')}
+      </button>
+    </div>}
+    <SignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} onConfirm={confirmSignOut} />
+  </div>
 }

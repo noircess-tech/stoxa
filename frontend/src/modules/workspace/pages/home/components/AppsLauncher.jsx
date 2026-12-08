@@ -4,12 +4,14 @@ import { useCallback, useId, useState } from 'react'
 import Button from '../../../../../components/ui/Button.jsx'
 import ApplicationGrid from '../../../components/applications/ApplicationGrid.jsx'
 import WorkspaceEmptyState from '../../../components/WorkspaceEmptyState.jsx'
+import { usePersonalisation } from '../../../features/personalisation/usePersonalisation.js'
 
 const filters = [['all', 'All'], ['system', 'System'], ['business', 'Business']]
 
 export default function AppsLauncher({ applications }) {
   const id = useId()
-  const reduced = useReducedMotion()
+  const { preferences } = usePersonalisation()
+  const reduced = useReducedMotion() || preferences.reduceMotion
   const [searchOpen, setSearchOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
   const [query, setQuery] = useState('')

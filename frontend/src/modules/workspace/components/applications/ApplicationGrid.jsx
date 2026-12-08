@@ -3,8 +3,8 @@ import { usePersonalisation } from '../../features/personalisation/usePersonalis
 import ApplicationShortcut from './ApplicationShortcut.jsx'
 
 export default function ApplicationGrid({ applications, pinned = false }) {
-  const { preferences: { layout }, moveFavourite } = usePersonalisation()
-  const reduced = useReducedMotion()
+  const { preferences: { layout, reduceMotion }, moveFavourite } = usePersonalisation()
+  const reduced = useReducedMotion() || reduceMotion
   const list = pinned ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5' :
     layout === 'list' ? 'grid gap-2' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-4'
   return (
