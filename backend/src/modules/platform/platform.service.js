@@ -1,3 +1,4 @@
+import { codeTemplate } from '../../integrations/email/resend.client.js'
 import { prisma } from '../../config/database.js'
 import { env } from '../../config/env.js'
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../utils/AppError.js'
@@ -35,10 +36,11 @@ async function sendMail(email, code, token, invitation, key) {
   assertMailConfigured()
   const link = new URL('/admin/activate', env.frontendBaseUrl)
   link.searchParams.set('token', token)
+  const template = invitation ? undefined : codeTemplate(env.resendPasswordResetTemplateId, 'RESET_CODE', code, 10)
   const response = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${env.resendApiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
     body: JSON.stringify({ from: env.resendFrom, to: [email], subject: invitation ? 'STOXA administrator invitation' : 'STOXA administrator password reset',
-      text: `${invitation ? `Activate your invited administrator account: ${link.href}\n` : ''}Your one-use code is ${code}. It expires in 10 minutes. If you did not request this, ignore it.` }) })
+      ...(template ? { template } : { text: `${invitation ? `Activate your invited administrator account: ${link.href}\n` : ''}Your one-use code is ${code}. It expires in 10 minutes. If you did not request this, ignore it.` }) }) })
   if (!response.ok) throw new AppError('EMAIL_DELIVERY_FAILED', 'Could not send administrator email. Try again shortly.', 503)
 }
 async function issue(tx, account, purpose, role, token = generateOpaqueToken()) {
