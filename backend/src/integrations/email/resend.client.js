@@ -89,25 +89,35 @@ function recoveryText(code, expiresInMinutes) {
  * request a reset needs to know that ignoring it is safe, and "verify your email"
  * would read as though something had already changed.
  */
-export async function sendPasswordResetCode({ to, code, expiresInMinutes }) {
+export async function sendPasswordResetCode({ to, code, expiresInMinutes, firstName }) {
   return sendEmail({
     to,
     subject: 'Your STOXA password reset code',
     text: recoveryText(code, expiresInMinutes),
-    html: verificationHtml(code, expiresInMinutes).replace('verify your email', 'reset your password'),
+    html: verificationHtml(code, expiresInMinutes).replace('Verify your email', 'Reset your password').replace('Enter this code to finish creating your account.', 'Enter this code to reset your password. Your password has not changed yet.'),
+    template: codeTemplate(env.resendPasswordResetTemplateId, 'RESET_CODE', code, expiresInMinutes, firstName),
   })
 }
 
-export async function sendVerificationCode({ to, code, expiresInMinutes }) {
+export async function sendVerificationCode({ to, code, expiresInMinutes, firstName }) {
   return sendEmail({
     to,
     subject: 'Your STOXA verification code',
     text: verificationText(code, expiresInMinutes),
     html: verificationHtml(code, expiresInMinutes),
+    template: codeTemplate(env.resendVerificationTemplateId, 'VERIFICATION_CODE', code, expiresInMinutes, firstName),
   })
 }
 
-async function sendEmail({ to, subject, text, html }) {
+export function codeTemplate(id, codeName, code, expiresInMinutes, firstName) {
+  if (!id) return undefined
+  return { id, variables: {
+    FIRST_NAME: typeof firstName === 'string' && firstName.trim() ? firstName.trim() : 'there',
+    [codeName]: String(code), EXPIRY_MINUTES: String(expiresInMinutes), YEAR: String(new Date().getUTCFullYear()),
+  } }
+}
+
+async function sendEmail({ to, subject, text, html, template }) {
   if (!env.resendApiKey) {
     throw new EmailDeliveryError('Email delivery is not configured (RESEND_API_KEY is unset).', {
       code: 'EMAIL_NOT_CONFIGURED',
@@ -129,8 +139,7 @@ async function sendEmail({ to, subject, text, html }) {
         from: env.resendFrom,
         to: [to],
         subject,
-        text,
-        html,
+        ...(template ? { template } : { text, html }),
       }),
       signal: controller.signal,
     })

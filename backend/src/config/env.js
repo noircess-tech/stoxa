@@ -83,7 +83,9 @@ export const env = {
    */
   // The production Vercel project originally saved the Resend key as STOXA.
   resendApiKey: optional('RESEND_API_KEY') ?? optional('STOXA'),
-  resendFrom: optional('RESEND_FROM'),
+  resendFrom: optional('RESEND_FROM') ?? optional('RESEND_FROM_EMAIL'),
+  resendVerificationTemplateId: optional('RESEND_VERIFICATION_TEMPLATE_ID'),
+  resendPasswordResetTemplateId: optional('RESEND_PASSWORD_RESET_TEMPLATE_ID'),
 
   /**
    * Paystack. Optional at boot for the same reason as the mail keys: the API
