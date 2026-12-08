@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom'
 import { useAdminAuth } from '../../admin-authentication/context/AdminAuthContext.jsx'
 import { usePersonalisation } from '../../workspace/features/personalisation/usePersonalisation.js'
+import DesktopLauncher from '../../workspace/components/desktop/DesktopLauncher.jsx'
+import { useDesktopWorkspace } from '../../workspace/layouts/useDesktopWorkspace.js'
+import { getAdminDesktopApplications } from '../config/adminDesktopApplications.js'
 import { greeting } from '../../workspace/utils/greeting.js'
 import AdminBadge from '../components/AdminBadge.jsx'
 import { getAdminModulesForRole } from '../config/adminModuleCatalog.js'
@@ -36,6 +39,8 @@ function PlannedApplication({ module, iconSize }) {
 export default function AdminHomePage() {
   const { state } = useAdminAuth()
   const { preferences: { layout, iconSize } } = usePersonalisation()
+  const desktop = useDesktopWorkspace()
+  if (desktop) return <DesktopLauncher applications={getAdminDesktopApplications(state)} />
   const explicitModuleIds = Array.isArray(state.permissions)
     ? state.permissions.filter(permission => typeof permission === 'string' && /^PM-\d{2}$/.test(permission))
     : []

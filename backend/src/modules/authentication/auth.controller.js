@@ -76,6 +76,11 @@ export const session = asyncHandler(async (request, response) => {
   })
 })
 
+export const memberships = asyncHandler(async (request, response) => {
+  const memberships = await service.listMemberships(request.account.id)
+  response.set('Cache-Control', 'no-store').json({ memberships })
+})
+
 export const updateProfile = asyncHandler(async (request, response) => {
   const input = parseOrThrow(parseProfile(request.body))
   response.status(200).json(await service.updateProfile(request.session, input))

@@ -13,12 +13,11 @@ function oneOf(value, choices, fallback) {
   return choices.includes(value) ? value : fallback
 }
 
-function readPreferences(key) {
+function readPreferences(key, knownIds = new Set(applicationRegistry.map(app => app.id))) {
   if (!key) return { ...defaultPersonalisation }
   try {
     const saved = JSON.parse(localStorage.getItem(key))
     if (!saved || typeof saved !== 'object') return { ...defaultPersonalisation }
-    const knownIds = new Set(applicationRegistry.map(app => app.id))
     return {
       ...defaultPersonalisation,
       layout: oneOf(saved.layout, layouts.map(option => option.value), defaultPersonalisation.layout),
@@ -27,6 +26,7 @@ function readPreferences(key) {
         saved.theme === 'system' ? resolveWorkspaceTheme('system') : defaultPersonalisation.theme),
       reduceMotion: saved.reduceMotion === true,
       raisedGlass: saved.raisedGlass !== false,
+      desktopSidebarExpanded: saved.desktopSidebarExpanded !== false,
       transparency: saved.transparency !== false,
       displayDensity: oneOf(saved.displayDensity, ['comfortable', 'compact'], 'comfortable'),
       language: oneOf(saved.language, ['en', 'sw'], 'en'),
@@ -64,8 +64,8 @@ export function readWorkspaceTheme(key) {
   return readWorkspaceAppearance(key).theme
 }
 
-export function usePersonalisationState(key, availableIds) {
-  const [preferences, setPreferences] = useState(() => readPreferences(key))
+export function usePersonalisationState(key, availableIds, knownIds) {
+  const [preferences, setPreferences] = useState(() => readPreferences(key, knownIds))
   const [saveError, setSaveError] = useState('')
   const current = useRef(preferences)
 
@@ -88,13 +88,13 @@ export function usePersonalisationState(key, availableIds) {
     if (!key) return undefined
     const sync = event => {
       if (event.key !== key) return
-      const next = readPreferences(key)
+      const next = readPreferences(key, knownIds)
       current.current = next
       setPreferences(next)
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [key])
+  }, [key, knownIds])
 
   function setPreference(name, value) {
     if (!(name in defaultPersonalisation)) return false
@@ -110,9 +110,12 @@ export function usePersonalisationState(key, availableIds) {
   }
 
   function moveFavourite(id, target) {
+    if (!availableIds.has(id) || (typeof target === 'string' && !availableIds.has(target))) return
     const favourites = [...current.current.favourites]
     const from = favourites.indexOf(id)
-    const to = typeof target === 'number' ? from + target : favourites.indexOf(target)
+    const available = favourites.filter(favourite => availableIds.has(favourite))
+    const targetId = typeof target === 'number' ? available[available.indexOf(id) + target] : target
+    const to = favourites.indexOf(targetId)
     if (from < 0 || to < 0 || to >= favourites.length || from === to) return
     favourites.splice(from, 1)
     favourites.splice(to, 0, id)
