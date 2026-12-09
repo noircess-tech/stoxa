@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ChevronRight, Clock3, IdCard, LockKeyhole, LogOut, Mail, Phone, Settings2, ShieldCheck, ShieldUser, SlidersHorizontal, UserRound } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../../components/ui/Button.jsx'
 import { adminPaths } from '../../../constants/routePaths.js'
 import { adminRoleLabels } from '../../../constants/roles.js'
 import { useAdminAuth } from '../../admin-authentication/context/AdminAuthContext.jsx'
 import PageHeader from '../../workspace/components/PageHeader.jsx'
-import { useDesktopWorkspace } from '../../workspace/layouts/useDesktopWorkspace.js'
-import DesktopAdminAccount from '../account/DesktopAdminAccount.jsx'
 import ProfileSection from '../account/ProfileSection.jsx'
 import SecuritySection from '../account/SecuritySection.jsx'
 import SignOutDialog from '../account/SignOutDialog.jsx'
 import { adminPhotoSource } from '../account/adminPhotoSource.js'
-import { getAdminAccount } from '../services/adminAccountApi.js'
+import { getAdminAccount, removeAdminProfilePhoto } from '../services/adminAccountApi.js'
 import { usePersonalisation } from '../../workspace/features/personalisation/usePersonalisation.js'
 import { useWorkspaceText } from '../../workspace/i18n/useWorkspaceText.js'
 import { formatPersonalDate } from '../../workspace/utils/formatPersonalDate.js'
@@ -49,7 +47,6 @@ function AccountGroup({ title, children }) {
 
 export default function AdminAccountPage() {
   const { preferences } = usePersonalisation()
-  const desktop = useDesktopWorkspace()
   const t = useWorkspaceText()
   const { state, logout, refresh } = useAdminAuth()
   const navigate = useNavigate()
@@ -57,7 +54,15 @@ export default function AdminAccountPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [photoRevision, setPhotoRevision] = useState(0)
-  const [section, setSection] = useState(null)
+  const location = useLocation()
+  const base = adminPaths.account
+  const [routeSection, field] = location.pathname.slice(base.length).split('/').filter(Boolean)
+  const section = routeSection === 'memberships' ? 'access' : routeSection || null
+  const setSection = next => navigate(next ? base + '/' + next : base)
+  const fields = { name: 'name', username: 'username', photo: 'photo', 'job-title': 'jobTitle', email: 'email', phone: 'phoneNumber' }
+  const editorRoutes = { name: 'profile/name', username: 'profile/username', photo: 'profile/photo', jobTitle: 'profile/job-title', email: 'information/email', phoneNumber: 'information/phone' }
+  const editor = section === 'profile' && ['name', 'username', 'photo', 'job-title'].includes(field) || section === 'information' && ['email', 'phone'].includes(field) ? fields[field] : null
+  const changeEditor = next => navigate(next ? base + '/' + editorRoutes[next] : base + '/' + section)
   const [signOutOpen, setSignOutOpen] = useState(false)
 
   const load = useCallback(async signal => {
@@ -103,10 +108,6 @@ export default function AdminAccountPage() {
   }
 
   const currentProfile = profile ?? state.account
-  if (desktop) return <DesktopAdminAccount state={state} currentProfile={currentProfile}
-    profileReady={Boolean(profile && state.csrfToken)} photoRevision={photoRevision}
-    loading={loading} error={error} retry={() => void load()} onSaved={saved}
-    onSignOut={confirmSignOut} onPasswordChanged={passwordChanged} />
 
   const fullName = [currentProfile?.firstName, currentProfile?.lastName].filter(Boolean).join(' ') || 'Administrator'
   const initials = [currentProfile?.firstName?.[0], currentProfile?.lastName?.[0]].filter(Boolean).join('').toUpperCase()
@@ -114,11 +115,11 @@ export default function AdminAccountPage() {
   const photoUrl = currentProfile?.profilePhotoUrl ? adminPhotoSource(currentProfile, photoRevision) : null
 
   return <div className="mx-auto max-w-3xl space-y-6 pb-4 sm:space-y-7">
-    <PageHeader title={section ? t(sectionTitles[section]) : t('account')}>
-      {section ? <button type="button" onClick={() => setSection(null)} aria-label={t('backToAccount')}
+    <PageHeader title={section ? t(sectionTitles[section] || 'account') : t('account')}>
+      {section ? <button type="button" onClick={() => field ? navigate(base + '/' + section) : setSection(null)} aria-label={t('backToAccount')}
         className="workspace-button-secondary inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         <ArrowLeft className="size-4" aria-hidden="true" />{t('backToAccount')}
-      </button> : <Link to="/admin/settings" aria-label={t('settings')} title={t('settings')}
+      </button> : <Link to="/admin/account/settings" aria-label={t('settings')} title={t('settings')}
         className="workspace-button-secondary grid size-11 place-items-center rounded-control border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         <Settings2 className="size-5" strokeWidth={1.6} aria-hidden="true" />
       </Link>}
@@ -182,21 +183,24 @@ export default function AdminAccountPage() {
       </AccountGroup>
 
       <AccountGroup title={t('yourExperience')}>
-        <AccountRow icon={SlidersHorizontal} label={t('preferences')} to="/admin/preferences" />
-        <AccountRow icon={Settings2} label={t('settings')} to="/admin/settings" />
+        <AccountRow icon={SlidersHorizontal} label={t('preferences')} to="/admin/account/preferences" />
+        <AccountRow icon={Settings2} label={t('settings')} to="/admin/account/settings" />
       </AccountGroup>
     </>}
 
-    {currentProfile && section === 'profile' && <ProfileSection profile={currentProfile} adminId={state.adminId}
+    {currentProfile && section === 'profile' && <ProfileSection key={location.pathname} profile={currentProfile} adminId={state.adminId}
       role={state.role} csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
-      verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['personal']} />}
+      verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['personal']}
+      routed selectedEditor={editor} onEditorChange={changeEditor} removePhotoRequest={removeAdminProfilePhoto} />}
 
-    {currentProfile && section === 'information' && <ProfileSection profile={currentProfile} adminId={state.adminId}
+    {currentProfile && section === 'information' && <ProfileSection key={location.pathname} profile={currentProfile} adminId={state.adminId}
       role={state.role} csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
-      verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['contact']} />}
+      verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['contact']}
+      routed selectedEditor={editor} onEditorChange={changeEditor} />}
 
     {currentProfile && section === 'security' && <div className="space-y-5">
-      <SecuritySection csrfToken={state.csrfToken} onPasswordChanged={passwordChanged} />
+      <SecuritySection key={location.pathname} csrfToken={state.csrfToken} onPasswordChanged={passwordChanged}
+        routed editingPage={field === 'password'} onEdit={() => navigate(base + '/security/password')} onCancel={() => navigate(base + '/security')} />
       <section className="workspace-frame rounded-panel p-5 sm:p-7" aria-label={t('currentSession')}>
         <h2 className="flex items-center gap-2 text-base font-semibold text-heading"><Clock3 className="size-5" strokeWidth={1.6} aria-hidden="true" />{t('currentSession')}</h2>
         <p className="mt-2 text-sm">{state.sessionExpiresAt
@@ -217,7 +221,7 @@ export default function AdminAccountPage() {
       </section>}
     </div>}
 
-    {currentProfile && <div className="border-t border-(--workspace-divider) pt-6">
+    {currentProfile && !section && <div className="border-t border-(--workspace-divider) pt-6">
       <button type="button" onClick={() => setSignOutOpen(true)}
         className="inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-3 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-red-400">
         <LogOut className="size-5" strokeWidth={1.6} aria-hidden="true" />{t('signOut')}
