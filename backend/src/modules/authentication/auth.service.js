@@ -391,42 +391,31 @@ export async function signIn(input, account) {
     !account.platformRole.customerAccessPreserved
   )
 
-  const adminSignIn =
-    dedicatedPlatformAdmin ||
-    input.signInAsAdmin === true
+  const confirmAdmin = input.signInAsAdmin === true
+  const customerHash = dedicatedPlatformAdmin ? null : account?.passwordHash
+  const adminHash = account?.platformRole ? platformPassword(account) : null
 
-  // Linked administrators must use their platform
-  // credentials when explicitly signing in as admin.
-  const credentialHash = adminSignIn
-    ? (
-        account?.platformRole
-          ? platformPassword(account)
-          : null
-      )
-    : account?.passwordHash
-
-  // Always verify a hash, including when the account
-  // or selected credential does not exist.
-  const passwordMatches = await verifyPassword(
+  // Check both credential types with equivalent work for unknown identifiers.
+  // Keep customer credentials isolated even when the passwords are identical.
+  const customerVerified = await verifyPassword(
     input.password,
-    credentialHash ?? DUMMY_PASSWORD_HASH
+    customerHash ?? DUMMY_PASSWORD_HASH
   )
+  const adminVerified = await verifyPassword(
+    input.password,
+    adminHash ?? DUMMY_PASSWORD_HASH
+  )
+  const customerMatches = Boolean(customerHash) && customerVerified
+  const adminSignIn = Boolean(adminHash) && adminVerified && !customerMatches
 
-  if (
-    !account ||
-    !credentialHash ||
-    !passwordMatches ||
-    (adminSignIn && !account.platformRole)
-  ) {
-    if (adminSignIn && account?.platformRole) {
+  if (!account || (confirmAdmin ? !adminSignIn : !customerMatches && !adminSignIn)) {
+    if (account?.platformRole && confirmAdmin) {
       await recordAuditEvent({
         portal: 'ORGANISATION',
         action: 'ADMIN_ORGANISATION_SIGN_IN_FAILED',
         actorAccountId: account.id,
         actorAdminId: account.platformRole.adminId,
-        details: {
-          reason: 'INVALID_CREDENTIALS',
-        },
+        details: { reason: 'INVALID_CREDENTIALS' },
       }).catch(() => {})
     }
 
@@ -505,6 +494,16 @@ export async function signIn(input, account) {
         'ADMIN_NOT_ACTIVE',
         'This administrator account is not active.',
         403
+      )
+    }
+
+    // The first request verifies eligibility but creates no session.
+    // Confirmation submits the password again and rechecks every permission.
+    if (!confirmAdmin) {
+      throw new AppError(
+        'ADMIN_CONFIRMATION_REQUIRED',
+        'Confirm administrator access to continue.',
+        409
       )
     }
 
