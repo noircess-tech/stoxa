@@ -6,6 +6,7 @@ import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 import { useWorkspaceText } from '../../i18n/useWorkspaceText.js'
 import { accountName } from '../../utils/greeting.js'
 import DesktopAvatar from './DesktopAvatar.jsx'
+import { adminPhotoSource } from '../../../administration/account/adminPhotoSource.js'
 
 function SidebarItem({ label, detail, icon: Icon, avatar, to, end, onClick, expanded, control = false, current }) {
   const content = <>
@@ -28,7 +29,7 @@ export function DesktopSidebar({ resolvePath, label, name, photo, search, notifi
   const expanded = preferences.desktopSidebarExpanded
   const { pathname, search: query } = useLocation()
   const accountPath = resolvePath('account')
-  const onAppearance = pathname === accountPath && new URLSearchParams(query).get('tab') === 'preferences'
+  const onAppearance = pathname === accountPath + '/preferences' || pathname === resolvePath('preferences') || (pathname === accountPath && new URLSearchParams(query).get('tab') === 'preferences')
   return (
     <aside className="desktop-sidebar" aria-label={label}>
       <nav aria-label={label} className="desktop-sidebar-nav">
@@ -50,7 +51,7 @@ export function DesktopSidebar({ resolvePath, label, name, photo, search, notifi
             onClick={notifications.open} expanded={notifications.active} />}
         </ul>
         <ul className="desktop-sidebar-bottom">
-          <SidebarItem label={t('appearance')} icon={SlidersHorizontal} to={accountPath + '?tab=preferences'} current={onAppearance} />
+          <SidebarItem label={t('appearance')} icon={SlidersHorizontal} to={accountPath + '/preferences'} current={onAppearance} />
           <SidebarItem label={t('account')} avatar={<DesktopAvatar name={name} src={photo} />} to={accountPath}
             current={!onAppearance && (pathname === accountPath || pathname.startsWith(accountPath + '/'))} />
         </ul>
@@ -67,7 +68,7 @@ export default function OrganisationDesktopSidebar() {
   const resources = workspace.access?.resources
   const unread = workspace.notifications?.unreadCount
   return <DesktopSidebar label="Workspace navigation" resolvePath={path}
-    name={accountName(account)} photo={account?.profilePhotoUrl || account?.photoUrl || account?.avatarUrl}
+    name={accountName(account)} photo={adminPhotoSource(account) || account?.photoUrl || account?.avatarUrl}
     hasSpace={demo || resources?.spaces === true} hasWork={demo || resources?.work === true}
     search={{ open: () => setPanel('command'), active: panel === 'command' }}
     notifications={resources?.notifications === false ? null : {
