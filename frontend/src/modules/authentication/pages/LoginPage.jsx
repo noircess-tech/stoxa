@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Alert from '../../../components/ui/Alert.jsx'
 import { registrationPaths } from '../../../constants/routePaths.js'
@@ -15,6 +16,17 @@ export default function LoginPage() {
   } = useAuth()
 
   const { state: navigation } = useLocation()
+  const [pendingAdminIdentifier, setPendingAdminIdentifier] = useState(null)
+  const adminConfirmation = pendingAdminIdentifier !== null
+
+  async function handleSignIn(values) {
+    const result = await signIn(values)
+    if (result.adminConfirmationRequired) {
+      setPendingAdminIdentifier(values.username.trim().toLowerCase())
+      return {}
+    }
+    return result
+  }
 
   return (
     <section
@@ -26,7 +38,7 @@ export default function LoginPage() {
         tabIndex={-1}
         className="section-heading focus:outline-none"
       >
-        Sign in to STOXA
+        {adminConfirmation ? 'Confirm administrator access' : 'Sign in to STOXA'}
       </h1>
 
       {navigation?.sessionExpired && (
@@ -41,11 +53,13 @@ export default function LoginPage() {
         </Alert>
       )}
 
-      <p className="page-intro">
-        Enter your username or registered email.
-      </p>
+      {!adminConfirmation && (
+        <p className="page-intro">
+          Enter your username or registered email.
+        </p>
+      )}
 
-      {isSitePreview && (
+      {isSitePreview && !adminConfirmation && (
         <Alert className="mt-4">
           Use <code>{sampleAccount.username}</code> and{' '}
           <code>{sampleAccount.password}</code> to open
@@ -54,14 +68,16 @@ export default function LoginPage() {
       )}
 
       <LoginForm
-        username={
-          isSitePreview
-            ? sampleAccount.username
-            : account?.username || account?.email || ''
-        }
-        onSubmit={signIn}
+        key={adminConfirmation ? 'admin-confirmation' : 'standard-login'}
+        username={pendingAdminIdentifier ?? (
+          isSitePreview ? sampleAccount.username : account?.username || account?.email || ''
+        )}
+        adminConfirmation={adminConfirmation}
+        onCancel={() => setPendingAdminIdentifier(null)}
+        onSubmit={handleSignIn}
       />
 
+      {!adminConfirmation && (
       <div className="mt-6 grid gap-2 border-t border-accent/25 pt-4 text-center text-sm text-body">
         <Link
           to={registrationPaths.account}
@@ -70,6 +86,7 @@ export default function LoginPage() {
           Create an account
         </Link>
       </div>
+      )}
     </section>
   )
 }
