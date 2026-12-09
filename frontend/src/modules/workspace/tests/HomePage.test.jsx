@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { workspacePath, workspaceSession } from './fixtures.js'
 
+test.use({ viewport: { width: 820, height: 900 } })
+
 test('home pins only authorised applications and opens their own routes', async ({ page }) => {
   const api = await workspaceSession(page)
   await page.goto(workspacePath)

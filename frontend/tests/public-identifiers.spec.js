@@ -94,8 +94,9 @@ test('session restore shows account, membership, organisation and tenant labels 
 
   await page.goto(`${dashboardPath}/account`)
   await expect(page.getByText('Account ID', { exact: true }).locator('..')).toContainText(accountPublicId)
+  await page.getByRole('tab', { name: 'Memberships' }).click()
   await expect(page.getByText('Membership ID', { exact: true }).locator('..')).toContainText(membershipPublicId)
-  await expect(page).toHaveURL(`${dashboardPath}/account`)
+  await expect(page).toHaveURL(`${dashboardPath}/account?tab=memberships`)
   expect(paths).toContain(`/api/organisations/${internalOrganisationId}/workspace`)
   expect(paths.every(path => path.startsWith(`/api/organisations/${internalOrganisationId}/`))).toBe(true)
 })

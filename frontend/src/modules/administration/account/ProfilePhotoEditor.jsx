@@ -4,7 +4,7 @@ import { Camera, UserRound } from 'lucide-react'
 const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
 const maxBytes = 2 * 1024 * 1024
 
-export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pending, onUpload, onError }) {
+export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pending, onUpload, onError, desktop = false }) {
   const [file, setFile] = useState(null)
   const [ready, setReady] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -72,7 +72,7 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
       <div className="space-y-3">
         <p className="text-sm text-body">JPG, PNG or WebP, up to 2 MB. Adjust the crop before saving.</p>
         <label className="workspace-button-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-heading focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--color-heading)">
-          <Camera className="size-4" aria-hidden="true" />{currentUrl ? 'Replace picture' : 'Choose picture'}
+          <Camera className="size-4" aria-hidden="true" />{desktop ? 'Upload photo' : currentUrl ? 'Replace picture' : 'Choose picture'}
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={choose} disabled={disabled}
             className="sr-only" aria-label="Choose a profile picture" />
         </label>
@@ -88,7 +88,7 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
         className="workspace-button-primary inline-flex min-h-11 items-center rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-50">
         {pending ? 'Saving picture…' : 'Save picture'}
       </button>}
-      {currentUrl && <p className="text-xs text-body">Picture removal is not available yet.</p>}
+      {currentUrl && !desktop && <p className="text-xs text-body">Picture removal is not available yet.</p>}
     </div>
   </div>
 }

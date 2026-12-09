@@ -61,6 +61,19 @@ platformRoutes.post('/account/profile-photo', platformPermission('account:photo'
   })
   res.json({account})
 }))
+platformRoutes.post('/account/profile-photo/remove', platformPermission('account:photo'), asyncHandler(async (req, res) => {
+  const account = await locked(async tx => {
+    const assignment = await requireCurrent(tx, req.platform.assignment)
+    if (!assignment.photo && !assignment.profilePhotoUrl) return accountView(assignment.account, assignment)
+    const updated = await tx.platformRoleAssignment.update({
+      where: { accountId: assignment.accountId },
+      data: { photo: null, photoType: null, profilePhotoUrl: null },
+    })
+    await platformAudit(tx, assignment, 'PLATFORM_PROFILE_PHOTO_REMOVED')
+    return accountView(assignment.account, updated)
+  })
+  res.json({ account })
+}))
 platformRoutes.get('/account/profile-photo', platformPermission('account:read'), (req,res) => {
   const a = req.platform.assignment
   if (!a.photo) throw notFound()

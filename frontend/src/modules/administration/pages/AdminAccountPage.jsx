@@ -6,6 +6,8 @@ import { adminPaths } from '../../../constants/routePaths.js'
 import { adminRoleLabels } from '../../../constants/roles.js'
 import { useAdminAuth } from '../../admin-authentication/context/AdminAuthContext.jsx'
 import PageHeader from '../../workspace/components/PageHeader.jsx'
+import { useDesktopWorkspace } from '../../workspace/layouts/useDesktopWorkspace.js'
+import DesktopAdminAccount from '../account/DesktopAdminAccount.jsx'
 import ProfileSection from '../account/ProfileSection.jsx'
 import SecuritySection from '../account/SecuritySection.jsx'
 import SignOutDialog from '../account/SignOutDialog.jsx'
@@ -47,6 +49,7 @@ function AccountGroup({ title, children }) {
 
 export default function AdminAccountPage() {
   const { preferences } = usePersonalisation()
+  const desktop = useDesktopWorkspace()
   const t = useWorkspaceText()
   const { state, logout, refresh } = useAdminAuth()
   const navigate = useNavigate()
@@ -100,6 +103,11 @@ export default function AdminAccountPage() {
   }
 
   const currentProfile = profile ?? state.account
+  if (desktop) return <DesktopAdminAccount state={state} currentProfile={currentProfile}
+    profileReady={Boolean(profile && state.csrfToken)} photoRevision={photoRevision}
+    loading={loading} error={error} retry={() => void load()} onSaved={saved}
+    onSignOut={confirmSignOut} onPasswordChanged={passwordChanged} />
+
   const fullName = [currentProfile?.firstName, currentProfile?.lastName].filter(Boolean).join(' ') || 'Administrator'
   const initials = [currentProfile?.firstName?.[0], currentProfile?.lastName?.[0]].filter(Boolean).join('').toUpperCase()
   const roleName = adminRoleLabels[state.role] || state.role || 'Administrator'

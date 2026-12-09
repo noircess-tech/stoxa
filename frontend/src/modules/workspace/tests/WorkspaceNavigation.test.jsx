@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { workspacePath, workspaceSession } from './fixtures.js'
 
 test('dock navigation and refresh preserve the organisation and focused page', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 900 })
   await workspaceSession(page)
   await page.goto(workspacePath)
   const dock = page.getByRole('navigation', { name: 'Workspace navigation' })

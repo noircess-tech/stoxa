@@ -5,12 +5,14 @@ import {
   Globe2, Grid2X2, Languages, Layers3, LayoutList, Mail, Moon, RotateCcw,
   SlidersHorizontal, Sparkles, Sun, Volume2,
 } from 'lucide-react'
+import DesktopPreferences from '../../components/desktop/DesktopPreferences.jsx'
+import { useDesktopWorkspace } from '../../layouts/useDesktopWorkspace.js'
 import { usePersonalisation } from './usePersonalisation.js'
 
 const copy = {
   en: {
     title: 'Preferences', description: 'Personalise your STOXA experience.',
-    appearance: 'Appearance', region: 'Language & Region', workspace: 'Workspace',
+    advancedAppearance: 'Display options', appearance: 'Appearance', region: 'Language & Region', workspace: 'Workspace',
     notifications: 'Notifications', accessibility: 'Accessibility',
     theme: 'Interface theme', glass: 'Raised glass surfaces', transparency: 'Transparency effects',
     animations: 'Interface animations', density: 'Display density', language: 'Display language',
@@ -29,7 +31,7 @@ const copy = {
   },
   sw: {
     title: 'Mapendeleo', description: 'Binafsisha matumizi yako ya STOXA.',
-    appearance: 'Mwonekano', region: 'Lugha na Eneo', workspace: 'Eneo la kazi',
+    advancedAppearance: 'Chaguo za mwonekano', appearance: 'Mwonekano', region: 'Lugha na Eneo', workspace: 'Eneo la kazi',
     notifications: 'Arifa', accessibility: 'Ufikivu',
     theme: 'Mandhari ya kiolesura', glass: 'Nyuso za glasi zilizoinuliwa', transparency: 'Athari za uwazi',
     animations: 'Uhuishaji wa kiolesura', density: 'Msongamano wa mwonekano', language: 'Lugha ya kuonyesha',
@@ -123,6 +125,7 @@ function ResetDialog({ open, onClose, onConfirm, t }) {
 export default function PreferencesPage({ accountPath, spaceAvailable = true, demo = false }) {
   const { preferences, setPreference, resetPreferences, saveError } = usePersonalisation()
   const [confirmReset, setConfirmReset] = useState(false)
+  const desktop = useDesktopWorkspace()
   const t = copy[preferences.language] ?? copy.en
   const change = (name, value) => setPreference(name, value)
 
@@ -138,25 +141,26 @@ export default function PreferencesPage({ accountPath, spaceAvailable = true, de
       {saveError && <p role="alert" className="mt-3 text-sm text-red-400">{saveError}</p>}
     </header>
 
-    <Section title={t.appearance}>
-      <Row icon={Sun} label={t.theme}><Segmented label={t.theme} value={preferences.theme}
+    {desktop && <DesktopPreferences />}
+    <Section title={desktop ? t.advancedAppearance : t.appearance}>
+      {!desktop && <><Row icon={Sun} label={t.theme}><Segmented label={t.theme} value={preferences.theme}
         options={[{ value: 'light', label: t.light, icon: Sun }, { value: 'dark', label: t.dark, icon: Moon }]}
         onChange={value => change('theme', value)} /></Row>
       <Row icon={Layers3} label={t.glass}><Switch label={t.glass} checked={preferences.raisedGlass}
-        onChange={value => change('raisedGlass', value)} /></Row>
+        onChange={value => change('raisedGlass', value)} /></Row></>}
       <Row icon={Sparkles} label={t.transparency}><Switch label={t.transparency} checked={preferences.transparency}
         disabled={!preferences.raisedGlass} onChange={value => change('transparency', value)} /></Row>
-      <Row icon={SlidersHorizontal} label={t.animations}><Switch label={t.animations} checked={!preferences.reduceMotion}
-        onChange={value => change('reduceMotion', !value)} /></Row>
+      {!desktop && <Row icon={SlidersHorizontal} label={t.animations}><Switch label={t.animations} checked={!preferences.reduceMotion}
+        onChange={value => change('reduceMotion', !value)} /></Row>}
       <Row icon={LayoutList} label={t.density}><Select label={t.density} value={preferences.displayDensity}
         options={[{ value: 'comfortable', label: t.comfortable }, { value: 'compact', label: t.compact }]}
         onChange={value => change('displayDensity', value)} /></Row>
     </Section>
 
     <Section title={t.region}>
-      <Row icon={Languages} label={t.language} description={t.languageCoverage}><Select label={t.language} value={preferences.language}
+      {!desktop && <Row icon={Languages} label={t.language} description={t.languageCoverage}><Select label={t.language} value={preferences.language}
         options={[{ value: 'en', label: 'English' }, { value: 'sw', label: 'Kiswahili' }]}
-        onChange={value => change('language', value)} /></Row>
+        onChange={value => change('language', value)} /></Row>}
       <Row icon={Globe2} label={t.timezone}><Select label={t.timezone} value={preferences.timeZone}
         options={[{ value: 'auto', label: t.automatic }, { value: 'Africa/Nairobi', label: 'Africa/Nairobi' }, { value: 'UTC', label: 'UTC' }]}
         onChange={value => change('timeZone', value)} /></Row>

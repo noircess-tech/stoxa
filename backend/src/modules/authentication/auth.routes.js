@@ -4,7 +4,7 @@ import * as controller from './auth.controller.js'
 import sessionRoutes from '../sessions/session.routes.js'
 import recoveryRoutes from '../password-recovery/recovery.routes.js'
 import { csrfProtection } from '../../middleware/csrf.js'
-import { authenticate } from '../../middleware/authenticate.js'
+import { authenticate, requireSessionKind } from '../../middleware/authenticate.js'
 
 const router = Router()
 
@@ -60,6 +60,7 @@ router.post(
 // Authenticated, but not CSRF-protected: it is a read, and it is the call the
 // client makes when it has no CSRF token yet.
 router.get('/organisation/session', authenticate, controller.session)
+router.get('/organisation/memberships', authenticate, requireSessionKind('AUTHENTICATED'), controller.memberships)
 router.post('/organisation/profile', authenticate, csrfProtection, controller.updateProfile)
 
 /**

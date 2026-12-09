@@ -4,6 +4,7 @@ import WorkspaceIcon from '../WorkspaceIcon.jsx'
 const sizes = {
   small: 'size-10 rounded-xl [&_svg]:size-5',
   regular: 'size-12 rounded-[.9rem] [&_svg]:size-6',
+  launcher: 'desktop-app-icon',
   pinned: 'size-14 rounded-[.875rem] [&_svg]:size-7',
   large: 'size-16 rounded-[1.15rem] [&_svg]:size-8',
 }

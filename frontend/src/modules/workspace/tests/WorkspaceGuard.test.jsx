@@ -33,7 +33,7 @@ test('a temporary workspace failure can recover without leaving the page', async
   await page.goto(workspacePath)
   await expect(page.getByRole('heading', { name: /Workspace details unavailable/ })).toBeVisible()
   await page.getByRole('button', { name: 'Check again' }).click()
-  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), Test/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Applications', exact: true })).toBeVisible()
 })
 
 test('the workspace refreshes scoped app access and hides work from other apps', async ({ page }) => {
@@ -48,7 +48,8 @@ test('the workspace refreshes scoped app access and hides work from other apps',
     { id: 'sale-1', title: 'Review a sales order', applicationId: 'sales' },
   ] } }))
   await page.goto(workspacePath)
-  await expect(page.getByText('Stock team · Stock coordinator · Central')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Inventory', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Sales', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Pin Inventory' }).click()
   const dock = page.getByRole('navigation', { name: 'Workspace navigation' })
   await dock.getByRole('link', { name: 'Work' }).click()
@@ -59,7 +60,7 @@ test('the workspace refreshes scoped app access and hides work from other apps',
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Count items on shelf A' })).toHaveCount(0)
   await dock.getByRole('link', { name: 'Home' }).click()
-  await expect(page.getByRole('link', { name: 'Open Inventory introduction' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Open Inventory', exact: true })).toHaveCount(0)
   await page.goto(workspacePath + '/apps/inventory')
   await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible()
 })

@@ -26,7 +26,7 @@ function PasswordField({ label, name, value, onChange, autoComplete, disabled })
   )
 }
 
-export default function SecuritySection({ csrfToken, onPasswordChanged }) {
+export default function SecuritySection({ csrfToken, onPasswordChanged, desktop = false }) {
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState(emptyValues)
   const [pending, setPending] = useState(false)
@@ -60,16 +60,16 @@ export default function SecuritySection({ csrfToken, onPasswordChanged }) {
   }
 
   return (
-    <section className="workspace-frame max-w-3xl rounded-panel p-5 sm:p-7" aria-labelledby="admin-security-title">
-      <h2 id="admin-security-title" className="workspace-section-title">Authentication</h2>
-      <p className="mt-1 text-sm">Manage how you sign in to the Admin Portal.</p>
+    <section className={desktop ? 'desktop-password' : 'workspace-frame max-w-3xl rounded-panel p-5 sm:p-7'} aria-labelledby="admin-security-title">
+      <h2 id="admin-security-title" className={desktop ? 'sr-only' : 'workspace-section-title'}>Authentication</h2>
+      {!desktop && <p className="mt-1 text-sm">Manage how you sign in to the Admin Portal.</p>}
 
       {!editing ? <button type="button" onClick={() => setEditing(true)} disabled={!csrfToken}
         className="mt-6 flex min-h-16 w-full cursor-pointer items-center gap-4 border-t border-(--workspace-divider) pt-5 text-left focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-60">
         <span className="workspace-tile grid size-11 shrink-0 place-items-center rounded-xl text-heading">
           <LockKeyhole className="size-5" strokeWidth={1.6} aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1"><span className="block font-semibold text-heading">Password</span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold text-heading">{desktop ? 'Change password' : 'Password'}</span>
           <span className="mt-0.5 block text-sm text-body">Change your account password.</span></span>
         <ChevronRight className="size-5 shrink-0 text-body" strokeWidth={1.5} aria-hidden="true" />
       </button> : <form onSubmit={submit} aria-busy={pending}

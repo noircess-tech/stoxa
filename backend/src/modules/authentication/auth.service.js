@@ -454,6 +454,15 @@ export async function currentSession(session) {
   }
 }
 
+export async function listMemberships(accountId) {
+  const memberships = await repository.findAccountMemberships(accountId)
+  return memberships.map(({ publicId, role, status, organisation }) => ({
+    publicId, role, status,
+    organisation: { id: organisation.id, publicId: organisation.publicId, name: organisation.name },
+    workspaceAvailable: status === 'ACTIVE' && organisation.onboarding?.nextStep === 'COMPLETE',
+  }))
+}
+
 export async function updateProfile(session, input) {
   if (!session.account.emailVerifiedAt || session.portal !== 'ORGANISATION') {
     throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email before updating your profile.', 403)
