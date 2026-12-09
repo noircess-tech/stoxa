@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import sharp from 'sharp'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -55,6 +56,38 @@ after(async () => {
 })
 
 describe('session material', () => {
+  it('creates, replaces, reads and removes only the signed-in account photo', async () => {
+    const first = await verifiedSession()
+    const second = await verifiedSession()
+    await prisma.session.updateMany({ data: { kind: 'AUTHENTICATED' } })
+    const path = '/api/auth/organisation/profile-photo'
+    const send = (session, endpoint = path) => request(app).post(endpoint)
+      .set('Cookie', session.cookie).set('X-CSRF-Token', session.csrfToken)
+    const image = await sharp({ create: { width: 16, height: 16, channels: 3, background: 'red' } }).png().toBuffer()
+    const replacement = await sharp({ create: { width: 16, height: 16, channels: 3, background: 'blue' } }).png().toBuffer()
+    assert.equal((await request(app).get(path)).status, 401)
+    assert.equal((await request(app).post(path).set('Cookie', first.cookie).attach('photo', image, 'photo.png')).status, 403)
+    assert.equal((await send(first).attach('photo', Buffer.from('not an image'), { filename: 'fake.png', contentType: 'image/png' })).status, 400)
+    const created = await send(first).attach('photo', image, 'photo.png')
+    assert.equal(created.status, 200, JSON.stringify(created.body))
+    assert.match(created.body.account.profilePhotoUrl, /^\/api\/auth\/organisation\/profile-photo\?v=/)
+    assert.equal((await request(app).get(path).set('Cookie', second.cookie)).status, 404)
+    const read = await request(app).get(path).set('Cookie', first.cookie)
+    assert.equal(read.status, 200)
+    assert.match(read.headers['content-type'], /^image\/webp/)
+    assert.match(read.headers['cache-control'], /no-store/)
+    const updated = await send(first).attach('photo', replacement, 'photo.png')
+    assert.equal(updated.status, 200)
+    assert.notEqual(updated.body.account.profilePhotoUrl, created.body.account.profilePhotoUrl)
+    const restored = await request(app).get('/api/auth/organisation/session').set('Cookie', first.cookie)
+    assert.equal(restored.body.account.profilePhotoUrl, updated.body.account.profilePhotoUrl)
+    const removed = await send(first, path + '/remove').send({})
+    assert.equal(removed.status, 200)
+    assert.equal(removed.body.account.profilePhotoUrl, null)
+    assert.equal((await request(app).get(path).set('Cookie', first.cookie)).status, 404)
+    assert.equal(await prisma.accountProfilePhoto.count(), 0)
+  })
+
   it('shares one login limit between a username and its registered email', async () => {
     await verifiedSession()
     const account = await prisma.account.findFirstOrThrow()
