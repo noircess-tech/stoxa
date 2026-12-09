@@ -4,7 +4,7 @@ import { Camera, UserRound } from 'lucide-react'
 const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
 const maxBytes = 2 * 1024 * 1024
 
-export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pending, onUpload, onError, desktop = false }) {
+export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pending, onUpload, onError, desktop = false, removable = false }) {
   const [file, setFile] = useState(null)
   const [ready, setReady] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -88,7 +88,7 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
         className="workspace-button-primary inline-flex min-h-11 items-center rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-50">
         {pending ? 'Saving picture…' : 'Save picture'}
       </button>}
-      {currentUrl && !desktop && <p className="text-xs text-body">Picture removal is not available yet.</p>}
+      {currentUrl && !desktop && !removable && <p className="text-xs text-body">Picture removal is not available yet.</p>}
     </div>
   </div>
 }
