@@ -186,6 +186,7 @@ model Account {
   challenges          AuthChallenge[]
   mfaFactors          MfaFactor[]
   recoveryCodes       MfaRecoveryCode[]
+  profilePhoto        AccountProfilePhoto?
   platformRole        PlatformRoleAssignment?
   memberships         OrganisationMembership[]
   receivedInvitations Invitation[]             @relation("InvitationRecipient")
@@ -726,4 +727,12 @@ model PlatformChallenge {
  sentAt DateTime @default(now())
  createdAt DateTime @default(now())
  @@index([accountId, purpose])
+}
+
+
+// Binary photo content is separate from account/session reads.
+model AccountProfilePhoto {
+  accountId String  @id
+  image     Bytes
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }
