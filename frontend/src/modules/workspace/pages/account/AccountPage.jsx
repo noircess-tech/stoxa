@@ -5,14 +5,9 @@ import {
   Mail, Monitor, Phone, Settings2, ShieldCheck, SlidersHorizontal, UserRound,
 } from 'lucide-react'
 import Button from '../../../../components/ui/Button.jsx'
-<<<<<<< HEAD
-import { passwordResetPaths } from '../../../../constants/routePaths.js'
-import { AuthContext } from '../../../../context/AuthContext.jsx'
-=======
 import { adminRoleLabels } from '../../../../constants/roles.js'
 import { adminPaths, passwordResetPaths } from '../../../../constants/routePaths.js'
-import { useAuth } from '../../../../context/AuthContext.jsx'
->>>>>>> frontend
+import { AuthContext } from '../../../../context/AuthContext.jsx'
 import AccountDetailsPanel from '../../../authentication/components/AccountDetailsPanel.jsx'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
 import { accountSessions } from '../../config/navigation.config.js'
@@ -82,13 +77,8 @@ export default function AccountPage() {
 
 function MobileAccount() {
   const t = useWorkspaceText()
-<<<<<<< HEAD
-  const { account, demo, workspace } = useWorkspace()
-  const { state: auth = {} } = useContext(AuthContext) ?? {}
-=======
   const { account, demo, workspace, adminPreview } = useWorkspace()
-  const { state: auth } = useAuth()
->>>>>>> frontend
+  const { state: auth = {} } = useContext(AuthContext) ?? {}
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
   const [activePanel, setActivePanel] = useState(null)
