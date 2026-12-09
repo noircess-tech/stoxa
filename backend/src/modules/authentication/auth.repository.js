@@ -196,6 +196,8 @@ export function findAccountForSignIn({ email, username }) {
       firstName: true,
       lastName: true,
       phoneNumber: true,
+      jobTitle: true,
+      profilePhotoUrl: true,
       status: true,
       passwordHash: true,
       emailVerifiedAt: true,
@@ -323,6 +325,8 @@ export function findAccountProfile(accountId) {
       firstName: true,
       lastName: true,
       phoneNumber: true,
+      jobTitle: true,
+      profilePhotoUrl: true,
       status: true,
       emailVerifiedAt: true,
       platformRole: {
@@ -350,7 +354,8 @@ export function updateAccountProfile(accountId, profile) {
     where: { id: accountId },
     data: { firstName: profile.firstName, lastName: profile.lastName, phoneNumber: profile.phoneNumber,
       ...(profile.username === undefined ? {} : { username: profile.username }),
+      ...(profile.jobTitle === undefined ? {} : { jobTitle: profile.jobTitle || null }),
     },
-    select: { publicId: true, email: true, username: true, firstName: true, lastName: true, phoneNumber: true },
+    select: { publicId: true, email: true, username: true, firstName: true, lastName: true, phoneNumber: true, jobTitle: true, profilePhotoUrl: true },
   })
 }
