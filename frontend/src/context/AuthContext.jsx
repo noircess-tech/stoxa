@@ -69,6 +69,9 @@ export function AuthProvider({ children }) {
   async function signIn(values) {
     try {
       const session = await signInOwner(values)
+      if (session.nextStep === 'CONFIRM_ADMIN_ACCESS') {
+        return { adminConfirmationRequired: true }
+      }
       advanceSessionEpoch()
       setState(authenticatedState(session))
       return {}

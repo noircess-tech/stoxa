@@ -25,16 +25,31 @@ const passwordField = {
   inputComponent: PasswordInput,
 }
 
-const fields = [usernameField, passwordField]
+const standardFields = [usernameField, passwordField]
+const confirmationFields = [
+  { ...usernameField, readOnly: true },
+  { ...passwordField, label: 'Confirm password' },
+]
 
-export default function LoginForm({ username, onSubmit }) {
+export default function LoginForm({ username, onSubmit, adminConfirmation = false, onCancel }) {
   const [signInAsAdmin, setSignInAsAdmin] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const fields = adminConfirmation ? confirmationFields : standardFields
 
-  function handleSubmit(values, ...args) {
-    return onSubmit({
-      ...values,
-      signInAsAdmin,
-    }, ...args)
+  async function handleSubmit(values) {
+    if (adminConfirmation && !signInAsAdmin) {
+      return { form: 'Confirm administrator access before continuing.' }
+    }
+    setSubmitting(true)
+    try {
+      return await onSubmit({
+        ...values,
+        username: adminConfirmation ? username : values.username,
+        signInAsAdmin: adminConfirmation && signInAsAdmin,
+      })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -46,43 +61,38 @@ export default function LoginForm({ username, onSubmit }) {
         <div className="grid gap-4">
           {fields.map(render)}
 
-          <div className="flex items-center justify-between gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-body">
-              <input
-                type="checkbox"
-                checked={signInAsAdmin}
-                onChange={event =>
-                  setSignInAsAdmin(event.target.checked)
-                }
-                className="size-4 cursor-pointer accent-current"
-              />
-
-              <span>Sign in as administrator</span>
-            </label>
-
-            <Link
-              to={
-                signInAsAdmin
-                  ? adminPaths.forgotPassword
-                  : passwordResetPaths.request
-              }
-              className="text-action text-sm"
-            >
-              Forgot password?
-            </Link>
-          </div>
-
-          {signInAsAdmin && (
-            <p className="text-xs text-body">
-              Use your administrator credentials to access
-              the internal workspace.
-            </p>
+          {adminConfirmation && (
+            <>
+              <p className="text-sm text-body">
+                Your administrator credentials have been verified. Re-enter your password to continue.
+              </p>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-body">
+                <input
+                  type="checkbox"
+                  checked={signInAsAdmin}
+                  disabled={submitting}
+                  onChange={event => setSignInAsAdmin(event.target.checked)}
+                  className="size-4 cursor-pointer accent-current"
+                />
+                <span>Sign in as administrator</span>
+              </label>
+              <button type="button" disabled={submitting} onClick={onCancel}
+                className="text-action justify-self-start text-sm disabled:opacity-50">
+                Back to sign in
+              </button>
+            </>
           )}
+          <Link
+            to={adminConfirmation ? adminPaths.forgotPassword : passwordResetPaths.request}
+            className="text-action justify-self-end text-sm"
+          >
+            Forgot password?
+          </Link>
         </div>
       )}
       submitClassName="w-full"
-      submitLabel="Sign In"
-      pendingLabel="Signing in..."
+      submitLabel={adminConfirmation ? "Continue" : "Sign In"}
+      pendingLabel={adminConfirmation ? "Confirming access..." : "Signing in..."}
       onSubmit={handleSubmit}
     />
   )
