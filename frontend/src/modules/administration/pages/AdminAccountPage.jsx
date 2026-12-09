@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ChevronRight, Clock3, IdCard, LockKeyhole, LogOut, Mail, Phone, Settings2, ShieldCheck, ShieldUser, SlidersHorizontal, UserRound } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../../components/ui/Button.jsx'
 import { adminPaths } from '../../../constants/routePaths.js'
 import { adminRoleLabels } from '../../../constants/roles.js'
@@ -22,7 +22,7 @@ const sectionTitles = {
   access: 'administratorAccess',
 }
 
-function AccountRow({ icon: Icon, label, value, onClick, to }) {
+function AccountRow({ icon: Icon, label, value, to }) {
   const content = <>
     <span className="workspace-tile grid size-10 shrink-0 place-items-center rounded-xl text-heading" aria-hidden="true">
       <Icon className="size-5" strokeWidth={1.6} />
@@ -34,8 +34,7 @@ function AccountRow({ icon: Icon, label, value, onClick, to }) {
     <ChevronRight className="size-4 shrink-0 text-body" aria-hidden="true" />
   </>
   const className = 'flex min-h-17 w-full items-center gap-3 border-b border-(--workspace-divider) px-1 py-3 text-left last:border-b-0 hover:bg-(--workspace-hover) focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-  if (to) return <Link to={to} className={className}>{content}</Link>
-  return <button type="button" onClick={onClick} className={className}>{content}</button>
+  return <Link to={to} className={className}>{content}</Link>
 }
 
 function AccountGroup({ title, children }) {
@@ -114,8 +113,11 @@ export default function AdminAccountPage() {
   const roleName = adminRoleLabels[state.role] || state.role || 'Administrator'
   const photoUrl = currentProfile?.profilePhotoUrl ? adminPhotoSource(currentProfile, photoRevision) : null
 
-  return <div className="mx-auto max-w-3xl space-y-6 pb-4 sm:space-y-7">
-    <PageHeader title={section ? t(sectionTitles[section] || 'account') : t('account')}>
+  if ((section === 'profile' || section === 'information') && field && !editor) return <Navigate replace to={base + '/' + section} />
+  if (section === 'identity') return <Navigate replace to={base + (field === 'identity' ? '/information' : '/access')} />
+  const title = editor ? ({ name: 'editName', username: 'editUsername', photo: 'profilePicture', jobTitle: 'editJobTitle', email: 'emailAddress', phoneNumber: 'editPhone' })[editor] : field === 'password' ? 'changePassword' : sectionTitles[section] || 'account'
+  return <div className="mx-auto w-full max-w-4xl space-y-6 pb-4 sm:space-y-7">
+    <PageHeader title={t(title)}>
       {section ? <button type="button" onClick={() => field ? navigate(base + '/' + section) : setSection(null)} aria-label={t('backToAccount')}
         className="workspace-button-secondary inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         <ArrowLeft className="size-4" aria-hidden="true" />{t('backToAccount')}
@@ -164,8 +166,8 @@ export default function AdminAccountPage() {
       </section>
 
       <AccountGroup title={t('personalAccount')}>
-        <AccountRow icon={UserRound} label={t('profile')} value={t('nameUsernamePhoto')} onClick={() => setSection('profile')} />
-        <AccountRow icon={IdCard} label={t('accountInformation')} value={t('emailAndPhone')} onClick={() => setSection('information')} />
+        <AccountRow icon={UserRound} label={t('profile')} value={t('nameUsernamePhoto')} to={base + '/profile'} />
+        <AccountRow icon={IdCard} label={t('accountInformation')} value={t('emailAndPhone')} to={base + '/information'} />
         <div className="grid gap-1 border-b border-(--workspace-divider) px-1 py-3 text-sm sm:grid-cols-2">
           <span className="flex min-w-0 items-center gap-2 text-body"><Mail className="size-4 shrink-0" aria-hidden="true" />{t('email')}</span>
           <span className="wrap-anywhere text-heading">{currentProfile.email || t('notAvailable')}</span>
@@ -174,11 +176,11 @@ export default function AdminAccountPage() {
           <span className="flex min-w-0 items-center gap-2 text-body"><Phone className="size-4 shrink-0" aria-hidden="true" />{t('phone')}</span>
           <span className="text-heading">{currentProfile.phoneNumber || t('notAdded')}</span>
         </div>
-        <AccountRow icon={LockKeyhole} label={t('security')} value={t('passwordAndSession')} onClick={() => setSection('security')} />
+        <AccountRow icon={LockKeyhole} label={t('security')} value={t('passwordAndSession')} to={base + '/security'} />
       </AccountGroup>
 
       <AccountGroup title={t('administration')}>
-        <AccountRow icon={ShieldCheck} label={t('administratorAccess')} value={roleName} onClick={() => setSection('access')} />
+        <AccountRow icon={ShieldCheck} label={t('administratorAccess')} value={roleName} to={base + '/access'} />
         {state.role === 'SUPER_ADMIN' && <AccountRow icon={ShieldUser} label={t('manageAdministrators')} to={adminPaths.administrators} />}
       </AccountGroup>
 
@@ -188,12 +190,12 @@ export default function AdminAccountPage() {
       </AccountGroup>
     </>}
 
-    {currentProfile && section === 'profile' && <ProfileSection key={location.pathname} profile={currentProfile} adminId={state.adminId}
+    {currentProfile && !loading && section === 'profile' && <ProfileSection key={location.pathname} profile={currentProfile} adminId={state.adminId}
       role={state.role} csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
       verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['personal']}
       routed selectedEditor={editor} onEditorChange={changeEditor} removePhotoRequest={removeAdminProfilePhoto} />}
 
-    {currentProfile && section === 'information' && <ProfileSection key={location.pathname} profile={currentProfile} adminId={state.adminId}
+    {currentProfile && !loading && section === 'information' && <ProfileSection key={location.pathname} profile={currentProfile} adminId={state.adminId}
       role={state.role} csrfToken={state.csrfToken} serviceReady={Boolean(profile && state.csrfToken)}
       verifiedSession={state.status === 'authenticated'} onSaved={saved} sections={['contact']}
       routed selectedEditor={editor} onEditorChange={changeEditor} />}
@@ -201,12 +203,12 @@ export default function AdminAccountPage() {
     {currentProfile && section === 'security' && <div className="space-y-5">
       <SecuritySection key={location.pathname} csrfToken={state.csrfToken} onPasswordChanged={passwordChanged}
         routed editingPage={field === 'password'} onEdit={() => navigate(base + '/security/password')} onCancel={() => navigate(base + '/security')} />
-      <section className="workspace-frame rounded-panel p-5 sm:p-7" aria-label={t('currentSession')}>
+      {field !== 'password' && <section className="workspace-frame rounded-panel p-5 sm:p-7" aria-label={t('currentSession')}>
         <h2 className="flex items-center gap-2 text-base font-semibold text-heading"><Clock3 className="size-5" strokeWidth={1.6} aria-hidden="true" />{t('currentSession')}</h2>
         <p className="mt-2 text-sm">{state.sessionExpiresAt
           ? 'This sign-in is scheduled to expire ' + formatPersonalDate(state.sessionExpiresAt, preferences, { includeTime: true }) + '.'
           : t('currentDevice')}</p>
-      </section>
+      </section>}
     </div>}
 
     {currentProfile && section === 'access' && <div className="space-y-5">
