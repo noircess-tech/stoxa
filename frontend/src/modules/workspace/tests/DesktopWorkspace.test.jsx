@@ -91,6 +91,19 @@ test('organisation account reads memberships, updates profile, manages sessions 
     Object.assign(owner, values)
     return route.fulfill({ json: { account: owner } })
   })
+  const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=', 'base64')
+  let photoRevision = 0
+  await page.route(url => url.pathname === '/api/auth/organisation/profile-photo', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ contentType: 'image/png', body: portrait })
+    expect(route.request().headers()['x-csrf-token']).toBe('test-csrf')
+    owner.profilePhotoUrl = '/api/auth/organisation/profile-photo?v=' + (++photoRevision)
+    return route.fulfill({ json: { account: owner } })
+  })
+  await page.route('**/api/auth/organisation/profile-photo/remove', route => {
+    expect(route.request().headers()['x-csrf-token']).toBe('test-csrf')
+    owner.profilePhotoUrl = null
+    return route.fulfill({ json: { account: owner } })
+  })
   let revoked = false
   await page.route('**/api/auth/organisation/sessions', route => route.fulfill({ json: {
     sessions: [{ id: 'current-session', current: true, deviceName: 'This browser' },
@@ -124,6 +137,21 @@ test('organisation account reads memberships, updates profile, manages sessions 
   await edit.getByLabel('Username').fill('new.owner')
   await edit.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByRole('heading', { name: '@new.owner' })).toBeVisible()
+  const photoDialog = page.getByRole('dialog', { name: 'Profile picture' })
+  for (let revision = 1; revision <= 2; revision++) {
+    await page.getByRole('button', { name: 'Edit Profile picture' }).click()
+    await photoDialog.getByLabel('Choose a profile picture').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: portrait })
+    await expect(photoDialog.getByRole('img', { name: 'Cropped profile picture preview' })).toBeVisible()
+    await photoDialog.getByRole('button', { name: 'Save picture' }).click()
+    await expect(page.locator('.desktop-avatar-large img')).toHaveAttribute('src', new RegExp('v=' + revision + '$'))
+  }
+  await page.reload()
+  await expect(page.locator('.desktop-avatar-large img')).toHaveAttribute('src', /v=2$/)
+  await page.getByRole('button', { name: 'Edit Profile picture' }).click()
+  await photoDialog.getByRole('button', { name: 'Remove current photo' }).click()
+  await expect(photoDialog).toContainText('Remove your current profile picture?')
+  await photoDialog.getByRole('button', { name: 'Remove current photo' }).click()
+  await expect(page.locator('.desktop-avatar-large img')).toHaveCount(0)
   await tabs.getByRole('tab', { name: 'Profile' }).press('ArrowRight')
   await expect(tabs.getByRole('tab', { name: 'Memberships' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tabpanel')).toContainText('Pending organisation')
