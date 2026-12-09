@@ -61,6 +61,18 @@ export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
           <Route path="apps" element={<AppsPage />} />
           <Route path="apps/:appId" element={<ApplicationPage />} />
           <Route path="account" element={<AccountPage />} />
+          <Route path="account/profile" element={<AccountPage />} />
+          <Route path="account/profile/:field" element={<AccountPage />} />
+          <Route path="account/information" element={<AccountPage />} />
+          <Route path="account/information/:field" element={<AccountPage />} />
+          <Route path="account/memberships" element={<AccountPage />} />
+          <Route path="account/memberships/:membershipId" element={<AccountPage />} />
+          <Route path="account/security" element={<AccountPage />} />
+          <Route path="account/security/password" element={<AccountPage />} />
+          <Route path="account/preferences" element={<OrganisationPreferencesPage />} />
+          <Route path="account/settings" element={<SettingsPage />} />
+          {!demo && !isOnboardingPreview && <Route path="account/security/sessions" element={<SessionsPage />} />}
+          <Route path="account/identity/:identity" element={<AccountPage />} />
           <Route path="preferences" element={<OrganisationPreferencesPage />} />
           {!demo && !isOnboardingPreview && <Route path={accountSessions} element={<SessionsPage />} />}
           <Route path="organisation" element={<SystemApplication id="organisation"><OrganisationPage /></SystemApplication>} />

@@ -27,9 +27,11 @@ function Field({ label, name, value, onChange, disabled, autoComplete }) {
 }
 
 export default function ProfileSection({ profile, adminId, role, csrfToken, serviceReady, verifiedSession, onSaved, sections = ['personal', 'contact', 'admin'], organisationProfile = false,
-  saveProfileRequest = saveAdminProfile, uploadPhotoRequest = uploadAdminProfilePhoto, removePhotoRequest, photoReady = true }) {
-  const [editor, setEditor] = useState(null)
-  const [draft, setDraft] = useState({})
+  saveProfileRequest = saveAdminProfile, uploadPhotoRequest = uploadAdminProfilePhoto, removePhotoRequest, photoReady = true, routed = false, selectedEditor = null, onEditorChange }) {
+  const [localEditor, setLocalEditor] = useState(null)
+  const editor = routed ? selectedEditor : localEditor
+  const setEditor = routed ? onEditorChange : setLocalEditor
+  const [draft, setDraft] = useState(() => ({ firstName: profile?.firstName ?? '', lastName: profile?.lastName ?? '', username: profile?.username ?? '', phoneNumber: profile?.phoneNumber ?? '', jobTitle: profile?.jobTitle ?? '' }))
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -110,7 +112,7 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
   }
 
   return <section className="space-y-6" aria-label={organisationProfile ? 'Profile details' : 'Administrator profile details'}>
-    {sections.includes('personal') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
+    {(!routed || !editor) && sections.includes('personal') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
       <h2 id="admin-profile-title" className="text-base font-semibold text-heading">Personal information</h2>
       <div className="mt-3">
         <Row icon={UserRound} label="Full name" value={fullName} onClick={() => openEditor('name')} expanded={editor === 'name'} />
@@ -120,7 +122,7 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
       </div>
     </div>}
 
-    {sections.includes('contact') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
+    {(!routed || !editor) && sections.includes('contact') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
       <h3 className="text-base font-semibold text-heading">Contact information</h3>
       <div className="mt-3">
         <Row icon={Mail} label="Email address" value={profile.email} description={verification} onClick={() => openEditor('email')} expanded={editor === 'email'} />

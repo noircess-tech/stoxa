@@ -42,6 +42,17 @@ function AdminPortalRoutes() {
           <Route index element={<AdminHomePage />} />
           <Route path="space" element={<AdminSpacePage />} />
           <Route path="account" element={<AdminAccountPage />} />
+          <Route path="account/profile" element={<AdminAccountPage />} />
+          <Route path="account/profile/:field" element={<AdminAccountPage />} />
+          <Route path="account/information" element={<AdminAccountPage />} />
+          <Route path="account/information/:field" element={<AdminAccountPage />} />
+          <Route path="account/memberships" element={<AdminAccountPage />} />
+          <Route path="account/access" element={<AdminAccountPage />} />
+          <Route path="account/security" element={<AdminAccountPage />} />
+          <Route path="account/security/password" element={<AdminAccountPage />} />
+          <Route path="account/identity/:identity" element={<AdminAccountPage />} />
+          <Route path="account/preferences" element={<PreferencesPage accountPath={adminPaths.account} />} />
+          <Route path="account/settings" element={<AdminSettingsPage />} />
           <Route path="preferences" element={<PreferencesPage accountPath={adminPaths.account} />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="organisations/:organisationId/access" element={<OrganisationAccessPage />} />
