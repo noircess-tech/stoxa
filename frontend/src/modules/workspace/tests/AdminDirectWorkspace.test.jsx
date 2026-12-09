@@ -242,6 +242,13 @@ async function mockAdminPreviewSession(
   await page.route(
     '**/api/auth/organisation/login',
     route => {
+      const { username, password, signInAsAdmin } = route.request().postDataJSON()
+      if (username !== 'amani.super' || password !== 'Stoxa-Admin-Pass-94!') {
+        return route.fulfill({ status: 401, json: { code: 'INVALID_CREDENTIALS' } })
+      }
+      if (!signInAsAdmin) {
+        return route.fulfill({ status: 409, json: { code: 'ADMIN_CONFIRMATION_REQUIRED' } })
+      }
       state.signedIn = true
       state.signedOut = false
 
@@ -361,8 +368,7 @@ test(
       }
     )
 
-    await expect(adminCheckbox).toBeVisible()
-    await expect(adminCheckbox).not.toBeChecked()
+    await expect(adminCheckbox).toHaveCount(0)
 
     // Enter administrator credentials.
     await page
@@ -375,8 +381,14 @@ test(
       })
       .fill('Stoxa-Admin-Pass-94!')
 
+    await expect(adminCheckbox).toHaveCount(0)
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+    await expect(adminCheckbox).toBeVisible()
+    await expect(adminCheckbox).not.toBeChecked()
+    expect(state.signedIn).toBe(false)
+    await expect(page.getByLabel('Confirm password', { exact: true })).toHaveValue('')
+    await page.getByLabel('Confirm password', { exact: true }).fill('Stoxa-Admin-Pass-94!')
     await adminCheckbox.check()
-
     await expect(adminCheckbox).toBeChecked()
 
     // Confirm that the administrator login flag
@@ -390,7 +402,7 @@ test(
     )
 
     await page.getByRole('button', {
-      name: 'Sign In',
+      name: 'Continue',
       exact: true,
     }).click()
 
@@ -710,3 +722,16 @@ test(
     ).toHaveCount(0)
   }
 )
+
+test('incorrect administrator password never reveals administrator confirmation', async ({ page }) => {
+  const state = await mockAdminPreviewSession(page)
+  await page.goto('/auth/login')
+  const checkbox = page.getByRole('checkbox', { name: 'Sign in as administrator' })
+  await page.getByLabel('Username or email').fill('amani.super')
+  await expect(checkbox).toHaveCount(0)
+  await page.getByLabel('Password', { exact: true }).fill('incorrect-password')
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+  await expect(page.getByText('Check your username or email and password, then try again.', { exact: true })).toBeVisible()
+  await expect(checkbox).toHaveCount(0)
+  expect(state.signedIn).toBe(false)
+})
