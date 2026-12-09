@@ -1,0 +1,232 @@
+import { expect, test } from '@playwright/test'
+import { subscription as customerSubscription, workspacePath as customerWorkspacePath, workspaceSession } from './fixtures.js'
+
+const SANDBOX_ORG_ID = 'sandbox-org-id'
+const SANDBOX_MODULE_CODES = [
+  'PROCUREMENT', 'INVENTORY', 'FINANCE', 'SRM', 'PRODUCT', 'WAREHOUSE',
+  'SALES', 'CRM', 'POINT_OF_SALE', 'LOGISTICS', 'HUMAN_RESOURCES', 'PROJECT',
+]
+const SANDBOX_APPLICATION_IDS = [
+  'account', 'organisation', 'settings',
+  'procurement', 'inventory', 'finance', 'srm', 'product', 'warehouse',
+  'sales', 'crm', 'point-of-sale', 'logistics', 'human-resources', 'project',
+  'flow', 'insight', 'spaces',
+]
+
+function buildSandboxAuthPayload({ role = 'SUPER_ADMIN', csrfToken = 'admin-preview-csrf' } = {}) {
+  return {
+    authenticated: true,
+    accessMode: 'ADMIN_PREVIEW',
+    onboardingRequired: false,
+    organisationRequired: false,
+    subscriptionRequired: false,
+    redirectTo: '/workspace',
+    account: {
+      publicId: 'ACC-ADMIN0001',
+      email: 'superadmin@stoxa.internal',
+      username: 'amani.super',
+      firstName: 'Amani',
+      lastName: 'Mwangi',
+      phoneNumber: '+254700000111',
+    },
+    administrator: {
+      adminId: 'ADM-000001',
+      role,
+      permissions: ['ORGANISATION_WORKSPACE_BYPASS'],
+    },
+    organisation: {
+      id: SANDBOX_ORG_ID,
+      publicId: 'ORG-SANDBOX1',
+      tenantId: 'TNT-SANDBOX1',
+      name: 'STOXA Sandbox',
+      type: 'INTERNAL',
+      environment: 'SANDBOX',
+      isInternal: true,
+      billingExempt: true,
+      subscriptionExempt: true,
+    },
+    entitlements: {
+      moduleCodes: SANDBOX_MODULE_CODES,
+      applicationIds: SANDBOX_APPLICATION_IDS,
+      billingExempt: true,
+      subscriptionExempt: true,
+    },
+    organisationId: SANDBOX_ORG_ID,
+    organisationPublicId: 'ORG-SANDBOX1',
+    tenantId: 'TNT-SANDBOX1',
+    organisationName: 'STOXA Sandbox',
+    accountStatus: 'ACTIVE',
+    emailVerified: true,
+    sessionKind: 'AUTHENTICATED',
+    csrfToken,
+    sessionExpiresAt: new Date(Date.now() + 1800_000).toISOString(),
+  }
+}
+
+function buildSandboxWorkspacePayload(role = 'SUPER_ADMIN') {
+  return {
+    accessMode: 'ADMIN_PREVIEW',
+    organisation: {
+      id: SANDBOX_ORG_ID,
+      publicId: 'ORG-SANDBOX1',
+      tenantId: 'TNT-SANDBOX1',
+      name: 'STOXA Sandbox',
+      type: 'INTERNAL',
+      environment: 'SANDBOX',
+      isInternal: true,
+      billingExempt: true,
+      subscriptionExempt: true,
+    },
+    administrator: {
+      adminId: 'ADM-000001',
+      role,
+      permissions: ['ORGANISATION_WORKSPACE_BYPASS'],
+    },
+    entitlements: {
+      moduleCodes: SANDBOX_MODULE_CODES,
+      applicationIds: SANDBOX_APPLICATION_IDS,
+      billingExempt: true,
+      subscriptionExempt: true,
+    },
+    access: {
+      mode: 'ADMIN_PREVIEW',
+      revision: 'sandbox',
+      roleName: 'Super Admin',
+      applicationIds: SANDBOX_APPLICATION_IDS,
+      moduleCodes: SANDBOX_MODULE_CODES,
+      permissions: ['ORGANISATION_WORKSPACE_BYPASS'],
+      resources: { work: true, spaces: true },
+    },
+    subscription: {
+      planName: 'Internal Sandbox',
+      arrangement: 'INTERNAL_SANDBOX',
+      status: 'EXEMPT',
+      billingCycle: null,
+      accessGranted: true,
+      billingExempt: true,
+      subscriptionExempt: true,
+      paymentExempt: true,
+      billingManagement: false,
+      includedUsers: null,
+      moduleCodes: SANDBOX_MODULE_CODES,
+      capacity: null,
+      actions: [],
+      notices: [],
+      billingHistory: [],
+    },
+    onboarding: { required: false, bypassed: true, nextStep: null },
+  }
+}
+
+async function mockAdminPreviewSession(page, { signedIn = false, role = 'SUPER_ADMIN' } = {}) {
+  const state = { signedIn, signedOut: false, onboardingReads: 0 }
+  await page.route('**/api/auth/organisation/session', route => {
+    if (!state.signedIn || state.signedOut) return route.fulfill({ status: 401, json: { code: 'UNAUTHENTICATED' } })
+    return route.fulfill({ json: buildSandboxAuthPayload({ role }) })
+  })
+  await page.route('**/api/auth/organisation/login', route => {
+    state.signedIn = true
+    state.signedOut = false
+    return route.fulfill({ json: buildSandboxAuthPayload({ role }) })
+  })
+  await page.route('**/api/auth/organisation/logout', route => {
+    state.signedIn = false
+    state.signedOut = true
+    return route.fulfill({ status: 204 })
+  })
+  await page.route(`**/api/organisations/${SANDBOX_ORG_ID}/onboarding`, route => {
+    state.onboardingReads += 1
+    return route.fulfill({ json: { nextStep: 'COMPLETE', accessMode: 'ADMIN_PREVIEW', bypass: true, payment: null } })
+  })
+  await page.route(`**/api/organisations/${SANDBOX_ORG_ID}/workspace`, route =>
+    route.fulfill({ json: buildSandboxWorkspacePayload(role) }))
+  await page.route(`**/api/organisations/${SANDBOX_ORG_ID}/workspace/*`, route =>
+    route.fulfill({ json: { items: [] } }))
+  return state
+}
+
+test('retains standard login UI, redirects authorised Superadmin directly to /workspace, shows Admin badge and sandbox modules without billing prompts', async ({ page }) => {
+  const state = await mockAdminPreviewSession(page, { signedIn: false })
+  await page.goto('/auth/login')
+
+  // No separate admin button, checkbox, or admin-only form on Organisation login.
+  await expect(page.getByRole('button', { name: /admin/i })).toHaveCount(0)
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+
+  await page.getByLabel('Username').fill('amani.super')
+  await page.getByLabel('Password', { exact: true }).fill('Stoxa-Admin-Pass-94!')
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+  await expect(page).toHaveURL(/\/workspace$/)
+  expect(state.onboardingReads).toBe(0)
+
+  // Administrator badge beside STOXA brand in header.
+  const banner = page.getByRole('banner')
+  const adminBadge = banner.getByRole('button', { name: 'Administrator: Super Admin' })
+  await expect(adminBadge).toBeVisible()
+  await expect(adminBadge).toHaveText('Admin')
+
+  // Sandbox organisation context and internal indicator.
+  await expect(page.getByText(/STOXA Sandbox · Internal environment · Super Admin/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), Amani/ })).toBeVisible()
+
+  // All 12 business modules + Flow/Insights/Spaces are available; Subscription billing app is hidden.
+  const appsRegion = page.getByRole('region', { name: 'Apps', exact: true })
+  for (const name of ['Procurement', 'Inventory', 'Finance', 'SRM', 'Product', 'Warehouse', 'Sales', 'CRM', 'Point of Sale', 'Logistics', 'Human Resources', 'Project', 'Flow', 'Insights', 'Spaces']) {
+    await expect(appsRegion.getByRole('heading', { name, exact: true })).toBeVisible()
+  }
+  await expect(appsRegion.getByRole('heading', { name: 'Subscription', exact: true })).toHaveCount(0)
+
+  // Navigating to a business app shows sandbox entitlement without claiming full operational readiness.
+  await appsRegion.getByRole('link', { name: 'Open Procurement introduction' }).click()
+  await expect(page).toHaveURL(/\/workspace\/apps\/procurement$/)
+  await expect(page.getByRole('heading', { name: 'Enabled in sandbox' })).toBeVisible()
+  await expect(adminBadge).toBeVisible()
+})
+
+test('restores /workspace on reload, blocks onboarding route visits, supports Account & Sign out, and adapts on mobile without overflow', async ({ page }) => {
+  await mockAdminPreviewSession(page, { signedIn: true })
+  await page.setViewportSize({ width: 320, height: 720 })
+
+  await page.goto('/workspace')
+  await expect(page).toHaveURL(/\/workspace$/)
+  await expect(page.getByText(/STOXA Sandbox/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await expect(page.locator('aside')).toHaveCount(0)
+
+  // Reloading keeps admin on workspace.
+  await page.reload()
+  await expect(page).toHaveURL(/\/workspace$/)
+  await expect(page.getByText(/STOXA Sandbox/)).toBeVisible()
+
+  // Visiting onboarding routes redirects straight back to /workspace.
+  await page.goto('/choose-plan')
+  await expect(page).toHaveURL(/\/workspace$/)
+
+  // Visiting /workspace/subscription shows exempt internal notice with no upgrade/checkout prompts.
+  await page.goto('/workspace/subscription')
+  await expect(page.getByRole('heading', { name: 'Internal Sandbox Access' })).toBeVisible()
+  await expect(page.getByText(/exempt from subscription and billing requirements/i)).toBeVisible()
+
+  // Account page displays administrator profile, role, and sign out.
+  const dock = page.getByRole('navigation', { name: 'Workspace navigation' })
+  await dock.getByRole('link', { name: 'Account', exact: true }).click()
+  await expect(page).toHaveURL(/\/workspace\/account$/)
+  await expect(page.getByText('Amani Mwangi', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Super Admin · Internal environment/)).toBeVisible()
+
+  await page.locator('main').getByRole('button', { name: 'Sign out', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Sign out of STOXA?' })
+  await confirmation.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expect(page).toHaveURL(/\/auth\/login$/)
+})
+
+test('regular customer session never sees Administrator badge and cannot bypass onboarding via /workspace', async ({ page }) => {
+  await workspaceSession(page, { step: 'CHOOSE_PLAN', subscription: customerSubscription })
+  await page.goto('/workspace')
+  await expect(page).toHaveURL(/\/choose-plan$/)
+
+  await workspaceSession(page, { step: 'COMPLETE', subscription: customerSubscription })
+  await page.goto(customerWorkspacePath)
+  await expect(page.getByRole('banner').getByRole('button', { name: /Administrator:/ })).toHaveCount(0)
+})

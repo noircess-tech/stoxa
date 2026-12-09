@@ -40,6 +40,7 @@ export const verificationModes = {
 
 export const subscriptionStatusLabels = {
   ACTIVE: 'Active',
+  EXEMPT: 'Internal sandbox',
   PENDING_PAYMENT: 'Pending payment',
   PENDING_VERIFICATION: 'Payment method verification pending',
   ACTIVE_TRIAL: 'Active free trial',
@@ -82,7 +83,10 @@ export function parseComplimentaryActivation(activation) {
 }
 
 export function hasSubscriptionAccess(subscription) {
-  const { status, arrangement, accessGranted } = subscription ?? {}
+  const { status, arrangement, accessGranted, subscriptionExempt } = subscription ?? {}
+  if (subscriptionExempt === true || (status === 'EXEMPT' && arrangement === 'INTERNAL_SANDBOX')) {
+    return accessGranted === true
+  }
   if (status === 'ACTIVE_TRIAL') return arrangement === arrangements.trial && accessGranted === true
   if (status === 'ACTIVE_COMPLIMENTARY') return arrangement === arrangements.complimentary && accessGranted === true
   return status === 'ACTIVE' && (arrangement == null || arrangement === arrangements.paid) && accessGranted !== false

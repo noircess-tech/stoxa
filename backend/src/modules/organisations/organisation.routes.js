@@ -4,7 +4,7 @@ import { billingHistory } from '../subscriptions/billing-history.service.js'
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { csrfProtection } from '../../middleware/csrf.js'
-import { requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
+import { rejectSandboxBilling, requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './organisation.controller.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
@@ -85,6 +85,7 @@ router.get(
   '/:organisationId/subscription/trial',
   authenticate,
   requireOrganisation(),
+  rejectSandboxBilling,
   controller.getTrialOffer,
 )
 
@@ -100,6 +101,18 @@ router.get(
   authenticate,
   requireOrganisation(),
   controller.getWorkspace,
+)
+
+router.get(
+  '/:organisationId/workspace/:resource',
+  authenticate,
+  requireOrganisation(),
+  asyncHandler(async (request, response, next) => {
+    if (request.session?.accessMode === 'ADMIN_PREVIEW' && ['work', 'spaces'].includes(request.params.resource)) {
+      return response.json({ items: [] })
+    }
+    return next()
+  }),
 )
 
 router.get('/:organisationId/subscription/configuration', authenticate, requireOrganisation(), requireRole('OWNER'),

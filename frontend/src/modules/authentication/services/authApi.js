@@ -72,12 +72,22 @@ export async function signInOwner({ username, password }) {
 }
 
 function readSignedInAccount(result, unavailable, offset) {
-  const { account, csrfToken, emailVerified, accountStatus, organisationId, organisationName, role,
-    publicId, organisationPublicId, tenantId } = result ?? {}
+  const {
+    account, csrfToken, emailVerified, accountStatus, organisationId, organisationName, role,
+    publicId, organisationPublicId, tenantId, accessMode, onboardingRequired, organisationRequired,
+    subscriptionRequired, redirectTo, administrator, organisation, entitlements,
+  } = result ?? {}
   if (typeof account?.email !== 'string' || !account.email.trim() || emailVerified !== true ||
       accountStatus !== 'ACTIVE' || typeof csrfToken !== 'string' || !csrfToken.trim()) {
     throw new Error(unavailable)
   }
+
+  const normalizedAccessMode = accessMode === 'ADMIN_PREVIEW' ? 'ADMIN_PREVIEW' : 'STANDARD'
+  const resolvedOrgId = typeof organisationId === 'string' && organisationId.trim()
+    ? organisationId
+    : typeof organisation?.id === 'string' && organisation.id.trim()
+      ? organisation.id
+      : organisationId === null ? null : undefined
 
   return {
     account: {
@@ -90,11 +100,46 @@ function readSignedInAccount(result, unavailable, offset) {
     },
     csrfToken,
     sessionExpiresAt: readSessionExpiry(result.sessionExpiresAt, offset),
-    organisationId: typeof organisationId === 'string' && organisationId.trim() ? organisationId : organisationId === null ? null : undefined,
+    accessMode: normalizedAccessMode,
+    onboardingRequired: typeof onboardingRequired === 'boolean' ? onboardingRequired : normalizedAccessMode !== 'ADMIN_PREVIEW',
+    organisationRequired: typeof organisationRequired === 'boolean' ? organisationRequired : !resolvedOrgId,
+    subscriptionRequired: typeof subscriptionRequired === 'boolean' ? subscriptionRequired : false,
+    redirectTo: typeof redirectTo === 'string' && redirectTo.trim() ? redirectTo.trim() : null,
+    administrator: normalizedAccessMode === 'ADMIN_PREVIEW' && administrator && typeof administrator.role === 'string'
+      ? {
+          adminId: typeof administrator.adminId === 'string' ? administrator.adminId : null,
+          role: administrator.role.trim(),
+          permissions: Array.isArray(administrator.permissions)
+            ? administrator.permissions.filter(item => typeof item === 'string')
+            : [],
+        }
+      : null,
+    organisation: organisation && typeof organisation === 'object'
+      ? {
+          id: typeof organisation.id === 'string' ? organisation.id : resolvedOrgId ?? null,
+          publicId: publicLabel(organisation.publicId ?? organisationPublicId, 'ORG'),
+          tenantId: publicLabel(organisation.tenantId ?? tenantId, 'TNT'),
+          name: typeof organisation.name === 'string' ? organisation.name : (typeof organisationName === 'string' ? organisationName : ''),
+          type: typeof organisation.type === 'string' ? organisation.type : null,
+          environment: typeof organisation.environment === 'string' ? organisation.environment : null,
+          isInternal: organisation.isInternal === true,
+          billingExempt: organisation.billingExempt === true,
+          subscriptionExempt: organisation.subscriptionExempt === true,
+        }
+      : null,
+    entitlements: entitlements && typeof entitlements === 'object'
+      ? {
+          moduleCodes: Array.isArray(entitlements.moduleCodes) ? entitlements.moduleCodes.filter(c => typeof c === 'string') : [],
+          applicationIds: Array.isArray(entitlements.applicationIds) ? entitlements.applicationIds.filter(c => typeof c === 'string') : [],
+          billingExempt: entitlements.billingExempt === true,
+          subscriptionExempt: entitlements.subscriptionExempt === true,
+        }
+      : null,
+    organisationId: resolvedOrgId,
     membershipPublicId: publicLabel(publicId, 'MBR'),
-    organisationPublicId: publicLabel(organisationPublicId, 'ORG'),
-    tenantId: publicLabel(tenantId, 'TNT'),
-    organisationName: typeof organisationName === 'string' ? organisationName : '',
+    organisationPublicId: publicLabel(organisationPublicId ?? organisation?.publicId, 'ORG'),
+    tenantId: publicLabel(tenantId ?? organisation?.tenantId, 'TNT'),
+    organisationName: typeof organisationName === 'string' ? organisationName : (typeof organisation?.name === 'string' ? organisation.name : ''),
     role: typeof role === 'string' && role.trim() ? role.trim() : null,
   }
 }

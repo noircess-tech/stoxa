@@ -16,6 +16,20 @@ export default function WorkspaceSubscriptionPage() {
       </section>
     </div>
   )
+  if (workspace.accessMode === 'ADMIN_PREVIEW' || workspace.organisation?.subscriptionExempt) {
+    return (
+      <div className="space-y-6">
+        <PageHeader icon="organisation" title="Internal Sandbox Access"
+          description="This internal environment is exempt from subscription and billing requirements." />
+        <section className="workspace-frame max-w-2xl space-y-3 rounded-panel p-5 sm:p-7">
+          <h2 className="text-xl font-semibold text-heading">{workspace.organisation.name}</h2>
+          <p className="text-sm text-body">
+            Authorised administrator preview session. Implemented workspace modules are enabled without billing or checkout.
+          </p>
+        </section>
+      </div>
+    )
+  }
   return <SubscriptionDetails organisationId={workspace.organisation.id} workspace={workspace}
     status="ready" retry={retry} />
 }

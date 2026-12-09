@@ -4,8 +4,9 @@ import { previewPlans } from '../../shared/onboarding/plans.mjs'
 import { firstAvailableStep } from '../../shared/onboarding/registration.mjs'
 import {
   accountPaths, activationStatusRoute, complimentaryActivationRoute, legalPaths, organisationDashboardPath, organisationWorkspaceRoute, passwordResetPaths, paymentStatusRoute, productModulesPath, publicPaths, registrationPaths, renewalReturnRoute,
-  registrationStepFor, webRegistrationSteps, withPreferredPlan,
+  registrationStepFor, webRegistrationSteps, withPreferredPlan, workspaceDirectRoute, workspaceDirectRoutes,
 } from './constants/routePaths.js'
+import { useAuth } from './context/AuthContext.jsx'
 import Button from './components/ui/Button.jsx'
 import Spinner from './components/ui/Spinner.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
@@ -87,10 +88,14 @@ function organisationPageFor(page, state) {
 }
 
 function RegistrationStep({ page }) {
+  const { state: auth } = useAuth()
   const { state } = useRegistration()
   const { selectedPlan, billingCycle, configurationStage } = useSubscription()
   const { active: hasApprovedConfiguration, draft, catalogueLoading, retryCatalogue } = useSubscriptionConfiguration()
   const { search } = useLocation()
+  if (auth.signInSession?.accessMode === 'ADMIN_PREVIEW') {
+    return <Navigate to={workspaceDirectRoute} replace />
+  }
   const preferredCode = new URLSearchParams(search).get('plan') ?? draft?.planCode
   const preferredPlan = previewPlans.find(plan => plan.code === preferredCode)
   const step = registrationStepFor(page)
@@ -177,6 +182,9 @@ function AppRoutes() {
         {!isOnboardingPreview && <Route path={complimentaryActivationRoute} element={<ComplimentaryActivationPage />} />}
       </Route>
       <Route path={organisationWorkspaceRoute} element={
+        <Suspense fallback={<WorkspaceLoading />}><OrganisationWorkspace /></Suspense>
+      } />
+      <Route path={workspaceDirectRoutes} element={
         <Suspense fallback={<WorkspaceLoading />}><OrganisationWorkspace /></Suspense>
       } />
       {!isOnboardingPreview && <Route path={renewalReturnRoute} element={<RenewalReturn />} />}

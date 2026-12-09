@@ -66,6 +66,16 @@ enum SessionKind {
   AUTHENTICATED
 }
 
+enum SessionAccessMode {
+  STANDARD
+  ADMIN_PREVIEW
+}
+
+enum OrganisationEnvironment {
+  PRODUCTION
+  SANDBOX
+}
+
 enum MfaMethod {
   PASSKEY
   AUTHENTICATOR_APP
@@ -184,21 +194,25 @@ model Account {
 }
 
 model Session {
-  id           String      @id @default(dbgenerated("stoxa_uuid_v7()"))
-  tokenHash    String      @unique
-  portal       Portal
-  kind         SessionKind
-  accountId    String
-  invitationId String?
-  createdAt    DateTime    @default(now())
-  lastSeenAt   DateTime    @default(now())
-  expiresAt    DateTime
-  revokedAt    DateTime?
+  id             String            @id @default(dbgenerated("stoxa_uuid_v7()"))
+  tokenHash      String            @unique
+  portal         Portal
+  kind           SessionKind
+  accessMode     SessionAccessMode @default(STANDARD)
+  accountId      String
+  organisationId String?
+  invitationId   String?
+  createdAt      DateTime          @default(now())
+  lastSeenAt     DateTime          @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
 
-  account    Account     @relation(fields: [accountId], references: [id])
-  invitation Invitation? @relation(fields: [invitationId], references: [id])
+  account      Account       @relation(fields: [accountId], references: [id])
+  organisation Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  invitation   Invitation?   @relation(fields: [invitationId], references: [id])
 
   @@index([accountId, portal, revokedAt])
+  @@index([organisationId])
 }
 
 model AuthChallenge {
@@ -261,6 +275,8 @@ model PlatformRoleAssignment {
   profilePhotoUrl String?
   accountId   String       @id
   role        PlatformRole
+  grantedPermissions String[] @default([])
+  revokedPermissions String[] @default([])
   activatedAt DateTime?
   suspendedAt DateTime?
   revokedAt   DateTime?
@@ -295,9 +311,14 @@ model Invitation {
 model Organisation {
   tenantId String @unique @default(dbgenerated())
   publicId String @unique @default(dbgenerated())
-  id                      String   @id @default(dbgenerated("stoxa_uuid_v7()"))
+  id                      String                  @id @default(dbgenerated("stoxa_uuid_v7()"))
   name                    String
   type                    String?
+  environment             OrganisationEnvironment @default(PRODUCTION)
+  isInternal              Boolean                 @default(false)
+  systemKey               String?                 @unique
+  billingExempt           Boolean                 @default(false)
+  subscriptionExempt      Boolean                 @default(false)
   industry                String?
   countryCode             String?
   businessEmail           String?
@@ -311,10 +332,11 @@ model Organisation {
   financialYearStartMonth Int?
   financialYearStartDay   Int?
   taxSettings             Json?
-  createdAt               DateTime @default(now())
+  createdAt               DateTime                @default(now())
 
   identifierCounters IdentifierCounter[]
   subscriptionActions SubscriptionAction[]
+  sessions             Session[]
   memberships          OrganisationMembership[]
   invitations          Invitation[]
   locations            BusinessLocation[]

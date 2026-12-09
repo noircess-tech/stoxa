@@ -9,7 +9,7 @@ import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 
 export default function ApplicationPage() {
   const { appId } = useParams()
-  const { demo } = useWorkspace()
+  const { demo, workspace } = useWorkspace()
   const workspacePath = useWorkspaceNavigation()
   const app = useApplicationAccess().find(candidate => candidate.id === appId && candidate.type === 'business')
   if (!app?.canOpen) return (
@@ -22,11 +22,14 @@ export default function ApplicationPage() {
     </div>
   )
 
+  const sandboxMode = workspace?.accessMode === 'ADMIN_PREVIEW'
   return (
     <div className="space-y-7">
       <PageHeader icon="apps" title={app.name} description={app.description} />
       {demo ? <ApplicationRecords key={app.id} app={app} /> :
-        <ComingSoon title="Included in your plan" description="Operational tools are unavailable in this application workspace." />}
+        <ComingSoon
+          title={sandboxMode ? 'Enabled in sandbox' : 'Included in your plan'}
+          description="Operational tools are unavailable in this application workspace." />}
     </div>
   )
 }

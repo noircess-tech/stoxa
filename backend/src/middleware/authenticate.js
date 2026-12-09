@@ -1,6 +1,8 @@
 import { prisma } from '../config/database.js'
 import { hashToken } from '../utils/tokens.js'
 import { readSessionToken } from '../modules/authentication/session.cookie.js'
+import { activeAssignment, hasWorkspaceBypassPermission, workspacePermissionsFor } from '../modules/platform/platform-access.js'
+import { isInternalSandbox } from '../modules/organisations/sandbox.service.js'
 import { forbidden, unauthenticated } from '../utils/AppError.js'
 
 /**
@@ -19,15 +21,54 @@ export async function loadSession(request) {
   if (!token) return null
 
   const session = await prisma.session.findUnique({
-    where: { tokenHash: hashToken(token), account: { OR: [{ platformRole: { is: null } }, { platformRole: { is: { customerAccessPreserved: true } } }] } },
+    where: { tokenHash: hashToken(token) },
     select: {
       id: true,
       kind: true,
       portal: true,
+      accessMode: true,
+      organisationId: true,
       expiresAt: true,
       revokedAt: true,
       invitationId: true,
-      account: { select: { id: true, email: true, status: true, emailVerifiedAt: true } },
+      account: {
+        select: {
+          id: true,
+          email: true,
+          status: true,
+          emailVerifiedAt: true,
+          platformRole: {
+            select: {
+              adminId: true,
+              role: true,
+              activatedAt: true,
+              suspendedAt: true,
+              revokedAt: true,
+              customerAccessPreserved: true,
+              grantedPermissions: true,
+              revokedPermissions: true,
+            },
+          },
+        },
+      },
+      organisation: {
+        select: {
+          id: true,
+          publicId: true,
+          tenantId: true,
+          name: true,
+          type: true,
+          environment: true,
+          isInternal: true,
+          systemKey: true,
+          billingExempt: true,
+          subscriptionExempt: true,
+          industry: true,
+          countryCode: true,
+          businessEmail: true,
+          businessPhone: true,
+        },
+      },
     },
   })
 
@@ -35,6 +76,32 @@ export async function loadSession(request) {
   if (session.revokedAt !== null) return null
   if (session.expiresAt.getTime() <= Date.now()) return null
   if (session.account.status !== 'ACTIVE') return null
+
+  if (session.accessMode === 'ADMIN_PREVIEW') {
+    const assignment = session.account.platformRole
+    if (
+      session.kind !== 'AUTHENTICATED' ||
+      session.account.emailVerifiedAt === null ||
+      !activeAssignment(assignment) ||
+      !hasWorkspaceBypassPermission(assignment) ||
+      !isInternalSandbox(session.organisation)
+    ) {
+      return null
+    }
+    return {
+      ...session,
+      token,
+      adminPreview: {
+        assignment,
+        permissions: workspacePermissionsFor(assignment),
+        organisation: session.organisation,
+      },
+    }
+  }
+
+  if (session.account.platformRole && !session.account.platformRole.customerAccessPreserved) {
+    return null
+  }
 
   return { ...session, token }
 }
@@ -45,6 +112,7 @@ export function authenticate(request, _response, next) {
       if (!session) return next(unauthenticated('UNAUTHENTICATED', 'Sign in to continue.'))
       request.session = session
       request.account = session.account
+      if (session.adminPreview) request.adminPreview = session.adminPreview
       return next()
     },
     (error) => next(error),

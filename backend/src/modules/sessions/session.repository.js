@@ -10,7 +10,7 @@ import { prisma } from '../../config/database.js'
 
 export function listSessions(accountId) {
   return prisma.session.findMany({
-    where: { accountId, revokedAt: null, expiresAt: { gt: new Date() } },
+    where: { accountId, portal: 'ORGANISATION', revokedAt: null, expiresAt: { gt: new Date() } },
     orderBy: [{ lastSeenAt: 'desc' }, { createdAt: 'desc' }],
     select: {
       id: true,
@@ -39,14 +39,14 @@ export function findSession(sessionId) {
  */
 export function revokeSession(sessionId, accountId) {
   return prisma.session.updateMany({
-    where: { id: sessionId, accountId, revokedAt: null },
+    where: { id: sessionId, accountId, portal: 'ORGANISATION', revokedAt: null },
     data: { revokedAt: new Date() },
   })
 }
 
 export function revokeAllSessions(accountId) {
   return prisma.session.updateMany({
-    where: { accountId, revokedAt: null },
+    where: { accountId, portal: 'ORGANISATION', revokedAt: null },
     data: { revokedAt: new Date() },
   })
 }

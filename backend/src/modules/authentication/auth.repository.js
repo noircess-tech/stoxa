@@ -176,7 +176,19 @@ export function findAccountForSignIn({ email, username }) {
   return prisma.account.findUnique({
     where: email || identifier.includes('@') ? { email: identifier } : { username: identifier },
     select: {
-      platformRole: { select: { adminId: true, customerAccessPreserved: true } },
+      platformRole: {
+        select: {
+          adminId: true,
+          role: true,
+          activatedAt: true,
+          suspendedAt: true,
+          revokedAt: true,
+          customerAccessPreserved: true,
+          passwordHash: true,
+          grantedPermissions: true,
+          revokedPermissions: true,
+        },
+      },
       id: true,
       email: true,
       username: true,
@@ -207,7 +219,7 @@ const roleRank = { OWNER: 0, ADMIN: 1, MANAGER: 2, STAFF: 3, VIEWER: 4 }
 
 export async function findPrimaryMembership(accountId) {
   const memberships = await prisma.organisationMembership.findMany({
-    where: { accountId, status: 'ACTIVE' },
+    where: { accountId, status: 'ACTIVE', organisation: { isInternal: false } },
     orderBy: { createdAt: 'asc' },
     select: {
       publicId: true,
@@ -239,21 +251,37 @@ export async function findPrimaryMembership(accountId) {
  */
 export function createAuthenticatedSession(accountId, tokenHash, expiresAt) {
   return prisma.session.create({
-    data: { accountId, tokenHash, portal: 'ORGANISATION', kind: 'AUTHENTICATED', expiresAt },
+    data: { accountId, tokenHash, portal: 'ORGANISATION', kind: 'AUTHENTICATED', accessMode: 'STANDARD', expiresAt },
+    select: { id: true, expiresAt: true },
+  })
+}
+
+export function createAdminPreviewSession(accountId, organisationId, tokenHash, expiresAt) {
+  return prisma.session.create({
+    data: {
+      accountId,
+      organisationId,
+      tokenHash,
+      portal: 'ORGANISATION',
+      kind: 'AUTHENTICATED',
+      accessMode: 'ADMIN_PREVIEW',
+      expiresAt,
+    },
     select: { id: true, expiresAt: true },
   })
 }
 
 /**
- * Revokes every other sign-in session for an account.
+ * Revokes every other sign-in session for an account on the Organisation Portal.
  *
  * Run after a successful login when the password was the thing being proven:
  * it evicts any session an attacker may already hold. The session just created
- * is excluded by id, so the caller is not logged out of their own request.
+ * is excluded by id, so the caller is not logged out of their own request, and
+ * Platform Admin Portal sessions remain isolated.
  */
 export function revokeOtherSessions(accountId, keepSessionId) {
   return prisma.session.updateMany({
-    where: { accountId, id: { not: keepSessionId }, revokedAt: null },
+    where: { accountId, portal: 'ORGANISATION', id: { not: keepSessionId }, revokedAt: null },
     data: { revokedAt: new Date() },
   })
 }
@@ -284,6 +312,18 @@ export function findAccountProfile(accountId) {
       phoneNumber: true,
       status: true,
       emailVerifiedAt: true,
+      platformRole: {
+        select: {
+          adminId: true,
+          role: true,
+          activatedAt: true,
+          suspendedAt: true,
+          revokedAt: true,
+          customerAccessPreserved: true,
+          grantedPermissions: true,
+          revokedPermissions: true,
+        },
+      },
     },
   })
 }

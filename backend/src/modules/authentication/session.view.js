@@ -30,3 +30,32 @@ export function presentMembership(membership) {
       : null,
   }
 }
+
+export function presentAdminPreviewSession({ account, assignment, permissions, organisation, entitlements }) {
+  return {
+    authenticated: true,
+    accessMode: 'ADMIN_PREVIEW',
+    onboardingRequired: false,
+    organisationRequired: false,
+    subscriptionRequired: false,
+    redirectTo: '/workspace',
+    account: presentAccount(account),
+    administrator: {
+      adminId: assignment.adminId,
+      role: assignment.role,
+      permissions,
+    },
+    organisation,
+    entitlements,
+    organisationId: organisation.id,
+    organisationPublicId: organisation.publicId ?? null,
+    tenantId: organisation.tenantId ?? null,
+    organisationName: organisation.name,
+    publicId: null,
+    role: null,
+    onboarding: null,
+    accountStatus: account.status,
+    emailVerified: account.emailVerifiedAt !== null,
+    sessionKind: 'AUTHENTICATED',
+  }
+}

@@ -27,6 +27,8 @@ const labels = {
     backToAccount: 'Back to Account', currentDevice: 'You are signed in on this device.',
     nameUsernamePhone: 'Name, username and phone', nameUsernamePhoto: 'Name, username and profile picture',
     emailAndPhone: 'Email address and phone number', passwordAndSession: 'Password and current session',
+    internalEnvironment: 'Internal environment', sandboxNotice: 'Internal sandbox',
+    billingExempt: 'Billing and subscription exempt', adminPreview: 'Administrator preview',
   },
   sw: {
     home: 'Nyumbani', space: 'Space', work: 'Kazi', account: 'Akaunti',
@@ -54,6 +56,8 @@ const labels = {
     backToAccount: 'Rudi kwenye Akaunti', currentDevice: 'Umeingia kwenye kifaa hiki.',
     nameUsernamePhone: 'Jina, jina la mtumiaji na simu', nameUsernamePhoto: 'Jina, jina la mtumiaji na picha ya wasifu',
     emailAndPhone: 'Anwani ya barua pepe na nambari ya simu', passwordAndSession: 'Nenosiri na kipindi cha sasa',
+    internalEnvironment: 'Mazingira ya ndani', sandboxNotice: 'Majaribio ya ndani',
+    billingExempt: 'Msamaha wa malipo na usajili', adminPreview: 'Hakikisho la msimamizi',
   },
 }
 

@@ -2,9 +2,12 @@ import { AppError, conflict, tooManyRequests } from '../../utils/AppError.js'
 import { env } from '../../config/env.js'
 import { hashPassword, verifyPassword } from '../../utils/password.js'
 import { generateCode, codeVerifier, verifierMatches, generateOpaqueToken, hashToken } from '../../utils/tokens.js'
+import { recordAuditEvent } from '../../services/auditService.js'
+import { activeAssignment, hasWorkspaceBypassPermission, platformPassword, workspacePermissionsFor } from '../platform/platform-access.js'
+import { ensureSandboxOrganisation, isInternalSandbox, presentSandboxOrganisation, sandboxEntitlementsFor } from '../organisations/sandbox.service.js'
 import * as repository from './auth.repository.js'
 import { sessionKindFor } from './session.kind.js'
-import { presentAccount, presentMembership } from './session.view.js'
+import { presentAccount, presentAdminPreviewSession, presentMembership } from './session.view.js'
 import { deliverCode } from './code-delivery.js'
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000
@@ -204,6 +207,45 @@ export async function verifyEmail(challengeId, code) {
 const DUMMY_PASSWORD_HASH =
   'scrypt$131072$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
 
+async function establishAdminPreviewSession(account) {
+  const sandbox = await ensureSandboxOrganisation()
+  const sessionToken = generateOpaqueToken()
+  const sessionExpiresAt = new Date(Date.now() + env.sessionTtlMinutes * 60 * 1000)
+  const tokenHash = hashToken(sessionToken)
+
+  const session = await repository.createAdminPreviewSession(account.id, sandbox.id, tokenHash, sessionExpiresAt)
+  await repository.revokeOtherSessions(account.id, session.id).catch(() => {})
+  await repository.recordSignIn(account.id)
+
+  const assignment = account.platformRole
+  const permissions = workspacePermissionsFor(assignment)
+  const entitlements = sandboxEntitlementsFor(assignment)
+  const organisation = presentSandboxOrganisation(sandbox)
+
+  await recordAuditEvent({
+    portal: 'ORGANISATION',
+    action: 'ADMIN_ORGANISATION_SIGN_IN',
+    actorAccountId: account.id,
+    actorAdminId: assignment.adminId,
+    organisationId: sandbox.id,
+    details: { role: assignment.role, accessMode: 'ADMIN_PREVIEW' },
+  })
+  await recordAuditEvent({
+    portal: 'ORGANISATION',
+    action: 'ADMIN_ONBOARDING_BYPASSED',
+    actorAccountId: account.id,
+    actorAdminId: assignment.adminId,
+    organisationId: sandbox.id,
+    details: { role: assignment.role, permission: 'ORGANISATION_WORKSPACE_BYPASS' },
+  })
+
+  return {
+    sessionToken,
+    sessionExpiresAt,
+    body: presentAdminPreviewSession({ account, assignment, permissions, organisation, entitlements }),
+  }
+}
+
 /**
  * Turns an account into the session the client is handed.
  *
@@ -212,15 +254,70 @@ const DUMMY_PASSWORD_HASH =
  * any session is created, not after.
  */
 export async function signIn(input, account) {
+  const dedicatedPlatformAdmin = Boolean(account?.platformRole && !account.platformRole.customerAccessPreserved)
+  const expectedHash = dedicatedPlatformAdmin
+    ? (platformPassword(account) ?? DUMMY_PASSWORD_HASH)
+    : (account?.passwordHash ?? DUMMY_PASSWORD_HASH)
+
   // Always perform a verification, even when no account matched, so the
   // response time does not depend on whether the identifier exists.
-  const passwordMatches = await verifyPassword(input.password, account?.passwordHash ?? DUMMY_PASSWORD_HASH)
+  const passwordMatches = await verifyPassword(input.password, expectedHash)
 
-  if (!account || !passwordMatches || (account.platformRole && !account.platformRole.customerAccessPreserved)) {
+  if (!account || !passwordMatches) {
+    if (dedicatedPlatformAdmin) {
+      await recordAuditEvent({
+        portal: 'ORGANISATION',
+        action: 'ADMIN_ORGANISATION_SIGN_IN_FAILED',
+        actorAccountId: account.id,
+        actorAdminId: account.platformRole.adminId,
+        details: { reason: 'INVALID_CREDENTIALS' },
+      }).catch(() => {})
+    }
     // One message for both cases. Saying "no such account" would hand an
     // attacker a list of valid emails, which is the input to credential
     // stuffing.
     throw new AppError('INVALID_CREDENTIALS', 'Check your username and password, then try again.', 401)
+  }
+
+  if (dedicatedPlatformAdmin) {
+    if (!hasWorkspaceBypassPermission(account.platformRole)) {
+      await recordAuditEvent({
+        portal: 'ORGANISATION',
+        action: 'ADMIN_WORKSPACE_BYPASS_DENIED',
+        actorAccountId: account.id,
+        actorAdminId: account.platformRole.adminId,
+        details: { role: account.platformRole.role, reason: 'PERMISSION_MISSING' },
+      }).catch(() => {})
+      throw new AppError('INVALID_CREDENTIALS', 'Check your username and password, then try again.', 401)
+    }
+
+    if (account.emailVerifiedAt === null) {
+      throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email address before signing in.', 403)
+    }
+
+    if (account.status !== 'ACTIVE') {
+      await recordAuditEvent({
+        portal: 'ORGANISATION',
+        action: 'ADMIN_WORKSPACE_ACCESS_DENIED',
+        actorAccountId: account.id,
+        actorAdminId: account.platformRole.adminId,
+        details: { reason: 'ACCOUNT_NOT_ACTIVE', status: account.status },
+      }).catch(() => {})
+      throw new AppError('ACCOUNT_NOT_ACTIVE', 'This account is not active. Contact support.', 403)
+    }
+
+    if (!activeAssignment(account.platformRole)) {
+      await recordAuditEvent({
+        portal: 'ORGANISATION',
+        action: 'ADMIN_WORKSPACE_ACCESS_DENIED',
+        actorAccountId: account.id,
+        actorAdminId: account.platformRole.adminId,
+        details: { reason: 'ADMIN_NOT_ACTIVE' },
+      }).catch(() => {})
+      throw new AppError('ADMIN_NOT_ACTIVE', 'This administrator account is not active.', 403)
+    }
+
+    return establishAdminPreviewSession(account)
   }
 
   // An account whose email was never verified has no usable password flow yet.
@@ -241,6 +338,11 @@ export async function signIn(input, account) {
   }
 
   const membership = await repository.findPrimaryMembership(account.id)
+
+  if (!membership && account.platformRole?.customerAccessPreserved &&
+      activeAssignment(account.platformRole) && hasWorkspaceBypassPermission(account.platformRole)) {
+    return establishAdminPreviewSession(account)
+  }
 
   /**
    * The session kind follows what the user still has to do, because the rest of
@@ -271,10 +373,17 @@ export async function signIn(input, account) {
   await repository.revokeOtherSessions(account.id, session.id).catch(() => {})
   await repository.recordSignIn(account.id)
 
+  const onboardingComplete = membership?.organisation?.onboarding?.nextStep === 'COMPLETE'
+
   return {
     sessionToken,
     sessionExpiresAt,
     body: {
+      authenticated: true,
+      accessMode: 'STANDARD',
+      onboardingRequired: !membership || !onboardingComplete,
+      organisationRequired: !membership,
+      subscriptionRequired: Boolean(membership && !onboardingComplete),
       account: presentAccount(account),
       // Read by the client to decide between the dashboard and registration.
       ...presentMembership(membership),
@@ -304,9 +413,38 @@ export async function currentSession(session) {
     throw new AppError('UNAUTHENTICATED', 'Sign in to continue.', 401)
   }
 
+  if (session.accessMode === 'ADMIN_PREVIEW') {
+    const assignment = account.platformRole
+    if (
+      account.status !== 'ACTIVE' ||
+      account.emailVerifiedAt === null ||
+      !activeAssignment(assignment) ||
+      !hasWorkspaceBypassPermission(assignment) ||
+      !isInternalSandbox(session.organisation)
+    ) {
+      throw new AppError('UNAUTHENTICATED', 'Sign in to continue.', 401)
+    }
+    return {
+      ...presentAdminPreviewSession({
+        account,
+        assignment,
+        permissions: workspacePermissionsFor(assignment),
+        organisation: presentSandboxOrganisation(session.organisation),
+        entitlements: sandboxEntitlementsFor(assignment),
+      }),
+      sessionExpiresAt: session.expiresAt.toISOString(),
+    }
+  }
+
   const membership = await repository.findPrimaryMembership(account.id)
+  const onboardingComplete = membership?.organisation?.onboarding?.nextStep === 'COMPLETE'
 
   return {
+    authenticated: true,
+    accessMode: 'STANDARD',
+    onboardingRequired: !membership || !onboardingComplete,
+    organisationRequired: !membership,
+    subscriptionRequired: Boolean(membership && !onboardingComplete),
     account: presentAccount(account),
     ...presentMembership(membership),
     accountStatus: account.status,

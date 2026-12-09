@@ -4,7 +4,7 @@ import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import Spinner from '../../../components/ui/Spinner.jsx'
-import { accountPaths, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, organisationWorkspaceRoute, paymentStatusRoute, publicPaths, registrationPaths } from '../../../constants/routePaths.js'
+import { accountPaths, activationStatusRoute, complimentaryActivationRoute, organisationDashboardRoute, organisationWorkspaceRoute, paymentStatusRoute, publicPaths, registrationPaths, workspaceDirectRoute, workspaceDirectRoutes } from '../../../constants/routePaths.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { useSubscription } from '../../../context/SubscriptionContext.jsx'
 import { isDirectWorkspacePreview, isOnboardingPreview, isSitePreview } from '../../onboarding-preview/previewConfig.js'
@@ -16,11 +16,23 @@ import { useSession } from '../hooks/useSession.js'
 import { useSessionRefresh } from '../hooks/useSessionRefresh.js'
 import { sessionExpiredEvent } from '../services/sessionEvents.js'
 
-const protectedPaths = [
+const onboardingBypassedPaths = [
   registrationPaths.organisation, registrationPaths.organisationReview, registrationPaths.organisationSuccess,
   registrationPaths.plan, registrationPaths.billing, registrationPaths.configuration, registrationPaths.planReview, registrationPaths.checkout,
-  paymentStatusRoute, activationStatusRoute, complimentaryActivationRoute, organisationWorkspaceRoute, accountPaths.sessions, accountPaths.subscription,
+  paymentStatusRoute, activationStatusRoute, complimentaryActivationRoute, accountPaths.subscription,
 ]
+
+const protectedPaths = [
+  ...onboardingBypassedPaths,
+  organisationWorkspaceRoute, workspaceDirectRoutes, accountPaths.sessions,
+]
+
+function AdminPreviewRedirect({ session, to, finishResume }) {
+  useEffect(() => {
+    if (session) finishResume(session)
+  }, [finishResume, session])
+  return <Navigate to={to} replace />
+}
 
 function isRegistrationEntry(pathname) {
   return pathname === registrationPaths.account || pathname === registrationPaths.verify
@@ -108,7 +120,7 @@ export default function OnboardingRoute({ children }) {
   const location = useLocation()
   const { pathname } = location
   const navigate = useNavigate()
-  const { state, clearSignIn } = useAuth()
+  const { state, clearSignIn, finishResume } = useAuth()
   const signInPage = pathname === publicPaths.signIn
   const protectedPage = protectedPaths.some(path => matchPath(path, pathname))
   const registrationReview = isRegistrationEntry(pathname) && location.state?.registrationReview === true
@@ -137,6 +149,16 @@ export default function OnboardingRoute({ children }) {
   const returnToSignIn = () => goToSignIn(false)
 
   if (session.checking) return <ResumeStatus />
+  const isAdminPreview = state.signInSession?.accessMode === 'ADMIN_PREVIEW'
+  if (enabled && isAdminPreview) {
+    const requestedWorkspace = typeof returnTo?.pathname === 'string' && matchPath(workspaceDirectRoutes, returnTo.pathname)
+      ? { pathname: returnTo.pathname, search: returnTo.search ?? '', hash: returnTo.hash ?? '' }
+      : workspaceDirectRoute
+    const onBypassedPath = onboardingBypassedPaths.some(path => matchPath(path, pathname))
+    if (state.resumePending || signInPage || onBypassedPath) {
+      return <AdminPreviewRedirect session={state.resumePending ? state.signInSession : null} to={requestedWorkspace} finishResume={finishResume} />
+    }
+  }
   if (enabled && state.signInSession && (state.resumePending || signInPage)) {
     return <ResumeOnboarding onSignIn={returnToSignIn} returnTo={returnTo} />
   }
