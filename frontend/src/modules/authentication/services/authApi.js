@@ -150,6 +150,10 @@ export async function signInOwner({
       unavailable
     )
   } catch (error) {
+    if (!signInAsAdmin && error.status === 409 && error.code === 'ADMIN_CONFIRMATION_REQUIRED') {
+      return { nextStep: 'CONFIRM_ADMIN_ACCESS' }
+    }
+
     if (error.status === 429) {
       throw new Error(
         'Too many sign-in attempts. Wait a moment before trying again.',
@@ -167,7 +171,7 @@ export async function signInOwner({
       )
     }
 
-    if ([400, 401, 403, 422].includes(error.status)) {
+    if ([400, 401, 403, 409, 422].includes(error.status)) {
       throw new Error(
         'Check your username or email and password, then try again.',
         { cause: error }
@@ -177,11 +181,15 @@ export async function signInOwner({
     throw new Error(unavailable, { cause: error })
   }
 
-  return readSignedInAccount(
+  const session = readSignedInAccount(
     result.body,
     unavailable,
     result.offset
   )
+  if (signInAsAdmin && session.accessMode !== 'ADMIN_PREVIEW') {
+    throw new Error(unavailable)
+  }
+  return session
 }
 
 /**
