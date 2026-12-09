@@ -96,6 +96,8 @@ export function complimentaryActivationPath(organisationId) {
 
 export const organisationDashboardRoute = '/organisations/:organisationId/dashboard'
 export const organisationWorkspaceRoute = organisationDashboardRoute + '/*'
+export const workspaceDirectRoute = '/workspace'
+export const workspaceDirectRoutes = workspaceDirectRoute + '/*'
 export const renewalReturnRoute = '/organisation/:organisationId'
 
 export function organisationDashboardPath(organisationId) {

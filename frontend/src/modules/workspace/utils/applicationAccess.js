@@ -6,8 +6,9 @@ export const availability = {
   restricted: { label: 'Access restricted', className: 'bg-surface text-body' },
 }
 
-export function applicationAccess(app, moduleCodes, subscriptionActive) {
+export function applicationAccess(app, moduleCodes, subscriptionActive, { adminPreview = false } = {}) {
   if (app.type === 'system') return 'available'
   if (!subscriptionActive) return 'inactive'
+  if (adminPreview && !app.moduleCode) return 'available'
   return moduleCodes.has(app.moduleCode) ? 'included' : 'locked'
 }

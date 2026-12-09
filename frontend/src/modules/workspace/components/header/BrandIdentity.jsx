@@ -1,5 +1,5 @@
 import { Link, useMatch } from 'react-router-dom'
-import { organisationDashboardRoute, publicPaths } from '../../../../constants/routePaths.js'
+import { organisationDashboardRoute, publicPaths, workspaceDirectRoute } from '../../../../constants/routePaths.js'
 import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
 import { useWorkspaceBranding } from '../../hooks/useWorkspaceBranding.js'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
@@ -10,8 +10,10 @@ export default function BrandIdentity() {
   const { name, logo, organisationName, custom } = useWorkspaceBranding()
   const workspacePath = useWorkspaceNavigation()
   const { demo } = useWorkspace()
-  const match = useMatch((demo ? publicPaths.demo : organisationDashboardRoute) + '/apps/:appId')
-  const currentApp = useApplicationAccess().find(app => app.canOpen && app.id === match?.params.appId)
+  const orgMatch = useMatch((demo ? publicPaths.demo : organisationDashboardRoute) + '/apps/:appId')
+  const directMatch = useMatch(workspaceDirectRoute + '/apps/:appId')
+  const appId = orgMatch?.params.appId ?? directMatch?.params.appId
+  const currentApp = useApplicationAccess().find(app => app.canOpen && app.id === appId)
   return (
     <Link to={workspacePath()} className="flex min-h-11 min-w-0 items-center gap-2 rounded-control sm:gap-3"
       aria-label={name + ' workspace home for ' + organisationName}>

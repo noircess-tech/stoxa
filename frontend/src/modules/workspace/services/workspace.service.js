@@ -5,7 +5,24 @@ import { arrangements, nonEmptyString, subscriptionStatusLabels } from '../../su
 
 const unavailable = 'We couldn’t load the workspace details. Try again in a moment.'
 
+function validSandboxWorkspace(workspace, organisationId) {
+  const { organisation, accessMode, entitlements, subscription } = workspace ?? {}
+  return accessMode === 'ADMIN_PREVIEW' &&
+    organisation?.id === organisationId &&
+    nonEmptyString(organisation.name) &&
+    organisation.isInternal === true &&
+    organisation.subscriptionExempt === true &&
+    Array.isArray(entitlements?.moduleCodes) &&
+    entitlements.moduleCodes.every(code => typeof code === 'string') &&
+    subscription?.subscriptionExempt === true &&
+    subscription?.billingExempt === true &&
+    subscription?.accessGranted === true
+}
+
 function validWorkspace(workspace, organisationId) {
+  if (workspace?.accessMode === 'ADMIN_PREVIEW') {
+    return validSandboxWorkspace(workspace, organisationId)
+  }
   const { organisation, subscription } = workspace ?? {}
   return organisation?.id === organisationId &&
     nonEmptyString(organisation.name) && nonEmptyString(subscription?.planName) &&
@@ -19,9 +36,11 @@ function validWorkspace(workspace, organisationId) {
     Array.isArray(subscription.moduleCodes) && subscription.moduleCodes.every(code => typeof code === 'string')
 }
 
-export async function getOrganisationWorkspace(organisationId, signal) {
-  const { nextStep } = await getOrganisationOnboarding(organisationId, { signal })
-  if (nextStep !== 'COMPLETE') return null
+export async function getOrganisationWorkspace(organisationId, signal, { adminPreview = false } = {}) {
+  if (!adminPreview) {
+    const { nextStep } = await getOrganisationOnboarding(organisationId, { signal })
+    if (nextStep !== 'COMPLETE') return null
+  }
 
   const response = await getJson(`/api/organisations/${encodeURIComponent(organisationId)}/workspace`, {
     signal,

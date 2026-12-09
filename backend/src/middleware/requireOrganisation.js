@@ -1,5 +1,7 @@
 import { AppError, forbidden, notFound } from '../utils/AppError.js'
 import { prisma } from '../config/database.js'
+import { recordAuditEvent } from '../services/auditService.js'
+import { isInternalSandbox } from '../modules/organisations/sandbox.service.js'
 
 /**
  * Resolves the caller's membership for the organisation in the URL, and refuses
@@ -22,18 +24,60 @@ export function requireOrganisation(paramName = 'organisationId') {
         throw new AppError('UNAUTHENTICATED', 'Sign in to continue.', 401)
       }
 
+      if (request.session?.accessMode === 'ADMIN_PREVIEW') {
+        if (!request.adminPreview || organisationId !== request.session.organisationId) {
+          await recordAuditEvent({
+            portal: 'ORGANISATION',
+            action: 'ADMIN_CROSS_TENANT_ACCESS_DENIED',
+            actorAccountId: request.account.id,
+            actorAdminId: request.adminPreview?.assignment?.adminId ?? null,
+            organisationId,
+            details: { reason: 'TENANT_ISOLATION' },
+          }).catch(() => {})
+          throw forbidden('ORGANISATION_ACCESS_DENIED', 'You do not have access to this organisation.')
+        }
+
+        const organisation = await prisma.organisation.findUnique({
+          where: { id: organisationId },
+          select: {
+            id: true,
+            publicId: true,
+            tenantId: true,
+            name: true,
+            type: true,
+            environment: true,
+            isInternal: true,
+            systemKey: true,
+            billingExempt: true,
+            subscriptionExempt: true,
+            industry: true,
+            countryCode: true,
+            businessEmail: true,
+            businessPhone: true,
+          },
+        })
+
+        if (!isInternalSandbox(organisation)) {
+          throw forbidden('ORGANISATION_ACCESS_DENIED', 'You do not have access to this organisation.')
+        }
+
+        request.organisation = organisation
+        request.membership = null
+        return next()
+      }
+
       const membership = await prisma.organisationMembership.findUnique({
         where: { organisationId_accountId: { organisationId, accountId: request.account.id } },
         select: {
           id: true,
           role: true,
           status: true,
-          organisation: { select: { id: true, name: true } },
+          organisation: { select: { id: true, name: true, isInternal: true } },
         },
       })
 
-      if (!membership) {
-        // Same response whether the organisation is absent or simply not theirs.
+      if (!membership || membership.organisation?.isInternal) {
+        // Same response whether the organisation is absent, internal sandbox, or simply not theirs.
         throw forbidden('ORGANISATION_ACCESS_DENIED', 'You do not have access to this organisation.')
       }
 
@@ -48,6 +92,13 @@ export function requireOrganisation(paramName = 'organisationId') {
       return next(error)
     }
   }
+}
+
+export function rejectSandboxBilling(request, _response, next) {
+  if (request.session?.accessMode === 'ADMIN_PREVIEW' || request.organisation?.billingExempt) {
+    return next(forbidden('SANDBOX_BILLING_EXEMPT', 'Billing and checkout operations are disabled for the internal sandbox.'))
+  }
+  return next()
 }
 
 /**

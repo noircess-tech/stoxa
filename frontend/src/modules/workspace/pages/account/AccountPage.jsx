@@ -5,8 +5,14 @@ import {
   Mail, Monitor, Phone, Settings2, ShieldCheck, SlidersHorizontal, UserRound,
 } from 'lucide-react'
 import Button from '../../../../components/ui/Button.jsx'
+<<<<<<< HEAD
 import { passwordResetPaths } from '../../../../constants/routePaths.js'
 import { AuthContext } from '../../../../context/AuthContext.jsx'
+=======
+import { adminRoleLabels } from '../../../../constants/roles.js'
+import { adminPaths, passwordResetPaths } from '../../../../constants/routePaths.js'
+import { useAuth } from '../../../../context/AuthContext.jsx'
+>>>>>>> frontend
 import AccountDetailsPanel from '../../../authentication/components/AccountDetailsPanel.jsx'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
 import { accountSessions } from '../../config/navigation.config.js'
@@ -76,12 +82,19 @@ export default function AccountPage() {
 
 function MobileAccount() {
   const t = useWorkspaceText()
+<<<<<<< HEAD
   const { account, demo, workspace } = useWorkspace()
   const { state: auth = {} } = useContext(AuthContext) ?? {}
+=======
+  const { account, demo, workspace, adminPreview } = useWorkspace()
+  const { state: auth } = useAuth()
+>>>>>>> frontend
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
   const [activePanel, setActivePanel] = useState(null)
   const [confirmSignOut, setConfirmSignOut] = useState(false)
+  const isAdminPreview = !demo && (workspace.accessMode === 'ADMIN_PREVIEW' || Boolean(adminPreview))
+  const adminRoleLabel = adminPreview?.role ? (adminRoleLabels[adminPreview.role] ?? adminPreview.role) : null
   const liveAccount = !demo && !isOnboardingPreview && Boolean(auth.account && auth.emailVerified)
   const name = accountName(account) || account?.email || t('account')
   const organisation = workspace.organisation
@@ -109,16 +122,20 @@ function MobileAccount() {
         {liveAccount && <Button variant="outline" className="mt-1 min-h-9 px-4 text-sm" onClick={() => setActivePanel('profile')}>{t('editProfile')}</Button>}
       </section>
 
-      <section className="workspace-frame workspace-account-section rounded-panel p-4 sm:p-5" aria-label={t('organisationIdentity')}>
+      <section className="workspace-frame workspace-account-section rounded-panel p-4 sm:p-5" aria-label={isAdminPreview ? t('administrationIdentity') : t('organisationIdentity')}>
         <div className="flex items-center gap-3">
           <InitialsAvatar src={organisationLogo} name={organisationName} className="size-12 text-base" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-heading">{organisationName}</p>
-            <p className="truncate text-xs capitalize text-body">{membership.role || t('roleNotAssigned')}</p>
+            <p className="truncate text-xs text-body">
+              {isAdminPreview
+                ? [adminRoleLabel, t('internalEnvironment')].filter(Boolean).join(' · ')
+                : (membership.role || t('roleNotAssigned'))}
+            </p>
           </div>
           <button type="button" onClick={() => setActivePanel('membership')}
             className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-body hover:bg-surface hover:text-heading focus-visible:outline-2 focus-visible:outline-accent"
-            aria-label={t('viewMembership')}>
+            aria-label={isAdminPreview ? t('viewAccess') : t('viewMembership')}>
             <ChevronRight size={19} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
@@ -149,6 +166,8 @@ function MobileAccount() {
         {activePanel === 'information' && <>
           <dl className="mt-3 divide-y divide-accent/12">
             {account?.publicId && <Detail icon={CircleUserRound} label={t('accountId')} value={account.publicId} />}
+            {isAdminPreview && adminPreview?.adminId && <Detail icon={ShieldCheck} label="Admin ID" value={adminPreview.adminId} />}
+            {isAdminPreview && adminRoleLabel && <Detail icon={ShieldCheck} label={t('assignedRole')} value={adminRoleLabel} />}
             <Detail icon={Mail} label={t('emailAddress')} value={account?.email} verified={!demo && auth.emailVerified} />
             <Detail icon={Phone} label={t('phoneNumber')} value={account?.phoneNumber} />
             <Detail icon={AtSign} label={t('username')} value={account?.username ? '@' + account.username : null} />
@@ -157,7 +176,7 @@ function MobileAccount() {
         </>}
         {activePanel === 'security' && <div className="mt-4 divide-y divide-accent/12">
           {!demo && !isOnboardingPreview && <>
-            <Link to={passwordResetPaths.request} className="flex min-h-14 items-center gap-3 py-3 text-sm font-medium text-heading hover:text-accent">
+            <Link to={isAdminPreview ? adminPaths.forgotPassword : passwordResetPaths.request} className="flex min-h-14 items-center gap-3 py-3 text-sm font-medium text-heading hover:text-accent">
               <KeyRound size={18} strokeWidth={1.6} aria-hidden="true" /> {t('resetPassword')} <ChevronRight size={17} className="ml-auto" aria-hidden="true" />
             </Link>
             <Link to={path(accountSessions)} className="flex min-h-14 items-center gap-3 py-3 text-sm font-medium text-heading hover:text-accent">
@@ -168,21 +187,22 @@ function MobileAccount() {
         </div>}
       </section>}
 
-      <AccountSection title={t('organisation')}>
-        <AccountRow icon={Building2} label={t('organisationMembership')} detail={organisationName} onClick={() => togglePanel('membership')}
+      <AccountSection title={isAdminPreview ? t('administration') : t('organisation')}>
+        <AccountRow icon={Building2} label={isAdminPreview ? t('administratorAccess') : t('organisationMembership')} detail={organisationName} onClick={() => togglePanel('membership')}
           expanded={activePanel === 'membership'} controls="organisation-membership-detail" />
       </AccountSection>
-      {activePanel === 'membership' && <section id="organisation-membership-detail" className="workspace-frame workspace-account-section rounded-panel p-5 sm:p-6" aria-label={t('viewMembership')}>
+      {activePanel === 'membership' && <section id="organisation-membership-detail" className="workspace-frame workspace-account-section rounded-panel p-5 sm:p-6" aria-label={isAdminPreview ? t('viewAccess') : t('viewMembership')}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-heading">{t('organisationMembership')}</h2>
+          <h2 className="text-lg font-semibold text-heading">{isAdminPreview ? t('administratorAccess') : t('organisationMembership')}</h2>
           <button type="button" onClick={() => setActivePanel(null)} className="cursor-pointer text-xs font-medium text-body hover:text-heading">{t('close')}</button>
         </div>
         <dl className="mt-3 divide-y divide-accent/12">
           {membershipId && <Detail icon={CircleUserRound} label={t('membershipId')} value={membershipId} />}
+          {isAdminPreview && adminPreview?.adminId && <Detail icon={ShieldCheck} label="Admin ID" value={adminPreview.adminId} />}
           <Detail icon={Building2} label={t('organisation')} value={organisationName} />
-          <Detail icon={ShieldCheck} label={t('assignedRole')} value={membership.role} />
-          <Detail icon={UserRound} label={t('department')} value={membership.department} />
-          <Detail icon={Building2} label={t('branch')} value={membership.branch} />
+          <Detail icon={ShieldCheck} label={t('assignedRole')} value={isAdminPreview ? adminRoleLabel : membership.role} />
+          {!isAdminPreview && <Detail icon={UserRound} label={t('department')} value={membership.department} />}
+          {!isAdminPreview && <Detail icon={Building2} label={t('branch')} value={membership.branch} />}
         </dl>
         <Link to={path('organisation')} className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-heading hover:text-accent">{t('viewOrganisation')}</Link>
       </section>}

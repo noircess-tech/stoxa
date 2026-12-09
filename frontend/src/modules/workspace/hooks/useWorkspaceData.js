@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getOrganisationWorkspace } from '../services/workspace.service.js'
 
-export function useWorkspaceData(organisationId) {
+export function useWorkspaceData(organisationId, { adminPreview = false } = {}) {
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const loaded = result?.organisationId === organisationId && Boolean(result?.workspace)
@@ -16,7 +16,7 @@ export function useWorkspaceData(organisationId) {
   useEffect(() => {
     if (!organisationId) return
     const controller = new AbortController()
-    getOrganisationWorkspace(organisationId, controller.signal).then(
+    getOrganisationWorkspace(organisationId, controller.signal, { adminPreview }).then(
       workspace => {
         if (!controller.signal.aborted) setResult({ organisationId, workspace, attempt,
           status: workspace ? 'ready' : 'activation-required' })
@@ -27,7 +27,7 @@ export function useWorkspaceData(organisationId) {
       },
     )
     return () => controller.abort()
-  }, [organisationId, attempt])
+  }, [adminPreview, organisationId, attempt])
 
   const current = result && result.organisationId === organisationId && (result.attempt === attempt || result.workspace) ? result : null
   return { workspace: current?.workspace, status: current?.status, retry: () => setAttempt(previous => previous + 1) }

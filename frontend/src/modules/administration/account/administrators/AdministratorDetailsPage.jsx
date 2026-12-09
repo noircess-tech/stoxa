@@ -10,7 +10,7 @@ import { useAdminAuth } from '../../../admin-authentication/context/AdminAuthCon
 import PageHeader from '../../../workspace/components/PageHeader.jsx'
 import { usePersonalisation } from '../../../workspace/features/personalisation/usePersonalisation.js'
 import { formatPersonalDate } from '../../../workspace/utils/formatPersonalDate.js'
-import { getAdministrator, resendAdministratorInvitation, updateAdministratorRole,
+import { getAdministrator, resendAdministratorInvitation, updateAdministratorPermission, updateAdministratorRole,
   updateAdministratorStatus } from '../../services/administratorsApi.js'
 
 const directoryPath = '/admin/account/administrators'
@@ -105,6 +105,22 @@ export default function AdministratorDetailsPage() {
     }
   }
 
+  async function toggleWorkspaceBypass() {
+    if (!administrator || administrator.role === 'ORGANISATION_ADMIN') return
+    const nextEnabled = !administrator.workspaceBypassEnabled
+    setPending(true)
+    setError('')
+    setNotice('')
+    try {
+      setAdministrator(await updateAdministratorPermission(adminId, 'ORGANISATION_WORKSPACE_BYPASS', nextEnabled, state.csrfToken))
+      setNotice(nextEnabled ? 'Organisation workspace bypass enabled.' : 'Organisation workspace bypass disabled.')
+    } catch (cause) {
+      setError(cause.message)
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function confirmLifecycle(event) {
     event.preventDefault()
     if (!dialogAction || !reason.trim()) return
@@ -171,6 +187,19 @@ export default function AdministratorDetailsPage() {
               </label>
               <Button type="submit" variant="outline" disabled={pending || !state.csrfToken || role === administrator.role}>Save role</Button>
             </form>}
+          {administrator.role !== 'ORGANISATION_ADMIN' && administrator.status !== 'DEACTIVATED' && (
+            <div className="mt-5 border-t border-(--workspace-divider) pt-4">
+              <p className="text-sm font-medium text-heading">Organisation workspace bypass</p>
+              <p className="mt-1 text-xs text-body">
+                {administrator.workspaceBypassEnabled
+                  ? 'Enabled — signs directly into the internal STOXA Sandbox workspace.'
+                  : 'Disabled — requires explicit permission to bypass organisation onboarding.'}
+              </p>
+              <Button type="button" variant="outline" className="mt-3" onClick={toggleWorkspaceBypass} disabled={pending || !state.csrfToken}>
+                {administrator.workspaceBypassEnabled ? 'Revoke workspace bypass' : 'Grant workspace bypass'}
+              </Button>
+            </div>
+          )}
         </section>
         {!isSelf && <section className="workspace-frame rounded-panel p-5 sm:p-7">
           <div className="mb-5 flex items-center gap-3">

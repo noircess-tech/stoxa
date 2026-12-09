@@ -5,7 +5,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from '../../utils
 import { generateOpaqueToken, hashToken, generateCode, codeVerifier, verifierMatches } from '../../utils/tokens.js'
 import { hashPassword, verifyPassword } from '../../utils/password.js'
 import { isEmail, isPasswordAcceptable } from '../authentication/auth.validation.js'
-import { PLATFORM_ROLES, activeAssignment, platformAudit } from './platform-access.js'
+import { PLATFORM_ROLES, activeAssignment, hasWorkspaceBypassPermission, platformAudit, workspacePermissionsFor } from './platform-access.js'
 
 export const expiry = minutes => new Date(Date.now() + minutes * 60000)
 export async function locked(work) {
@@ -25,7 +25,10 @@ export function adminStatus(a) {
 export function directoryView(a) {
   return { adminId: a.adminId, email: a.account.email, username: a.account.username,
     firstName: a.account.firstName ?? '', lastName: a.account.lastName ?? '', phoneNumber: a.account.phoneNumber ?? '',
-    jobTitle: a.jobTitle ?? '', role: a.role, status: adminStatus(a), createdAt: a.createdAt.toISOString() }
+    jobTitle: a.jobTitle ?? '', role: a.role, status: adminStatus(a),
+    permissions: workspacePermissionsFor(a),
+    workspaceBypassEnabled: hasWorkspaceBypassPermission(a),
+    createdAt: a.createdAt.toISOString() }
 }
 export function assertMailConfigured() {
   if (!env.resendApiKey || !env.resendFrom) throw new AppError('EMAIL_UNAVAILABLE', 'Administrator email delivery must be configured first.', 503)
@@ -151,7 +154,7 @@ export async function completeChallenge(token, password, purpose, body = {}) {
       passwordHash, ...(activation ? { activatedAt: new Date(), ...(profile ? { jobTitle: profile.jobTitle } : {}) } : {}),
     } })
     await tx.platformChallenge.updateMany({ where: { accountId: c.accountId, consumedAt: null }, data: { consumedAt: new Date() } })
-    await tx.session.updateMany({ where: { accountId: c.accountId, portal: 'PLATFORM', revokedAt: null }, data: { revokedAt: new Date() } })
+    await tx.session.updateMany({ where: { accountId: c.accountId, OR: [{ portal: 'PLATFORM' }, { portal: 'ORGANISATION', accessMode: 'ADMIN_PREVIEW' }], revokedAt: null }, data: { revokedAt: new Date() } })
     await platformAudit(tx, c.account.platformRole, activation ? 'PLATFORM_ADMIN_ACTIVATED' : 'PLATFORM_PASSWORD_RECOVERED')
     return { status: 'ACTIVE' }
   })

@@ -89,3 +89,15 @@ export async function updateAdministratorStatus(adminId, action, reason, csrfTok
   }
   return result.administrator
 }
+
+export async function updateAdministratorPermission(adminId, permission, enabled, csrfToken) {
+  const result = await administratorRequest(
+    () => postJson(`${administratorsPath}/${encodeURIComponent(adminId)}/permissions`, { permission, enabled },
+      { csrfToken }),
+    'We couldn’t update this administrator permission. Please try again.', [200],
+  )
+  if (!result?.administrator || typeof result.administrator.adminId !== 'string') {
+    throw new Error('We couldn’t confirm the permission change.')
+  }
+  return result.administrator
+}

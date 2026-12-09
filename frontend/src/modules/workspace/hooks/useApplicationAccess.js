@@ -5,15 +5,17 @@ import { applicationAccess } from '../utils/applicationAccess.js'
 import { useWorkspace } from './useWorkspace.js'
 
 export function useApplicationAccess() {
-  const { workspace: { subscription, access: scope }, demo } = useWorkspace()
-  const moduleCodes = new Set(subscription.moduleCodes)
+  const { workspace: { subscription, access: scope, entitlements, accessMode, organisation }, demo } = useWorkspace()
+  const moduleCodes = new Set(entitlements?.moduleCodes ?? subscription?.moduleCodes ?? [])
   const subscriptionActive = hasSubscriptionAccess(subscription)
+  const isAdminPreview = accessMode === 'ADMIN_PREVIEW' || organisation?.subscriptionExempt === true
   const allowedIds = new Set(Array.isArray(scope?.applicationIds) ? scope.applicationIds : [])
   return applicationRegistry
+    .filter(app => !(isAdminPreview && app.id === 'subscription'))
     .map(app => {
       const personal = app.id === 'account' || app.id === 'settings'
       const allowed = !scope || personal || allowedIds.has(app.id)
-      const access = allowed ? applicationAccess(app, moduleCodes, subscriptionActive) : 'restricted'
+      const access = allowed ? applicationAccess(app, moduleCodes, subscriptionActive, { adminPreview: isAdminPreview }) : 'restricted'
       return { ...app, access, canOpen: access === 'available' || access === 'included' }
     })
     .filter(app => app.canOpen || isOnboardingPreview && !demo)

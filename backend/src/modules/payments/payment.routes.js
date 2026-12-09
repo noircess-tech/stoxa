@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { csrfProtection } from '../../middleware/csrf.js'
-import { requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
+import { rejectSandboxBilling, requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './payment.controller.js'
 
@@ -32,6 +32,7 @@ router.get(
   '/quote',
   authenticate,
   requireOrganisation(),
+  rejectSandboxBilling,
   controller.quote,
 )
 
@@ -43,6 +44,7 @@ router.get(
   '/:paymentId',
   authenticate,
   requireOrganisation(),
+  rejectSandboxBilling,
   controller.status,
 )
 

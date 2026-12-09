@@ -1,5 +1,8 @@
-import { notFound } from '../../utils/AppError.js'
+import { notFound, unauthenticated } from '../../utils/AppError.js'
 import { env } from '../../config/env.js'
+import { prisma } from '../../config/database.js'
+import { recordAuditEvent } from '../../services/auditService.js'
+import { activeAssignment, hasWorkspaceBypassPermission } from '../platform/platform-access.js'
 import * as repository from './session.repository.js'
 
 /**
@@ -12,6 +15,15 @@ import * as repository from './session.repository.js'
  */
 export async function signOut(session) {
   await repository.revokeSession(session.id, session.account.id)
+  if (session.accessMode === 'ADMIN_PREVIEW') {
+    await recordAuditEvent({
+      portal: 'ORGANISATION',
+      action: 'ADMIN_PREVIEW_SIGNED_OUT',
+      actorAccountId: session.account.id,
+      actorAdminId: session.adminPreview?.assignment?.adminId ?? null,
+      organisationId: session.organisationId ?? null,
+    }).catch(() => {})
+  }
   return { clearCookie: true }
 }
 
@@ -67,6 +79,44 @@ export async function revoke(session, sessionId) {
  * so the controller can set the cookie, not just report the new time.
  */
 export async function refresh(session) {
+  if (session.accessMode === 'ADMIN_PREVIEW') {
+    const account = await prisma.account.findUnique({
+      where: { id: session.account.id },
+      select: {
+        status: true,
+        emailVerifiedAt: true,
+        platformRole: {
+          select: {
+            adminId: true,
+            role: true,
+            activatedAt: true,
+            suspendedAt: true,
+            revokedAt: true,
+            grantedPermissions: true,
+            revokedPermissions: true,
+          },
+        },
+      },
+    })
+    if (
+      !account ||
+      account.status !== 'ACTIVE' ||
+      account.emailVerifiedAt === null ||
+      !activeAssignment(account.platformRole) ||
+      !hasWorkspaceBypassPermission(account.platformRole)
+    ) {
+      await repository.revokeSession(session.id, session.account.id)
+      await recordAuditEvent({
+        portal: 'ORGANISATION',
+        action: 'ADMIN_PREVIEW_REFRESH_DENIED',
+        actorAccountId: session.account.id,
+        actorAdminId: account?.platformRole?.adminId ?? null,
+        organisationId: session.organisationId ?? null,
+      }).catch(() => {})
+      throw unauthenticated('UNAUTHENTICATED', 'Sign in to continue.')
+    }
+  }
+
   const expiresAt = new Date(Date.now() + env.sessionTtlMinutes * 60 * 1000)
   const extended = await repository.extendSession(session.id, expiresAt)
 

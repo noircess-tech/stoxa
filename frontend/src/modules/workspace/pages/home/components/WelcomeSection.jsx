@@ -1,11 +1,18 @@
 import { useWorkspace } from '../../../hooks/useWorkspace.js'
 import { useWorkspaceMembership } from '../../../hooks/useWorkspaceMembership.js'
+import { useWorkspaceText } from '../../../i18n/useWorkspaceText.js'
 import { greeting } from '../../../utils/greeting.js'
 
 export default function WelcomeSection() {
-  const { organisation, department, role, branch } = useWorkspaceMembership()
+  const t = useWorkspaceText()
+  const { organisation, department, role, branch, isAdminPreview, isInternal } = useWorkspaceMembership()
   const { account } = useWorkspace()
-  const context = [department || organisation, role, branch]
+  const context = [
+    department || organisation,
+    isAdminPreview && isInternal ? t('internalEnvironment') : null,
+    role,
+    branch,
+  ]
     .filter(value => typeof value === 'string' && value.trim()).join(' · ')
   return (
     <header>

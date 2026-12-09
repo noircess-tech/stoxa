@@ -7,7 +7,7 @@ import { isPasswordAcceptable } from '../authentication/auth.validation.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { badRequest, conflict, forbidden, notFound } from '../../utils/AppError.js'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
-import { loadPlatform, platformCsrf, platformPermission, accountView, platformAudit, platformPassword, activeAssignment, PLATFORM_ROLES } from './platform-access.js'
+import { loadPlatform, platformCsrf, platformPermission, accountView, platformAudit, platformPassword, activeAssignment, PLATFORM_ROLES, ORGANISATION_WORKSPACE_BYPASS } from './platform-access.js'
 import { locked, requireCurrent, directoryView, inviteAdministrator, resendInvitation, profileInput, uniqueUsername } from './platform.service.js'
 
 export const platformRoutes = Router()
@@ -37,7 +37,7 @@ platformRoutes.post('/account/password', platformPermission('account:password'),
     const a = await requireCurrent(tx,req.platform.assignment)
     if (platformPassword({ ...a.account, platformRole: a }) !== before) throw conflict('PASSWORD_CHANGED','Sign in again before changing your password.')
     await tx.platformRoleAssignment.update({where:{accountId:a.accountId},data:{passwordHash}})
-    await tx.session.updateMany({where:{accountId:a.accountId,portal:'PLATFORM',revokedAt:null},data:{revokedAt:new Date()}})
+    await tx.session.updateMany({where:{accountId:a.accountId,OR:[{portal:'PLATFORM'},{portal:'ORGANISATION',accessMode:'ADMIN_PREVIEW'}],revokedAt:null},data:{revokedAt:new Date()}})
     await tx.platformChallenge.updateMany({where:{accountId:a.accountId,consumedAt:null},data:{consumedAt:new Date()}})
     await platformAudit(tx,a,'PLATFORM_PASSWORD_CHANGED')
   })
@@ -107,7 +107,7 @@ export async function modifyAdministrator(actor,adminId,{role,action,reason},ses
     if (role && !a.activatedAt) throw conflict('INVITATION_ROLE_LOCKED','Cancel the invitation and issue a new one for a different role.')
     if (action === 'SUSPEND' && (!a.activatedAt || a.revokedAt || a.suspendedAt) || action === 'REACTIVATE' && (!a.activatedAt || a.revokedAt || !a.suspendedAt) || action === 'CANCEL_INVITATION' && a.activatedAt || action === 'DEACTIVATE' && !a.activatedAt) throw conflict('INVALID_STATUS_TRANSITION','This action is not valid for the current administrator status.')
     const row = await tx.platformRoleAssignment.update({where:{adminId},data:role ? {role} : action === 'SUSPEND' ? {suspendedAt:new Date()} : action === 'REACTIVATE' ? {suspendedAt:null} : {revokedAt:new Date()},include:{account:true}})
-    await tx.session.updateMany({where:{accountId:a.accountId,portal:'PLATFORM',revokedAt:null},data:{revokedAt:new Date()}})
+    await tx.session.updateMany({where:{accountId:a.accountId,OR:[{portal:'PLATFORM'},{portal:'ORGANISATION',accessMode:'ADMIN_PREVIEW'}],revokedAt:null},data:{revokedAt:new Date()}})
     await tx.platformChallenge.updateMany({where:{accountId:a.accountId,consumedAt:null},data:{consumedAt:new Date()}})
     await platformAudit(tx,actor,role ? 'PLATFORM_ROLE_CHANGED' : `PLATFORM_ADMIN_${action}`,adminId, role ? {previousRole:a.role,nextRole:role} : {reason:reason.trim()})
     if (reason) await tx.auditEvent.create({data:{portal:'PLATFORM',actorAccountId:actor.accountId,actorAdminId:actor.adminId,targetAdminId:adminId,action:'PLATFORM_ADMIN_REASON',details:{reason:reason.trim()}}})
@@ -119,3 +119,43 @@ platformRoutes.post('/administrators/:adminId/role',platformPermission('administ
   res.json({administrator:await modifyAdministrator(req.platform.assignment,req.params.adminId,{role:req.body.role},req.platform.session.id)})
 }))
 platformRoutes.post('/administrators/:adminId/lifecycle',platformPermission('administrators:lifecycle'),asyncHandler(async (req,res) => res.json({administrator:await modifyAdministrator(req.platform.assignment,req.params.adminId,{action:req.body?.action,reason:req.body?.reason},req.platform.session.id)})))
+
+export async function updateAdministratorBypassPermission(actor, adminId, { permission, enabled }, sessionId) {
+  if (permission !== ORGANISATION_WORKSPACE_BYPASS || typeof enabled !== 'boolean') {
+    throw badRequest('INVALID_PERMISSION_UPDATE', 'Provide a supported permission and boolean state.')
+  }
+  return locked(async tx => {
+    await requireCurrent(tx, actor, true)
+    if (sessionId && !await tx.session.findFirst({ where: { id: sessionId, portal: 'PLATFORM', revokedAt: null, expiresAt: { gt: new Date() } } })) throw forbidden()
+    const a = await tx.platformRoleAssignment.findUnique({ where: { adminId }, include: { account: true } })
+    if (!a) throw notFound()
+    if (a.role === 'ORGANISATION_ADMIN') throw conflict('PERMISSION_NOT_APPLICABLE', 'Organisation Admin uses the existing organisation membership flow.')
+    if (a.revokedAt) throw conflict('INVALID_STATUS_TRANSITION', 'Deactivated administrators cannot be updated.')
+    const granted = new Set(Array.isArray(a.grantedPermissions) ? a.grantedPermissions : [])
+    const revoked = new Set(Array.isArray(a.revokedPermissions) ? a.revokedPermissions : [])
+    if (enabled) {
+      granted.add(ORGANISATION_WORKSPACE_BYPASS)
+      revoked.delete(ORGANISATION_WORKSPACE_BYPASS)
+    } else {
+      granted.delete(ORGANISATION_WORKSPACE_BYPASS)
+      revoked.add(ORGANISATION_WORKSPACE_BYPASS)
+    }
+    const row = await tx.platformRoleAssignment.update({
+      where: { adminId },
+      data: { grantedPermissions: [...granted], revokedPermissions: [...revoked] },
+      include: { account: true },
+    })
+    if (!enabled) {
+      await tx.session.updateMany({
+        where: { accountId: a.accountId, portal: 'ORGANISATION', accessMode: 'ADMIN_PREVIEW', revokedAt: null },
+        data: { revokedAt: new Date() },
+      })
+    }
+    await platformAudit(tx, actor, enabled ? 'PLATFORM_PERMISSION_GRANTED' : 'PLATFORM_PERMISSION_REVOKED', adminId, { permission, enabled })
+    return directoryView(row)
+  })
+}
+
+platformRoutes.post('/administrators/:adminId/permissions', platformPermission('administrators:permissions'), asyncHandler(async (req, res) => {
+  res.json({ administrator: await updateAdministratorBypassPermission(req.platform.assignment, req.params.adminId, req.body ?? {}, req.platform.session.id) })
+}))
