@@ -123,9 +123,21 @@ it('1, 2, 10, 11, 16: Superadmin signs in via Organisation Portal directly to id
   ])
   assert.equal(new Set(provisioned.map(org => org.id)).size, 1)
 
-  const login = await request(app)
+  const initial = await request(app)
     .post('/api/auth/organisation/login')
     .send({ username: account.username, password })
+  assert.equal(initial.status, 409)
+  assert.equal(initial.body.code, 'ADMIN_CONFIRMATION_REQUIRED')
+  assert.equal(initial.headers['set-cookie'], undefined)
+  assert.equal(await prisma.session.count({ where: { accountId: account.id } }), 0)
+  const wrongPassword = await request(app)
+    .post('/api/auth/organisation/login')
+    .send({ username: account.username, password: 'incorrect-password' })
+  assert.equal(wrongPassword.status, 401)
+
+  const login = await request(app)
+    .post('/api/auth/organisation/login')
+    .send({ username: account.username, password, signInAsAdmin: true })
 
   assert.equal(login.status, 200)
   assert.equal(login.body.authenticated, true)
@@ -215,7 +227,7 @@ it('15: Superadmin can sign in to both Admin Portal and Organisation Portal with
 
   const orgLogin = await request(app)
     .post('/api/auth/organisation/login')
-    .send({ username: account.email, password: newPassword })
+    .send({ username: account.email, password: newPassword, signInAsAdmin: true })
   assert.equal(orgLogin.status, 200)
   assert.equal(orgLogin.body.accessMode, 'ADMIN_PREVIEW')
   const orgCookie = cookiePair(orgLogin.headers['set-cookie'])
@@ -260,7 +272,7 @@ it('3, 9: enforces ORGANISATION_WORKSPACE_BYPASS defaults, configurability, and 
   // Granted Support Admin can now sign directly into STOXA Sandbox.
   const supportOrgLogin = await request(app)
     .post('/api/auth/organisation/login')
-    .send({ username: supportAdmin.account.email, password })
+    .send({ username: supportAdmin.account.email, password, signInAsAdmin: true })
   assert.equal(supportOrgLogin.status, 200)
   assert.equal(supportOrgLogin.body.accessMode, 'ADMIN_PREVIEW')
   assert.equal(supportOrgLogin.body.administrator.role, 'SUPPORT_ADMIN')
@@ -340,7 +352,7 @@ it('5, 6, 12: keeps regular user onboarding and customer memberships isolated fr
   const superAdmin = await createPlatformAdmin({ role: 'SUPER_ADMIN' })
   const adminLogin = await request(app)
     .post('/api/auth/organisation/login')
-    .send({ username: superAdmin.account.email, password })
+    .send({ username: superAdmin.account.email, password, signInAsAdmin: true })
   assert.equal(adminLogin.status, 200)
   const adminCookie = cookiePair(adminLogin.headers['set-cookie'])
 
@@ -365,7 +377,7 @@ it('7, 8, 14: supports session restoration, token refresh, expiry rejection, and
 
   const login = await request(app)
     .post('/api/auth/organisation/login')
-    .send({ username: account.email, password })
+    .send({ username: account.email, password, signInAsAdmin: true })
   assert.equal(login.status, 200)
   const cookie = cookiePair(login.headers['set-cookie'])
   const csrf = login.body.csrfToken
@@ -405,7 +417,7 @@ it('7, 8, 14: supports session restoration, token refresh, expiry rejection, and
   // Expired ADMIN_PREVIEW token is rejected.
   const login2 = await request(app)
     .post('/api/auth/organisation/login')
-    .send({ username: account.email, password })
+    .send({ username: account.email, password, signInAsAdmin: true })
   assert.equal(login2.status, 200)
   const cookie2 = cookiePair(login2.headers['set-cookie'])
   await prisma.session.updateMany({
