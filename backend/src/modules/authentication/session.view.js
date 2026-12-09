@@ -14,6 +14,8 @@ export function presentAccount(account) {
     firstName: account.firstName ?? '',
     lastName: account.lastName ?? '',
     phoneNumber: account.phoneNumber ?? '',
+    jobTitle: account.jobTitle ?? '',
+    profilePhotoUrl: typeof account.profilePhotoUrl === 'string' && /^\/api\/auth\/organisation\/profile-photo(?:\?v=[a-f0-9-]+)?$/.test(account.profilePhotoUrl) ? account.profilePhotoUrl : null,
   }
 }
 
