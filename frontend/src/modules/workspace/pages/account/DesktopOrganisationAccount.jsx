@@ -15,11 +15,12 @@ import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 import { useWorkspaceText } from '../../i18n/useWorkspaceText.js'
 import { accountName } from '../../utils/greeting.js'
 import AccountSignOutDialog from './AccountSignOutDialog.jsx'
+import { adminPhotoSource } from '../../../administration/account/adminPhotoSource.js'
 
 export default function DesktopOrganisationAccount() {
   const t = useWorkspaceText()
   const { account, workspace, demo } = useWorkspace()
-  const { state: auth = {}, updateAccountDetails } = useContext(AuthContext) ?? {}
+  const { state: auth = {}, updateAccountDetails, changeProfilePhoto } = useContext(AuthContext) ?? {}
   const { memberships, loading, error, retry } = useAccountMemberships()
   const membership = useWorkspaceMembership()
   const path = useWorkspaceNavigation()
@@ -35,7 +36,9 @@ export default function DesktopOrganisationAccount() {
     ...account,
     name: accountName(account) || account?.email || t('account'),
     context: [organisation.name, role].filter(Boolean).join(' · '),
-    photoUrl: account?.profilePhotoUrl || account?.photoUrl || account?.avatarUrl,
+    initials: [account?.firstName?.[0], account?.lastName?.[0]].filter(Boolean).join('').toUpperCase(),
+    jobTitle: account?.jobTitle ?? '',
+    photoUrl: live ? adminPhotoSource(account) : account?.photoUrl || account?.avatarUrl,
     emailVerified: live && auth.emailVerified,
   }
   const shortcuts = [
@@ -50,7 +53,11 @@ export default function DesktopOrganisationAccount() {
     return Object.keys(errors).length ? errors : updateAccountDetails(values)
   }
 
-  return <DesktopAccount profile={profile} shortcuts={shortcuts} onSave={live && auth.emailVerified && auth.csrfToken ? save : null}
+  const editable = Boolean(live && auth.emailVerified && auth.csrfToken && updateAccountDetails)
+  const photo = editable && changeProfilePhoto && auth.signInSession?.sessionKind === 'AUTHENTICATED'
+    ? { upload: changeProfilePhoto, remove: () => changeProfilePhoto(null) } : null
+
+  return <DesktopAccount profile={profile} shortcuts={shortcuts} photo={photo} onSave={editable ? save : null}
     preferencesPath={path('preferences')} settingsPath={path('settings')}
     signOutDialog={live ? props => <AccountSignOutDialog {...props} desktop /> : null}
     memberships={<>

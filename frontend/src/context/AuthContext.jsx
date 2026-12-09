@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useState } from 'react'
-import { createOwnerAccount, resendOwnerCode, saveOwnerProfile, signInOwner, verifyOwnerEmail } from '../modules/authentication/services/authApi.js'
+import { createOwnerAccount, resendOwnerCode, saveOwnerProfile, signInOwner, verifyOwnerEmail, uploadOwnerProfilePhoto, removeOwnerProfilePhoto } from '../modules/authentication/services/authApi.js'
 import { advanceSessionEpoch, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
 
 export const AuthContext = createContext(null)
@@ -111,6 +111,15 @@ export function AuthProvider({ children }) {
     }
   }
 
+  async function changeProfilePhoto(file) {
+    const { account, accountKey, emailVerified, csrfToken } = state
+    if (!account || !emailVerified || !csrfToken) throw new Error('Sign in again to update your photo.')
+    const result = file ? await uploadOwnerProfilePhoto(file, csrfToken) : await removeOwnerProfilePhoto(csrfToken)
+    setState(current => current.accountKey === accountKey
+      ? { ...current, account: { ...current.account, ...result } } : current)
+    return result
+  }
+
   async function resend() {
     const challengeId = state.challenge?.id
     if (!challengeId) return { code: 'Start with account creation.' }
@@ -125,7 +134,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend, restoreSignIn, finishResume, clearSignIn, updateSession, updateAccountDetails }}>
+    <AuthContext.Provider value={{ state, createAccount, signIn, verifyEmail, resend, restoreSignIn, finishResume, clearSignIn, updateSession, updateAccountDetails, changeProfilePhoto }}>
       {children}
     </AuthContext.Provider>
   )

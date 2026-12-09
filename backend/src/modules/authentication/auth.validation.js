@@ -128,6 +128,10 @@ export function parseProfile(body) {
     value.username = text(body.username).toLowerCase()
     if (!usernamePattern.test(value.username)) fields.username = usernameError
   }
+  if (Object.hasOwn(body, 'jobTitle')) {
+    if (typeof body.jobTitle !== 'string' || body.jobTitle.trim().length > 100) fields.jobTitle = 'Enter a job title of at most 100 characters.'
+    else value.jobTitle = body.jobTitle.trim()
+  }
   for (const field of ['firstName', 'lastName']) {
     if (!value[field] || value[field].length > 100) fields[field] = 'Enter a name of at most 100 characters.'
   }

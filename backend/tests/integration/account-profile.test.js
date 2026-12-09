@@ -16,6 +16,10 @@ it('allows only profile fields and never changes identity, status or credentials
   const parsed = parseProfile({ ...signup, firstName: ' Updated ', status: 'ACTIVE', accountId: 'victim' })
   assert.deepEqual(parsed.value, { firstName: 'Updated', lastName: 'Last', phoneNumber: '+254700000000', username: 'mixed.name' })
   assert.ok(parseProfile({ ...signup, username: 'not an identifier' }).fields.username)
+  assert.equal(parseProfile({ ...signup, jobTitle: ' Buyer ' }).value.jobTitle, 'Buyer')
+  assert.equal(parseProfile({ ...signup, jobTitle: '' }).value.jobTitle, '')
+  assert.ok(parseProfile({ ...signup, jobTitle: 'x'.repeat(101) }).fields.jobTitle)
+  assert.equal(Object.hasOwn(parseProfile({ ...signup, profilePhotoUrl: 'https://example.test/photo' }).value, 'profilePhotoUrl'), false)
   const legacyProfile = { firstName: signup.firstName, lastName: signup.lastName, phoneNumber: signup.phoneNumber }
   assert.equal(Object.hasOwn(parseProfile(legacyProfile).value, 'username'), false)
   for (const field of ['firstName', 'lastName', 'phoneNumber']) assert.equal(parseProfile({ ...signup, [field]: '' }).ok, false)

@@ -3,6 +3,7 @@ import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './auth.controller.js'
 import sessionRoutes from '../sessions/session.routes.js'
 import recoveryRoutes from '../password-recovery/recovery.routes.js'
+import { readProfilePhoto, uploadProfilePhoto, removeProfilePhoto, parsePhotoUpload } from './profile-photo.js'
 import { csrfProtection } from '../../middleware/csrf.js'
 import { authenticate, requireSessionKind } from '../../middleware/authenticate.js'
 
@@ -62,6 +63,14 @@ router.post(
 router.get('/organisation/session', authenticate, controller.session)
 router.get('/organisation/memberships', authenticate, requireSessionKind('AUTHENTICATED'), controller.memberships)
 router.post('/organisation/profile', authenticate, csrfProtection, controller.updateProfile)
+
+const profilePhotoLimiter = createRateLimiter({
+  scope: 'authentication:profile-photo', windowMs: 60000, max: 12,
+  key: request => request.account.id,
+})
+router.get('/organisation/profile-photo', authenticate, requireSessionKind('AUTHENTICATED'), readProfilePhoto)
+router.post('/organisation/profile-photo', authenticate, requireSessionKind('AUTHENTICATED'), csrfProtection, profilePhotoLimiter, parsePhotoUpload, uploadProfilePhoto)
+router.post('/organisation/profile-photo/remove', authenticate, requireSessionKind('AUTHENTICATED'), csrfProtection, profilePhotoLimiter, removeProfilePhoto)
 
 /**
  * Sign-out, session listing and renewal.

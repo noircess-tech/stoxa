@@ -26,19 +26,21 @@ function Field({ label, name, value, onChange, disabled, autoComplete }) {
   </label>
 }
 
-export default function ProfileSection({ profile, adminId, role, csrfToken, serviceReady, verifiedSession, onSaved, sections = ['personal', 'contact', 'admin'] }) {
+export default function ProfileSection({ profile, adminId, role, csrfToken, serviceReady, verifiedSession, onSaved, sections = ['personal', 'contact', 'admin'], organisationProfile = false,
+  saveProfileRequest = saveAdminProfile, uploadPhotoRequest = uploadAdminProfilePhoto, removePhotoRequest, photoReady = true }) {
   const [editor, setEditor] = useState(null)
   const [draft, setDraft] = useState({})
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [photoRevision, setPhotoRevision] = useState(0)
+  const [confirmRemoval, setConfirmRemoval] = useState(false)
   const editorRef = useRef(null)
 
   useEffect(() => { if (editor) editorRef.current?.focus() }, [editor])
   if (!profile) return null
 
-  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Administrator'
+  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || (organisationProfile ? 'Account' : 'Administrator')
   const photoUrl = adminPhotoSource(profile, photoRevision)
   const verified = verifiedSession || profile.emailVerifiedAt || profile.emailVerified === true
   const verification = verified ? 'Verified' : 'Verification status unavailable'
@@ -46,6 +48,8 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
     ? profile.status.replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase()) : 'Unavailable'
 
   function openEditor(name) {
+    if (pending) return
+    setConfirmRemoval(false)
     setEditor(name)
     setError('')
     setMessage('')
@@ -68,7 +72,7 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
     setPending(true)
     setError('')
     try {
-      const next = await saveAdminProfile(values, csrfToken)
+      const next = await saveProfileRequest(values, csrfToken)
       await onSaved(next)
       setEditor(null)
       setMessage('Profile updated.')
@@ -81,7 +85,7 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
     setPending(true)
     setError('')
     try {
-      const next = await uploadAdminProfilePhoto(file, csrfToken)
+      const next = await uploadPhotoRequest(file, csrfToken)
       await onSaved(next, { photoUpdated: true })
       setPhotoRevision(Date.now())
       setEditor(null)
@@ -90,7 +94,22 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
     finally { setPending(false) }
   }
 
-  return <section className="space-y-6" aria-label="Administrator profile details">
+  async function removePhoto() {
+    if (!removePhotoRequest || pending) return
+    setPending(true)
+    setError('')
+    try {
+      const next = await removePhotoRequest(csrfToken)
+      await onSaved(next, { photoUpdated: true })
+      setPhotoRevision(Date.now())
+      setConfirmRemoval(false)
+      setEditor(null)
+      setMessage('Profile picture removed.')
+    } catch (cause) { setError(cause.message) }
+    finally { setPending(false) }
+  }
+
+  return <section className="space-y-6" aria-label={organisationProfile ? 'Profile details' : 'Administrator profile details'}>
     {sections.includes('personal') && <div className="workspace-frame rounded-panel p-5 sm:p-7">
       <h2 id="admin-profile-title" className="text-base font-semibold text-heading">Personal information</h2>
       <div className="mt-3">
@@ -116,9 +135,21 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
       </div>
       {editor === 'email' ? <div className="mt-4 space-y-3 text-sm text-body">
         <p>Your current address is <span className="font-medium text-heading">{profile.email}</span>. {verification}.</p>
-        <p>Changing it requires identity verification and a code sent to the new address. Secure email changes are not available in the Admin Portal yet.</p>
-      </div> : editor === 'photo' ? <ProfilePhotoEditor currentUrl={photoUrl} initials={[profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()}
-        disabled={!serviceReady || pending} pending={pending} onUpload={uploadPhoto} onError={setError} /> : <form onSubmit={save} className="mt-5 space-y-4" aria-busy={pending}>
+        <p>Changing it requires identity verification and a code sent to the new address. Secure email changes are not available yet.</p>
+      </div> : editor === 'photo' ? <><ProfilePhotoEditor currentUrl={photoUrl} initials={[profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()}
+        disabled={!serviceReady || !photoReady || pending} pending={pending} onUpload={uploadPhoto} onError={setError}
+        removable={Boolean(removePhotoRequest)} />
+        {photoUrl && removePhotoRequest && <div className="mt-4 space-y-3">
+          {confirmRemoval && <p className="text-sm text-body">Remove your current profile picture?</p>}
+          <div className="flex flex-wrap gap-3">
+            {confirmRemoval && <button type="button" disabled={pending} onClick={() => setConfirmRemoval(false)}
+              className="workspace-button-secondary rounded-xl border px-4 py-2 text-sm">Cancel</button>}
+            <button type="button" disabled={!serviceReady || !photoReady || pending}
+              onClick={() => confirmRemoval ? void removePhoto() : setConfirmRemoval(true)}
+              className="rounded-xl border border-red-500/30 px-4 py-2 text-sm font-medium text-red-500 disabled:opacity-50">Remove current photo</button>
+          </div>
+        </div>}
+      </> : <form onSubmit={save} className="mt-5 space-y-4" aria-busy={pending}>
         {editor === 'name' ? <div className="grid gap-4 sm:grid-cols-2">
           <Field label="First name" name="firstName" value={draft.firstName} onChange={setDraft} disabled={pending} autoComplete="given-name" />
           <Field label="Last name" name="lastName" value={draft.lastName} onChange={setDraft} disabled={pending} autoComplete="family-name" />
@@ -126,7 +157,7 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
           value={draft[editor]} onChange={setDraft} disabled={pending} autoComplete={({ username: 'username', phoneNumber: 'tel', jobTitle: 'organization-title' })[editor]} />}
         {editor === 'username' && <p className="text-xs text-body">{usernameHint} Availability is confirmed when you save.</p>}
         <button type="submit" disabled={!serviceReady || pending} className="workspace-button-primary inline-flex min-h-11 items-center justify-center rounded-xl border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-heading) disabled:opacity-50">{pending ? 'Saving…' : 'Save changes'}</button>
-        {!serviceReady && <p className="text-sm text-body">Account updates are unavailable until your admin session loads.</p>}
+        {!serviceReady && <p className="text-sm text-body">Account updates are unavailable until your session loads.</p>}
       </form>}
       {error && <p role="alert" className="mt-4 text-sm text-red-400">{error}</p>}
     </div>}
