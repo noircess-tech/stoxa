@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AtSign, Building2, ChevronRight, CircleUserRound, KeyRound, LogOut,
@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import Button from '../../../../components/ui/Button.jsx'
 import { passwordResetPaths } from '../../../../constants/routePaths.js'
-import { useAuth } from '../../../../context/AuthContext.jsx'
+import { AuthContext } from '../../../../context/AuthContext.jsx'
 import AccountDetailsPanel from '../../../authentication/components/AccountDetailsPanel.jsx'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
 import { accountSessions } from '../../config/navigation.config.js'
@@ -15,6 +15,8 @@ import { useWorkspace } from '../../hooks/useWorkspace.js'
 import { useWorkspaceMembership } from '../../hooks/useWorkspaceMembership.js'
 import { useWorkspaceText } from '../../i18n/useWorkspaceText.js'
 import { accountName } from '../../utils/greeting.js'
+import { useDesktopWorkspace } from '../../layouts/useDesktopWorkspace.js'
+import DesktopOrganisationAccount from './DesktopOrganisationAccount.jsx'
 import AccountSignOutDialog from './AccountSignOutDialog.jsx'
 
 function InitialsAvatar({ src, name, className = '' }) {
@@ -68,9 +70,14 @@ function Detail({ label, value, icon: Icon, verified }) {
 }
 
 export default function AccountPage() {
+  const desktop = useDesktopWorkspace()
+  return desktop ? <DesktopOrganisationAccount /> : <MobileAccount />
+}
+
+function MobileAccount() {
   const t = useWorkspaceText()
   const { account, demo, workspace } = useWorkspace()
-  const { state: auth } = useAuth()
+  const { state: auth = {} } = useContext(AuthContext) ?? {}
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
   const [activePanel, setActivePanel] = useState(null)

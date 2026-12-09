@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 
+test.use({ viewport: { width: 820, height: 900 } })
+
 const initialAccount = {
   adminId: 'ADM-000042', email: 'amani@example.test', username: 'amani.admin',
   firstName: 'Amani', lastName: 'Mwangi', phoneNumber: '+254700000042',
@@ -43,7 +45,8 @@ test('account shows live administrator identity, contact details and dedicated p
   expect(await page.locator('html').evaluate(element => element.scrollWidth)).toBe(390)
 })
 
-test('username conflict is shown and a successful profile update sends the full API payload', async ({ page }) => {
+test('desktop username conflict is shown and a successful profile update sends the full API payload', async ({ page }) => {
+  await page.setViewportSize({ width: 1160, height: 900 })
   const account = await stubAccount(page)
   let attempts = 0
   await page.route('**/api/platform/account/profile', async route => {
@@ -62,15 +65,13 @@ test('username conflict is shown and a successful profile update sends the full 
     await route.fulfill({ json: { account: next } })
   })
   await page.goto('/admin/account')
-  await page.getByRole('button', { name: 'Edit profile' }).click()
-  await page.getByRole('button', { name: /Username @amani\.admin/ }).click()
-  await expect(page.getByRole('heading', { name: 'Change username' })).toBeVisible()
-  await page.getByLabel('Username', { exact: true }).fill('new.admin')
-  await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByRole('alert')).toContainText('That username is already in use')
-  await page.getByRole('button', { name: 'Save changes' }).click()
-  await page.getByRole('button', { name: 'Back to Account' }).click()
-  await expect(page.getByText('@new.admin', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit Username', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Change username' })
+  await editor.getByLabel('Username', { exact: true }).fill('new.admin')
+  await editor.getByRole('button', { name: 'Save changes' }).click()
+  await expect(editor.getByRole('alert')).toContainText('That username is already in use')
+  await editor.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByRole('heading', { name: '@new.admin' })).toBeVisible()
   expect(attempts).toBe(2)
 })
 
@@ -103,7 +104,8 @@ test('a cropped profile picture uploads through the authenticated account endpoi
   expect(uploaded).toBe(true)
 })
 
-test('password change verifies the current password and returns to sign-in', async ({ page }) => {
+test('desktop password change verifies the current password and returns to sign-in', async ({ page }) => {
+  await page.setViewportSize({ width: 1160, height: 900 })
   await stubAccount(page)
   let changed = false
   await page.route('**/api/platform/account/password', async route => {
@@ -114,8 +116,9 @@ test('password change verifies the current password and returns to sign-in', asy
   })
   await page.route('**/api/auth/platform/logout', route => route.fulfill({ status: 401, json: { code: 'UNAUTHENTICATED' } }))
   await page.goto('/admin/account')
-  await page.getByRole('button', { name: /Security Password and current session/ }).click()
-  await page.getByRole('button', { name: /Change your account password/ }).click()
+  await page.getByRole('tab', { name: 'Security' }).click()
+  await expect(page.getByText('Current session', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Change password/ }).click()
   await page.locator('input[name="currentPassword"]').fill('OldPassword1!')
   await page.locator('input[name="password"]').fill('NewPassword1!')
   await page.locator('input[name="confirmPassword"]').fill('NewPassword1!')

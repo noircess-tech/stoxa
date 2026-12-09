@@ -72,6 +72,14 @@ export async function uploadAdminProfilePhoto(file, csrfToken) {
   return readAccount(result)
 }
 
+export async function removeAdminProfilePhoto(csrfToken) {
+  const result = await accountRequest(
+    () => postJson(`${accountPath}/profile-photo/remove`, {}, { csrfToken }),
+    'We couldn’t remove your photo. Please try again.', [200],
+  )
+  return readAccount(result)
+}
+
 export async function changeAdminPassword(values, csrfToken, signal) {
   await accountRequest(
     () => postJson(`${accountPath}/password`, values, { csrfToken, signal }),

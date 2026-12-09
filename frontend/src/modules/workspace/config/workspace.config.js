@@ -20,6 +20,7 @@ export const defaultPersonalisation = {
   theme: 'dark',
   reduceMotion: false,
   raisedGlass: true,
+  desktopSidebarExpanded: true,
   transparency: true,
   displayDensity: 'comfortable',
   language: 'en',

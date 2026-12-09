@@ -205,6 +205,19 @@ export function findAccountForSignIn({ email, username }) {
  */
 const roleRank = { OWNER: 0, ADMIN: 1, MANAGER: 2, STAFF: 3, VIEWER: 4 }
 
+export function findAccountMemberships(accountId) {
+  return prisma.organisationMembership.findMany({
+    where: { accountId },
+    orderBy: { createdAt: 'asc' },
+    select: {
+      publicId: true,
+      role: true,
+      status: true,
+      organisation: { select: { id: true, publicId: true, name: true, onboarding: { select: { nextStep: true } } } },
+    },
+  })
+}
+
 export async function findPrimaryMembership(accountId) {
   const memberships = await prisma.organisationMembership.findMany({
     where: { accountId, status: 'ACTIVE' },

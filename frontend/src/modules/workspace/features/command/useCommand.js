@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import { workspaceDockDestinations } from '../../config/navigation.config.js'
 import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
+import { useDesktopWorkspace } from '../../layouts/useDesktopWorkspace.js'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 
 export function useCommand() {
   const [query, setQuery] = useState('')
   const [selection, setSelection] = useState(0)
-  const { demo, setPanel } = useWorkspace()
+  const { demo, setPanel, workspace } = useWorkspace()
+  const desktop = useDesktopWorkspace()
+  const resources = workspace.access?.resources
   const navigate = useNavigate()
   const path = useWorkspaceNavigation()
   const applications = useApplicationAccess()
@@ -19,7 +22,8 @@ export function useCommand() {
       description: app.name + ' · ' + record.reference, icon: app.icon, type: app.type }] : []
   }) : []
   const entries = [
-    ...workspaceDockDestinations,
+    ...workspaceDockDestinations.filter(item => !desktop || demo ||
+      (item.id !== 'space' || resources?.spaces === true) && (item.id !== 'work' || resources?.work === true)),
     ...applications.filter(app => app.canOpen && app.id !== 'account').map(app => ({ ...app, label: app.name })),
     ...records,
   ]

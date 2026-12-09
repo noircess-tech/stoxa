@@ -94,6 +94,7 @@ function readSignedInAccount(result, unavailable, offset) {
     membershipPublicId: publicLabel(publicId, 'MBR'),
     organisationPublicId: publicLabel(organisationPublicId, 'ORG'),
     tenantId: publicLabel(tenantId, 'TNT'),
+    sessionKind: result.sessionKind,
     organisationName: typeof organisationName === 'string' ? organisationName : '',
     role: typeof role === 'string' && role.trim() ? role.trim() : null,
   }

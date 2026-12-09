@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { subscription, workspaceEndpoint, workspacePath, workspaceSession } from './fixtures.js'
 
+test.use({ viewport: { width: 820, height: 900 } })
+
 test('black workspace presents the persistent header and four mobile dock links without overflow', async ({ page }) => {
   await workspaceSession(page)
   await page.setViewportSize({ width: 320, height: 720 })

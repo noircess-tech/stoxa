@@ -60,6 +60,37 @@ it('bootstraps an existing verified customer by invitation only, preserves all c
  owner=await prisma.platformRoleAssignment.findUnique({where:{accountId:a.id}})
  owner.account=a
 })
+it('lists only the signed-in customer’s memberships and marks selectable workspaces',async()=>{
+ const a=await customer(),other=await customer()
+ const active=await prisma.organisation.create({data:{name:'Active member workspace'}})
+ const pending=await prisma.organisation.create({data:{name:'Pending member workspace'}})
+ const unrelated=await prisma.organisation.create({data:{name:'Separate customer workspace'}})
+ orgs.push(active.id,pending.id,unrelated.id)
+ await prisma.onboardingProgress.create({data:{organisationId:active.id,nextStep:'COMPLETE'}})
+ await prisma.organisationMembership.createMany({data:[
+  {organisationId:active.id,accountId:a.id,role:'OWNER',status:'ACTIVE'},
+  {organisationId:pending.id,accountId:a.id,role:'STAFF',status:'PENDING'},
+  {organisationId:unrelated.id,accountId:other.id,role:'OWNER',status:'ACTIVE'},
+ ]})
+ const token=generateOpaqueToken(),setupToken=generateOpaqueToken()
+ await prisma.session.createMany({data:[
+  {accountId:a.id,portal:'ORGANISATION',kind:'AUTHENTICATED',tokenHash:hashToken(token),expiresAt:new Date(Date.now()+600000)},
+  {accountId:a.id,portal:'ORGANISATION',kind:'SETUP',tokenHash:hashToken(setupToken),expiresAt:new Date(Date.now()+600000)},
+ ]})
+ const path='/api/auth/organisation/memberships'
+ assert.equal((await request(app).get(path)).status,401)
+ assert.equal((await request(app).get(path).set('Authorization',`Bearer ${setupToken}`)).status,403)
+ const result=await request(app).get(path).set('Authorization',`Bearer ${token}`)
+ assert.equal(result.status,200)
+ assert.equal(result.headers['cache-control'],'no-store')
+ assert.equal(result.body.memberships.length,2)
+ const returned=new Map(result.body.memberships.map(entry=>[entry.organisation.id,entry]))
+ assert.equal(returned.get(active.id).workspaceAvailable,true)
+ assert.equal(returned.get(active.id).role,'OWNER')
+ assert.equal(returned.get(pending.id).workspaceAvailable,false)
+ assert.equal(returned.get(pending.id).status,'PENDING')
+ assert.equal(returned.has(unrelated.id),false)
+})
 it('platform password recovery does not change customer password or revoke customer sessions',async()=>{
  const a=owner.account
  const before=await prisma.account.findUnique({where:{id:a.id}})
