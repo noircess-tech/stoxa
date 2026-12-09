@@ -8,7 +8,8 @@ import Button from '../../../../components/ui/Button.jsx'
 import { adminRoleLabels } from '../../../../constants/roles.js'
 import { adminPaths, passwordResetPaths } from '../../../../constants/routePaths.js'
 import { AuthContext } from '../../../../context/AuthContext.jsx'
-import AccountDetailsPanel from '../../../authentication/components/AccountDetailsPanel.jsx'
+import ProfileSection from '../../../administration/account/ProfileSection.jsx'
+import { adminPhotoSource } from '../../../administration/account/adminPhotoSource.js'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
 import { accountSessions } from '../../config/navigation.config.js'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
@@ -78,7 +79,7 @@ export default function AccountPage() {
 function MobileAccount() {
   const t = useWorkspaceText()
   const { account, demo, workspace, adminPreview } = useWorkspace()
-  const { state: auth = {} } = useContext(AuthContext) ?? {}
+  const { state: auth = {}, updateAccountDetails, changeProfilePhoto } = useContext(AuthContext) ?? {}
   const path = useWorkspaceNavigation()
   const membership = useWorkspaceMembership()
   const [activePanel, setActivePanel] = useState(null)
@@ -90,10 +91,14 @@ function MobileAccount() {
   const organisation = workspace.organisation
   const organisationName = membership.organisation || organisation.name
   const organisationLogo = organisation.logoUrl || (workspace.branding?.enabled ? workspace.branding.logoUrl : null)
-  const profilePhoto = account?.profilePhotoUrl || account?.photoUrl || account?.avatarUrl
+  const profilePhoto = demo ? account?.photoUrl || account?.avatarUrl : adminPhotoSource(account)
   const membershipId = !demo && auth.signInSession?.organisationId === organisation.id
     ? auth.signInSession.membershipPublicId : null
   const togglePanel = panel => setActivePanel(current => current === panel ? null : panel)
+  async function saveProfile(values) {
+    const errors = await updateAccountDetails(values)
+    if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 pb-8 sm:space-y-7">
@@ -106,7 +111,7 @@ function MobileAccount() {
       </header>
 
       <section className="flex flex-col items-center gap-2.5 py-2 text-center" aria-label={t('profile')}>
-        <InitialsAvatar src={profilePhoto} name={name} className="size-22 text-2xl sm:size-24" />
+        <InitialsAvatar key={profilePhoto} src={profilePhoto} name={name} className="size-22 text-2xl sm:size-24" />
         <h2 className="max-w-full truncate text-xl font-semibold tracking-tight text-heading sm:text-2xl">{name}</h2>
         <p className="max-w-full truncate text-sm text-body">{account?.username ? '@' + account.username : t('usernameNotSet')}</p>
         {liveAccount && <Button variant="outline" className="mt-1 min-h-9 px-4 text-sm" onClick={() => setActivePanel('profile')}>{t('editProfile')}</Button>}
@@ -132,7 +137,7 @@ function MobileAccount() {
       </section>
 
       <AccountSection title={t('personalAccount')}>
-        <AccountRow icon={UserRound} label={t('profile')} detail={t('nameUsernamePhone')} onClick={() => togglePanel('profile')}
+        <AccountRow icon={UserRound} label={t('profile')} detail={t('nameUsernamePhoto')} onClick={() => togglePanel('profile')}
           expanded={activePanel === 'profile'} controls="organisation-account-detail" />
         <AccountRow icon={CircleUserRound} label={t('accountInformation')} detail={account?.email || t('accountDetails')}
           onClick={() => togglePanel('information')} expanded={activePanel === 'information'} controls="organisation-account-detail" />
@@ -147,7 +152,12 @@ function MobileAccount() {
           <button type="button" onClick={() => setActivePanel(null)} className="cursor-pointer text-xs font-medium text-body hover:text-heading">{t('close')}</button>
         </div>
         {activePanel === 'profile' && (liveAccount
-          ? <AccountDetailsPanel key="organisation-profile-editor" initialEditing className="mt-4" />
+          ? <ProfileSection key="organisation-profile-editor" profile={account}
+              csrfToken={auth.csrfToken} serviceReady={Boolean(auth.csrfToken && updateAccountDetails)}
+              verifiedSession={auth.emailVerified} onSaved={() => {}} sections={['personal', 'contact']}
+              organisationProfile saveProfileRequest={saveProfile}
+              photoReady={Boolean(changeProfilePhoto && auth.signInSession?.sessionKind === 'AUTHENTICATED')}
+              uploadPhotoRequest={changeProfilePhoto} removePhotoRequest={() => changeProfilePhoto(null)} />
           : <dl className="mt-4 divide-y divide-accent/12">
               <Detail icon={UserRound} label={t('name')} value={name} />
               <Detail icon={AtSign} label={t('username')} value={account?.username ? '@' + account.username : null} />
