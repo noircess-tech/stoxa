@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   AtSign, Building2, ChevronRight, CircleUserRound, KeyRound, LogOut,
   Mail, Monitor, Phone, Settings2, ShieldCheck, SlidersHorizontal, UserRound,
@@ -11,7 +11,6 @@ import { AuthContext } from '../../../../context/AuthContext.jsx'
 import ProfileSection from '../../../administration/account/ProfileSection.jsx'
 import { adminPhotoSource } from '../../../administration/account/adminPhotoSource.js'
 import { isOnboardingPreview } from '../../../onboarding-preview/previewConfig.js'
-import { accountSessions } from '../../config/navigation.config.js'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
 import { useWorkspaceMembership } from '../../hooks/useWorkspaceMembership.js'
@@ -19,6 +18,7 @@ import { useWorkspaceText } from '../../i18n/useWorkspaceText.js'
 import { accountName } from '../../utils/greeting.js'
 import { useAccountMemberships } from '../../hooks/useAccountMemberships.js'
 import AccountSignOutDialog from './AccountSignOutDialog.jsx'
+import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
 
 function InitialsAvatar({ src, name, className = '' }) {
   const [failed, setFailed] = useState(false)
@@ -32,7 +32,7 @@ function InitialsAvatar({ src, name, className = '' }) {
   )
 }
 
-function AccountRow({ icon: Icon, label, detail, onClick, to, expanded, controls }) {
+function AccountRow({ icon: Icon, label, detail, to }) {
   const content = <>
     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-heading">
       <Icon size={19} strokeWidth={1.6} aria-hidden="true" />
@@ -41,11 +41,10 @@ function AccountRow({ icon: Icon, label, detail, onClick, to, expanded, controls
       <span className="block text-sm font-semibold text-heading">{label}</span>
       {detail && <span className="mt-0.5 block truncate text-xs text-body">{detail}</span>}
     </span>
-    <ChevronRight size={18} strokeWidth={1.6} aria-hidden="true" className={'shrink-0 text-body transition-transform ' + (expanded ? 'rotate-90' : '')} />
+    <ChevronRight size={18} strokeWidth={1.6} aria-hidden="true" className="shrink-0 text-body" />
   </>
   const classes = 'flex min-h-16 w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-6'
-  if (to) return <Link className={classes} to={to}>{content}</Link>
-  return <button type="button" className={classes} onClick={onClick} aria-expanded={expanded} aria-controls={controls}>{content}</button>
+  return <Link className={classes} to={to}>{content}</Link>
 }
 
 function AccountSection({ title, children }) {
@@ -87,7 +86,7 @@ function MobileAccount() {
   const activePanel = section === 'memberships' ? 'membership' : section || null
   const setActivePanel = panel => navigate(panel ? base + '/' + (panel === 'membership' ? 'memberships' : panel) : base)
   const fields = { name: 'name', username: 'username', photo: 'photo', 'job-title': 'jobTitle', email: 'email', phone: 'phoneNumber' }
-  const editor = fields[field] || null
+  const editor = (section === 'profile' && ['name', 'username', 'photo', 'job-title'].includes(field) || section === 'information' && ['email', 'phone'].includes(field)) ? fields[field] : null
   const editorRoutes = { name: 'profile/name', username: 'profile/username', photo: 'profile/photo', jobTitle: 'profile/job-title', email: 'information/email', phoneNumber: 'information/phone' }
   const { memberships, loading, error, retry } = useAccountMemberships()
   const [confirmSignOut, setConfirmSignOut] = useState(false)
@@ -101,17 +100,24 @@ function MobileAccount() {
   const profilePhoto = demo ? account?.photoUrl || account?.avatarUrl : adminPhotoSource(account)
   const membershipId = !demo && auth.signInSession?.organisationId === organisation.id
     ? auth.signInSession.membershipPublicId : null
-  const togglePanel = panel => setActivePanel(panel)
+  const canViewOrganisation = useApplicationAccess().some(app => app.id === 'organisation' && app.canOpen)
+  const selectedMembership = memberships.find(item => item.organisation.id === field)
+  const currentMembership = memberships.find(item => item.organisation.id === organisation.id)
+  const parentPath = field ? base + '/' + section : base
+  const pageTitle = editor ? ({ name: 'editName', username: 'editUsername', photo: 'profilePicture', jobTitle: 'editJobTitle', email: 'emailAddress', phoneNumber: 'editPhone' })[editor] : field === 'password' ? 'changePassword' : ({ profile: 'profile', information: 'accountInformation', security: 'security', membership: 'memberships' })[activePanel] || 'account'
   async function saveProfile(values) {
     const errors = await updateAccountDetails(values)
     if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
   }
 
+  if ((section === 'profile' || section === 'information') && field && !editor) return <Navigate replace to={base + '/' + section} />
+  if (section === 'identity') return <Navigate replace to={base + (field === 'identity' ? '/information' : '/memberships')} />
+
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 pb-8 sm:space-y-7">
+    <div className="mx-auto w-full max-w-4xl space-y-6 pb-8 sm:space-y-7">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight text-heading sm:text-4xl">{t(({ profile: 'profile', information: 'accountInformation', security: 'security', membership: 'memberships' })[activePanel] || 'account')}</h1>
-        {activePanel && <Link to={base} className="text-sm font-medium text-heading">{t('backToAccount')}</Link>}
+        <h1 className="text-3xl font-semibold tracking-tight text-heading sm:text-4xl">{t(pageTitle)}</h1>
+        {activePanel && <Link to={parentPath} className="text-sm font-medium text-heading">{field ? t('close') : t('backToAccount')}</Link>}
         {!activePanel && <Link to={path('account/settings')} aria-label={t('openSettings')}
           className="grid size-11 shrink-0 place-items-center rounded-xl text-heading transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
           <Settings2 size={21} strokeWidth={1.6} aria-hidden="true" />
@@ -146,21 +152,17 @@ function MobileAccount() {
       </section>
 
       <AccountSection title={t('personalAccount')}>
-        <AccountRow icon={UserRound} label={t('profile')} detail={t('nameUsernamePhoto')} onClick={() => togglePanel('profile')}
-          expanded={activePanel === 'profile'} controls="organisation-account-detail" />
+        <AccountRow icon={UserRound} label={t('profile')} detail={t('nameUsernamePhoto')} to={base + '/profile'} />
         <AccountRow icon={CircleUserRound} label={t('accountInformation')} detail={account?.email || t('accountDetails')}
-          onClick={() => togglePanel('information')} expanded={activePanel === 'information'} controls="organisation-account-detail" />
+          to={base + '/information'} />
         <AccountRow icon={ShieldCheck} label={t('security')} detail={t('passwordSessions')}
-          onClick={() => togglePanel('security')} expanded={activePanel === 'security'} controls="organisation-account-detail" />
+          to={base + '/security'} />
       </AccountSection>
 
       </>}
       {activePanel && ['profile', 'information', 'security'].includes(activePanel) && <section id="organisation-account-detail"
         className="workspace-frame workspace-account-section rounded-panel p-5 sm:p-6" aria-label={activePanel === 'profile' ? t('profileDetails') : activePanel === 'information' ? t('accountInformation') : t('security')}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-heading">{activePanel === 'profile' ? t('profile') : activePanel === 'information' ? t('accountInformation') : t('security')}</h2>
-          <button type="button" onClick={() => setActivePanel(null)} className="cursor-pointer text-xs font-medium text-body hover:text-heading">{t('close')}</button>
-        </div>
+
         {(['profile', 'information'].includes(activePanel) && liveAccount) && <ProfileSection key={location.pathname} profile={account}
           csrfToken={auth.csrfToken} serviceReady={Boolean(auth.csrfToken && updateAccountDetails)} verifiedSession={auth.emailVerified}
           onSaved={() => {}} sections={activePanel === 'profile' ? ['personal'] : ['contact']}
@@ -184,44 +186,50 @@ function MobileAccount() {
           </dl>
 
         </>}
-        {activePanel === 'security' && <div className="mt-4 divide-y divide-accent/12">
+        {activePanel === 'security' && <div className="divide-y divide-accent/12">
           {!demo && !isOnboardingPreview && <>
-            <Link to={isAdminPreview ? adminPaths.forgotPassword : passwordResetPaths.request} className="flex min-h-14 items-center gap-3 py-3 text-sm font-medium text-heading hover:text-accent">
-              <KeyRound size={18} strokeWidth={1.6} aria-hidden="true" /> {t('resetPassword')} <ChevronRight size={17} className="ml-auto" aria-hidden="true" />
-            </Link>
-            <Link to={path(accountSessions)} className="flex min-h-14 items-center gap-3 py-3 text-sm font-medium text-heading hover:text-accent">
-              <Monitor size={18} strokeWidth={1.6} aria-hidden="true" /> {t('manageSessions')} <ChevronRight size={17} className="ml-auto" aria-hidden="true" />
-            </Link>
+            {field === 'password' ? <div className="space-y-4 py-3">
+              <p className="text-sm text-body">Verify your identity using the existing password recovery flow before setting a new password.</p>
+              <Link to={isAdminPreview ? adminPaths.forgotPassword : passwordResetPaths.request} className="workspace-button-primary inline-flex min-h-11 items-center rounded-control border px-4 text-sm font-medium">{t('resetPassword')}</Link>
+            </div> : <>
+              <AccountRow icon={KeyRound} label={t('changePassword')} to={base + '/security/password'} />
+              <AccountRow icon={Monitor} label={t('activeSessions')} to={base + '/security/sessions'} />
+            </>}
           </>}
           {demo && <p className="py-3 text-sm text-body">Security settings are available in an authenticated account.</p>}
         </div>}
       </section>}
 
       {!activePanel && <AccountSection title={isAdminPreview ? t('administration') : t('organisation')}>
-        <AccountRow icon={Building2} label={isAdminPreview ? t('administratorAccess') : t('organisationMembership')} detail={organisationName} onClick={() => togglePanel('membership')}
-          expanded={activePanel === 'membership'} controls="organisation-membership-detail" />
+        <AccountRow icon={Building2} label={isAdminPreview ? t('administratorAccess') : t('organisationMembership')} detail={organisationName} to={base + '/memberships'} />
       </AccountSection>}
       {activePanel === 'membership' && <section id="organisation-membership-detail" className="workspace-frame workspace-account-section rounded-panel p-5 sm:p-6" aria-label={isAdminPreview ? t('viewAccess') : t('viewMembership')}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-heading">{isAdminPreview ? t('administratorAccess') : t('organisationMembership')}</h2>
-          <button type="button" onClick={() => setActivePanel(null)} className="cursor-pointer text-xs font-medium text-body hover:text-heading">{t('close')}</button>
-        </div>
+
         {loading && <p role="status">{t('loadingMemberships')}</p>}
         {error && <button type="button" onClick={retry}>{t('retry')}</button>}
-        {!field && memberships.filter(item => item.organisation.id !== organisation.id).map(item =>
-          <AccountRow key={item.organisation.id} icon={Building2} label={item.organisation.name} detail={item.role}
-            to={base + '/memberships/' + encodeURIComponent(item.organisation.id)} />)}
-        {field && field !== organisation.id ? <dl>
-          {memberships.filter(item => item.organisation.id === field).map(item => <Detail key={item.organisation.id} icon={Building2} label={item.organisation.name} value={item.role} />)}
-        </dl> : <dl className="mt-3 divide-y divide-accent/12">
+        {!field && <>
+          <AccountRow icon={Building2} label={organisationName} detail={membership.role} to={base + '/memberships/' + encodeURIComponent(organisation.id)} />
+          {memberships.filter(item => item.organisation.id !== organisation.id).map(item =>
+            <AccountRow key={item.organisation.id} icon={Building2} label={item.organisation.name} detail={item.role + ' · ' + t(item.status)}
+              to={base + '/memberships/' + encodeURIComponent(item.organisation.id)} />)}
+        </>}
+        {field && field !== organisation.id && selectedMembership && <dl className="divide-y divide-accent/12">
+          <Detail icon={Building2} label={t('organisation')} value={selectedMembership.organisation.name} />
+          <Detail icon={ShieldCheck} label={t('assignedRole')} value={selectedMembership.role} />
+          <Detail icon={CircleUserRound} label={t('membershipId')} value={selectedMembership.publicId} />
+          <Detail icon={UserRound} label={t('membershipStatus')} value={t(selectedMembership.status)} />
+        </dl>}
+        {field && field !== organisation.id && !selectedMembership && !loading && !error && <p role="status">{t('notAvailable')}</p>}
+        {field === organisation.id && <dl className="divide-y divide-accent/12">
           {membershipId && <Detail icon={CircleUserRound} label={t('membershipId')} value={membershipId} />}
           {isAdminPreview && adminPreview?.adminId && <Detail icon={ShieldCheck} label="Admin ID" value={adminPreview.adminId} />}
           <Detail icon={Building2} label={t('organisation')} value={organisationName} />
           <Detail icon={ShieldCheck} label={t('assignedRole')} value={isAdminPreview ? adminRoleLabel : membership.role} />
           {!isAdminPreview && <Detail icon={UserRound} label={t('department')} value={membership.department} />}
           {!isAdminPreview && <Detail icon={Building2} label={t('branch')} value={membership.branch} />}
+          {!isAdminPreview && <Detail icon={UserRound} label={t('membershipStatus')} value={currentMembership?.status ? t(currentMembership.status) : t('ACTIVE')} />}
         </dl>}
-        <Link to={path('organisation')} className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-heading hover:text-accent">{t('viewOrganisation')}</Link>
+        {field === organisation.id && canViewOrganisation && <Link to={path('organisation')} className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-heading hover:text-accent">{t('viewOrganisation')}</Link>}
       </section>}
 
       {!activePanel && <><AccountSection title={t('yourExperience')}>
