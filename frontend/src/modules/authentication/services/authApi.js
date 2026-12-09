@@ -274,6 +274,8 @@ function readSignedInAccount(result, unavailable, offset) {
         typeof account.phoneNumber === 'string'
           ? account.phoneNumber
           : '',
+      jobTitle: typeof account.jobTitle === 'string' ? account.jobTitle : '',
+      profilePhotoUrl: readOwnerPhotoUrl(account.profilePhotoUrl),
     },
 
     csrfToken,
@@ -546,6 +548,7 @@ export async function saveOwnerProfile(
     lastName,
     phoneNumber,
     username,
+    jobTitle,
   },
   email,
   csrfToken
@@ -566,6 +569,7 @@ export async function saveOwnerProfile(
         lastName: lastName.trim(),
         phoneNumber: phoneNumber.trim(),
         username: normalizedUsername,
+        ...(typeof jobTitle === 'string' ? { jobTitle: jobTitle.trim() } : {}),
       },
       {
         csrfToken,
@@ -638,6 +642,7 @@ export async function saveOwnerProfile(
     lastName: account.lastName,
     phoneNumber: account.phoneNumber,
     username: account.username,
+    ...(typeof account.jobTitle === 'string' ? { jobTitle: account.jobTitle } : {}),
   }
 }
 
@@ -852,4 +857,34 @@ export async function completePasswordReset(
     204,
     signal
   )
+}
+
+function readOwnerPhotoUrl(value) {
+  return typeof value === 'string' && /^\/api\/auth\/organisation\/profile-photo(?:\?v=[a-f0-9-]+)?$/.test(value) ? value : null
+}
+
+async function readPhotoResponse(response, removing = false) {
+  const result = await response.json().catch(() => null)
+  if (response.status !== 200) throw new Error(result?.message || 'We couldn’t update your profile picture. Try again.')
+  if (!result?.account || !Object.hasOwn(result.account, 'profilePhotoUrl')) throw new Error('Reload and try again.')
+  const profilePhotoUrl = readOwnerPhotoUrl(result.account.profilePhotoUrl)
+  if (removing ? result.account.profilePhotoUrl !== null : !profilePhotoUrl) throw new Error('Reload and try again.')
+  return { profilePhotoUrl }
+}
+
+export async function uploadOwnerProfilePhoto(file, csrfToken) {
+  const origin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+  const body = new FormData()
+  body.set('photo', file)
+  const response = await fetch(origin + ownerAuth + '/profile-photo', {
+    method: 'POST', credentials: 'include', headers: { 'X-CSRF-Token': csrfToken },
+    body, signal: AbortSignal.timeout(15000),
+  })
+  return readPhotoResponse(response)
+}
+
+export async function removeOwnerProfilePhoto(csrfToken) {
+  return readPhotoResponse(await postJson(ownerAuth + '/profile-photo/remove', {}, {
+    csrfToken, sessionRequired: true,
+  }), true)
 }
