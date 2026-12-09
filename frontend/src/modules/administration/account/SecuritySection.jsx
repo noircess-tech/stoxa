@@ -26,8 +26,9 @@ function PasswordField({ label, name, value, onChange, autoComplete, disabled })
   )
 }
 
-export default function SecuritySection({ csrfToken, onPasswordChanged, desktop = false }) {
-  const [editing, setEditing] = useState(false)
+export default function SecuritySection({ csrfToken, onPasswordChanged, desktop = false, routed = false, editingPage = false, onEdit, onCancel }) {
+  const [localEditing, setLocalEditing] = useState(false)
+  const editing = routed ? editingPage : localEditing
   const [values, setValues] = useState(emptyValues)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -36,7 +37,8 @@ export default function SecuritySection({ csrfToken, onPasswordChanged, desktop 
     if (pending) return
     setValues(emptyValues)
     setError('')
-    setEditing(false)
+    if (routed) onCancel()
+    else setLocalEditing(false)
   }
 
   async function submit(event) {
@@ -64,7 +66,7 @@ export default function SecuritySection({ csrfToken, onPasswordChanged, desktop 
       <h2 id="admin-security-title" className={desktop ? 'sr-only' : 'workspace-section-title'}>Authentication</h2>
       {!desktop && <p className="mt-1 text-sm">Manage how you sign in to the Admin Portal.</p>}
 
-      {!editing ? <button type="button" onClick={() => setEditing(true)} disabled={!csrfToken}
+      {!editing ? <button type="button" onClick={() => routed ? onEdit() : setLocalEditing(true)} disabled={!csrfToken}
         className="mt-6 flex min-h-16 w-full cursor-pointer items-center gap-4 border-t border-(--workspace-divider) pt-5 text-left focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-60">
         <span className="workspace-tile grid size-11 shrink-0 place-items-center rounded-xl text-heading">
           <LockKeyhole className="size-5" strokeWidth={1.6} aria-hidden="true" />
