@@ -1,0 +1,3 @@
+# Adaptive components
+
+Shared presentation primitives for all STOXA modules. Use controlled state for filters, search, tabs and pagination. Keep API requests, validation and permission enforcement in module logic. Supply stable record keys and accessible labels. Tables switch to record lists below md. Forms switch to two columns at md. Dialogs use native HTML dialog focus management. These are baseline components; verify theme tokens, localization, keyboard navigation, screen readers and native safe areas before release. Record details currently use an adaptive dialog, not a dedicated mobile route. Avoid uncontrolled inputs inside duplicated filter layouts; use controlled values.

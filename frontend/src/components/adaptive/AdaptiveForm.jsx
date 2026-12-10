@@ -1,0 +1,1 @@
+export default function AdaptiveForm({children,actions,onSubmit}){return <form onSubmit={onSubmit} className="space-y-4"><div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>{actions&&<div className="flex flex-col gap-2 sm:flex-row sm:justify-end">{actions}</div>}</form>}
