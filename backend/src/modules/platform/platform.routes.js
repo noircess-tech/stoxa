@@ -91,6 +91,15 @@ platformRoutes.get('/account/profile-photo', platformPermission('account:read'),
   res.set('Cache-Control','private, no-store').set('Content-Type','image/webp').set('X-Content-Type-Options','nosniff').send(photo)
 }))
 platformRoutes.use('/administrators',platformPermission('administrators:read'))
+platformRoutes.param('adminId', (req,res,next,value) => {
+  if (/^ADM-[A-Z0-9]{8}$/.test(value)) return next()
+  if (!/^[a-f0-9-]{36}$/i.test(value)) return next(notFound())
+  prisma.legacyAdminIdentifier.findUnique({where:{legacyId:value}}).then(row=>{
+    if (!row) return next(notFound())
+    req.params.adminId = row.adminId
+    next()
+  },next)
+})
 platformRoutes.get('/administrators',asyncHandler(async (req,res) => res.json({administrators:(await prisma.platformRoleAssignment.findMany({include:{account:true},orderBy:{createdAt:'asc'},take:500})).map(directoryView)})))
 platformRoutes.get('/administrators/:adminId',asyncHandler(async (req,res) => {
   const a = await prisma.platformRoleAssignment.findUnique({where:{adminId:req.params.adminId},include:{account:true}})
