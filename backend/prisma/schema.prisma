@@ -756,3 +756,12 @@ model LegacyAdminIdentifier {
   legacyId String @id
   adminId String @unique
 }
+
+model StorageCleanupJob {
+  objectKey String @id
+  accountId String
+  category String
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  @@index([nextAttemptAt])
+}

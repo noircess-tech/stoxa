@@ -1,3 +1,4 @@
+import { prisma } from '../../config/database.js'
 import { accountObjectKey } from './storage.keys.js'
 import { putPrivateObject, getPrivateObject, deletePrivateObject } from './r2.provider.js'
 export function storageEnabled() {
@@ -26,5 +27,8 @@ export async function readPhoto(key,accountId,category,legacy) {
 export async function discardPhoto(key,accountId,category) {
  if (!key) return
  assertPhotoKey(key,accountId,category)
- try { await deletePrivateObject(key) } catch { console.warn('Profile object cleanup failed') }
+ try { await deletePrivateObject(key) } catch {
+  try { await prisma.storageCleanupJob.upsert({where:{objectKey:key},create:{objectKey:key,accountId,category},update:{}}) }
+  catch { console.warn('Profile object cleanup could not be queued') }
+ }
 }
