@@ -44,5 +44,10 @@
   },
   "engines": {
     "node": ">=24.3.0 <25"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "minimatch@^11.0.0": "^11.0.10",
+    "effect": "^3.22.1"
   }
 }
