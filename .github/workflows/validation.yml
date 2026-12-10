@@ -28,6 +28,10 @@ jobs:
         env:
           VITE_API_URL: https://example.invalid
       - run: npm run test:storage --prefix backend
+      - name: Validate Prisma configuration
+        run: node --test backend/tests/deployment/prisma-config.test.js
+      - name: Validate migrations and backend integration in isolated database
+        run: npm run test:isolated --prefix backend
       - run: npm run mobile:check --prefix frontend
       - run: node --test frontend/scripts/mobile-links.test.mjs
       - name: Preserve regenerated dependency locks
