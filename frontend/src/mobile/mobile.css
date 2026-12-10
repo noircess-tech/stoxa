@@ -20,3 +20,9 @@ dialog.stoxa-adaptive-dialog[data-presentation="sheet"] {
   }
   dialog.stoxa-adaptive-dialog :is(input, select, textarea) { font-size: 16px; }
 }
+
+.stoxa-update-notice { top: calc(env(safe-area-inset-top, 0px) + 0.5rem); }
+body.stoxa-native :is(input, select, textarea) { font-size: max(16px, 1em); }
+body.stoxa-native .workspace-main { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+html[data-stoxa-keyboard-open] .stoxa-device-offline { bottom: env(safe-area-inset-bottom, 0px); }
+html[data-stoxa-keyboard-open] dialog.stoxa-adaptive-dialog { max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px))); }

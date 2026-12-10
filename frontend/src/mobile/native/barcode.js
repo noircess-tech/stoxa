@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { isNative } from '../platform.js'
 
 export async function scanBarcode({ video, signal } = {}) {
@@ -7,9 +8,17 @@ export async function scanBarcode({ video, signal } = {}) {
     signal?.throwIfAborted()
     const support = await BarcodeScanner.isSupported()
     if (!support.supported) throw new Error('Barcode scanning is unavailable on this device.')
-    let permission = await BarcodeScanner.checkPermissions()
-    if (permission.camera !== 'granted') permission = await BarcodeScanner.requestPermissions()
-    if (permission.camera !== 'granted') throw new Error('Camera permission is required.')
+    if (Capacitor.getPlatform() === 'android') {
+      const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()
+      if (!available) {
+        await BarcodeScanner.installGoogleBarcodeScannerModule()
+        throw new Error('Scanner installation requested. Try again when it finishes, or enter the barcode manually.')
+      }
+    } else {
+      let permission = await BarcodeScanner.checkPermissions()
+      if (permission.camera !== 'granted') permission = await BarcodeScanner.requestPermissions()
+      if (permission.camera !== 'granted') throw new Error('Camera permission is required. Enter the barcode manually or enable access in device settings.')
+    }
     signal?.throwIfAborted()
     const { barcodes } = await BarcodeScanner.scan()
     signal?.throwIfAborted()
