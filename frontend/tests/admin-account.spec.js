@@ -121,7 +121,7 @@ test('desktop password change verifies the current password and returns to sign-
   await page.goto('/admin/account')
   await page.getByRole('link', { name: /Security Password and current session/ }).click()
   await expect(page.getByText('Current session', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: /Change password/ }).click()
+  await page.getByRole('button', { name: /Password Change your account password/ }).click()
   await page.locator('input[name="currentPassword"]').fill('OldPassword1!')
   await page.locator('input[name="password"]').fill('NewPassword1!')
   await page.locator('input[name="confirmPassword"]').fill('NewPassword1!')
