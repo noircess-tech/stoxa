@@ -1,5 +1,5 @@
 import { prisma } from '../src/config/database.js'
-import { storageEnabled, storePhoto, readPhoto, discardPhoto } from '../src/modules/storage/profile-objects.js'
+import { storageEnabled, storePhoto, readPhoto, discardPhoto, queuePhotoCleanup } from '../src/modules/storage/profile-objects.js'
 import { createHash } from 'node:crypto'
 const apply = process.argv.includes('--apply')
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -22,7 +22,7 @@ async function migrate(model, bytesField, keyField, category) {
     const result=await model.updateMany({where:{accountId:row.accountId,[keyField]:null,[bytesField]:bytes},data:{[keyField]:key}})
     if (!result.count) { await discardPhoto(key,row.accountId,category); skipped++ }
     else migrated++
-   } catch(error) { await discardPhoto(key,row.accountId,category); throw error }
+   } catch(error) { await queuePhotoCleanup(key,row.accountId,category); throw error }
   }
  }
  console.log(category, {migrated,skipped,dryRun:!apply})

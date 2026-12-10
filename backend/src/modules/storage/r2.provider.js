@@ -20,9 +20,9 @@ export async function getPrivateObject(key) {
  const {client,params}=commandParams(key)
  return client.send(new GetObjectCommand(params))
 }
-export async function deletePrivateObject(key) {
+export async function deletePrivateObject(key, options) {
  const {client,params}=commandParams(key)
- await client.send(new DeleteObjectCommand(params))
+ await client.send(new DeleteObjectCommand(params), options)
 }
 export async function signPrivateRead(key) {
  const {client,params}=commandParams(key)
