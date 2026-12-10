@@ -1,4 +1,4 @@
-import { storePhoto, readPhoto, discardPhoto, queuePhotoCleanup } from '../storage/profile-objects.js'
+import { storePhoto, readPhoto, discardPhoto, queuePhotoCleanup, reservePhotoCleanup } from '../storage/profile-objects.js'
 import { randomUUID } from 'node:crypto'
 import multer from 'multer'
 import sharp from 'sharp'
@@ -52,8 +52,10 @@ export const uploadProfilePhoto = asyncHandler(async (request, response) => {
     // Lock writes on the account first so concurrent upload/removal is ordered.
     await tx.account.update({ where: { id: accountId }, data: { profilePhotoUrl }, select: { id: true } })
     previous = await tx.accountProfilePhoto.findUnique({where:{accountId}})
+    await reservePhotoCleanup(tx,previous?.objectKey,accountId,'profile')
     const data = {image:objectKey ? null : image,objectKey}
     await tx.accountProfilePhoto.upsert({ where: { accountId }, create: { accountId, ...data }, update: data })
+    if(objectKey) await tx.storageCleanupJob.deleteMany({where:{objectKey}})
     await tx.auditEvent.create({ data: { portal: 'ORGANISATION', actorAccountId: accountId, action: 'ORGANISATION_PROFILE_PHOTO_UPDATED' } })
   }) } catch(error) { await queuePhotoCleanup(objectKey,accountId,'profile'); throw error }
   await discardPhoto(previous?.objectKey,accountId,'profile')
@@ -66,6 +68,7 @@ export const removeProfilePhoto = asyncHandler(async (request, response) => {
   await prisma.$transaction(async tx => {
     await tx.account.update({ where: { id: accountId }, data: { profilePhotoUrl: null }, select: { id: true } })
     previous = await tx.accountProfilePhoto.findUnique({where:{accountId}})
+    await reservePhotoCleanup(tx,previous?.objectKey,accountId,'profile')
     const removed = await tx.accountProfilePhoto.deleteMany({ where: { accountId } })
     if (removed.count) await tx.auditEvent.create({ data: { portal: 'ORGANISATION', actorAccountId: accountId, action: 'ORGANISATION_PROFILE_PHOTO_REMOVED' } })
   })

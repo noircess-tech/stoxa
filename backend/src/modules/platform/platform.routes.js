@@ -1,4 +1,4 @@
-import { storePhoto, readPhoto, discardPhoto, queuePhotoCleanup } from '../storage/profile-objects.js'
+import { storePhoto, readPhoto, discardPhoto, queuePhotoCleanup, reservePhotoCleanup } from '../storage/profile-objects.js'
 import { requestEmailChange, confirmEmailChange } from '../authentication/email-change.js'
 import { Router } from 'express'
 import multer from 'multer'
@@ -61,7 +61,9 @@ platformRoutes.post('/account/profile-photo', platformPermission('account:photo'
   try { account = await locked(async tx => {
     const a = await requireCurrent(tx,req.platform.assignment)
     previous = a.photoObjectKey
+    await reservePhotoCleanup(tx,previous,accountId,'admin-profile')
     const row = await tx.platformRoleAssignment.update({where:{accountId:a.accountId},data:{photo:photoObjectKey ? null : photo,photoObjectKey,photoType:'image/webp',profilePhotoUrl:'/api/platform/account/profile-photo'}})
+    if(photoObjectKey) await tx.storageCleanupJob.deleteMany({where:{objectKey:photoObjectKey}})
     await platformAudit(tx,a,'PLATFORM_PROFILE_PHOTO_UPDATED')
     return accountView(a.account,row)
   }) } catch(error) { await queuePhotoCleanup(photoObjectKey,accountId,'admin-profile'); throw error }
@@ -74,6 +76,7 @@ platformRoutes.post('/account/profile-photo/remove', platformPermission('account
     const assignment = await requireCurrent(tx, req.platform.assignment)
     previous = assignment.photoObjectKey
     if (!assignment.photo && !assignment.photoObjectKey && !assignment.profilePhotoUrl) return accountView(assignment.account, assignment)
+    await reservePhotoCleanup(tx,previous,assignment.accountId,'admin-profile')
     const updated = await tx.platformRoleAssignment.update({
       where: { accountId: assignment.accountId },
       data: { photo: null, photoObjectKey: null, photoType: null, profilePhotoUrl: null },

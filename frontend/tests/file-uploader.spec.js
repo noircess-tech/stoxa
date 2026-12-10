@@ -94,3 +94,48 @@ test('failed upload can be retried and cancelled without silently replaying writ
   await expect(uploader.getByRole('list', { name: 'Uploaded attachments' })).toContainText('retry.txt')
   await expect(queue).toHaveCount(0)
 })
+
+test('enabled live application library uses scoped authenticated document APIs', async ({ page }) => {
+  const { mockCheckout, organisationId } = await import('./fixtures/checkout.js')
+  const subscription = { planName:'Starter',status:'ACTIVE',billingCycle:'MONTHLY',includedUsers:5,moduleCodes:['INVENTORY'] }
+  await mockCheckout(page,{step:'COMPLETE',subscription})
+  const base='/api/organisations/'+organisationId+'/documents/INVENTORY'
+  const routePath='/organisations/'+organisationId+'/dashboard/apps/inventory'
+  let items=[]
+  await page.route('**/api/organisations/'+organisationId+'/workspace',route=>route.fulfill({json:{organisation:{id:organisationId,name:'Test organisation'},subscription,documentStorageAvailable:true}}))
+  await page.route('**'+base+'**',async route=>{
+    const req=route.request(),url=new URL(req.url())
+    if(req.method()==='GET'&&url.pathname===base)return route.fulfill({json:{attachments:items}})
+    if(req.method()==='POST'&&url.pathname===base){
+      expect(req.headers()['x-csrf-token']).toBe('test-csrf')
+      expect(req.headers()['content-type']).toContain('multipart/form-data')
+      expect(req.postData()).toContain('name="operationId"')
+      expect(req.postData()).toContain('name="category"')
+      expect(req.postData()).toContain('filename="live.txt"')
+      const item={id:'scoped-test-document',name:'live.txt',type:'text/plain',size:9,category:'general'}
+      items=[item]
+      return route.fulfill({status:201,json:{attachment:item}})
+    }
+    if(req.method()==='GET'&&url.pathname===base+'/scoped-test-document/content')return route.fulfill({body:'Test file',contentType:'text/plain; charset=utf-8'})
+    if(req.method()==='POST'&&url.pathname===base+'/scoped-test-document/remove'){
+      expect(req.headers()['x-csrf-token']).toBe('test-csrf')
+      items=[]
+      return route.fulfill({status:204})
+    }
+    return route.fulfill({status:404,json:{code:'NOT_FOUND'}})
+  })
+  await page.goto(routePath)
+  const library=page.getByRole('region',{name:'Application documents'})
+  await expect(library).toBeVisible()
+  await library.getByLabel('Select attachments',{exact:true}).setInputFiles(textFile('live.txt','Test file'))
+  await library.getByRole('button',{name:'Upload',exact:true}).click()
+  const uploaded=library.getByRole('list',{name:'Uploaded attachments'})
+  await expect(uploaded).toContainText('live.txt')
+  await uploaded.getByRole('button',{name:'View',exact:true}).click()
+  const preview=page.getByRole('dialog',{name:'live.txt'})
+  await expect(preview).toContainText('Test file')
+  await preview.getByRole('button',{name:'Close dialog'}).click()
+  await uploaded.getByRole('button',{name:'Delete',exact:true}).click()
+  await page.getByRole('dialog',{name:'Delete attachment?'}).getByRole('button',{name:'Delete attachment',exact:true}).click()
+  await expect(library.getByText('No attachments yet.')).toBeVisible()
+})

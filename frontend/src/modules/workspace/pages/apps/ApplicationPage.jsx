@@ -10,7 +10,7 @@ import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
 
 export default function ApplicationPage() {
   const { appId } = useParams()
-  const { demo, workspace, memberRole, account } = useWorkspace()
+  const { demo, workspace, account } = useWorkspace()
   const workspacePath = useWorkspaceNavigation()
   const app = useApplicationAccess().find(candidate => candidate.id === appId && candidate.type === 'business')
   if (!app?.canOpen) return (
@@ -27,7 +27,7 @@ export default function ApplicationPage() {
   return (
     <div className="space-y-7">
       <PageHeader icon="apps" title={app.name} description={app.description} />
-      {!demo && !sandboxMode && app.moduleCode && ['OWNER','ADMIN'].includes(memberRole) && <ModuleDocuments key={workspace.organisation.id+':'+app.moduleCode+':'+(account?.publicId||account?.email||'')} organisationId={workspace.organisation.id} moduleCode={app.moduleCode} />}
+      {!demo && !sandboxMode && app.moduleCode && workspace.documentStorageAvailable === true && <ModuleDocuments key={workspace.organisation.id+':'+app.moduleCode+':'+(account?.publicId||account?.email||'')} organisationId={workspace.organisation.id} moduleCode={app.moduleCode} />}
       {demo ? <ApplicationRecords key={app.id} app={app} /> :
         <ComingSoon
           title={sandboxMode ? 'Enabled in sandbox' : 'Included in your plan'}

@@ -39,7 +39,7 @@ export function createDocumentAdapter(organisationId,moduleCode,csrfToken) {
       if(size>MAX_BYTES) throw new Error('Attachment exceeds the permitted size.')
       const blob=await response.blob()
       if(!blob.size||blob.size>MAX_BYTES) throw new Error('Invalid attachment size.')
-      return blob
+      return blob.slice(0,blob.size,blob.type.split(';')[0])
     },
     remove:async(id,{signal}={})=>{await call('/'+encodeURIComponent(id)+'/remove',{method:'POST',signal})},
   }

@@ -221,6 +221,7 @@ export async function getWorkspace(organisationId, role) {
     },
     subscription: await billingProjection(organisationId, subscription, role === 'OWNER'),
     onboarding: { nextStep: workspace.onboarding?.nextStep ?? null },
+    documentStorageAvailable: process.env.DOCUMENT_STORAGE_ENABLED === 'true' && ['OWNER','ADMIN'].includes(role) && Boolean(process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_PRIVATE_BUCKET),
   }
 }
 
