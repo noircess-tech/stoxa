@@ -128,3 +128,47 @@ body.stoxa-native .stoxa-mobile-entry { min-height:calc(100dvh - env(safe-area-i
 @keyframes stoxa-session-loading { from{transform:translateX(-100%)}to{transform:translateX(300%)} }
 @media(max-height:690px) { .stoxa-welcome-inner { gap:5px;padding-top:10px; } .stoxa-welcome-art { height:174px; } .stoxa-welcome-copy h1 { font-size:28px; } .stoxa-welcome-actions { gap:6px; } }
 @media(prefers-reduced-motion:reduce) { .stoxa-welcome-copy,.stoxa-session-loader i { animation:none; } .stoxa-welcome-dots span { transition:none; } .stoxa-session-loader i { width:100%;opacity:.65; } }
+
+
+/* Violet launch experience: isolated from the authenticated workspace. */
+.stoxa-violet-welcome,.stoxa-session-splash { background:radial-gradient(ellipse at 52% 34%,#4b156d50,transparent 48%),radial-gradient(ellipse at 82% 92%,#7626a640,transparent 46%),#0b0717; position:relative; overflow:hidden; }
+.stoxa-violet-welcome::before,.stoxa-session-splash::before { content:""; position:absolute; pointer-events:none; z-index:-1; width:160%;height:28%;left:-30%;bottom:-8%;border:2px solid #b54eff70;border-radius:50%;transform:rotate(-19deg);box-shadow:0 0 25px #b54eff80,inset 0 0 25px #8e2fdc55; }
+.stoxa-violet-welcome .stoxa-welcome-inner { gap:8px; padding-bottom:24px; }
+.stoxa-violet-welcome .stoxa-entry-quiet { background:transparent;border:0; }
+.stoxa-violet-welcome .stoxa-welcome-copy h1 { font-size:clamp(28px,7.8vw,39px);font-weight:800;line-height:1.12; }
+.stoxa-violet-welcome .stoxa-welcome-copy h1 span { color:#d48dff; }
+.stoxa-violet-welcome .stoxa-welcome-copy>p { color:#d7cce1; }
+.stoxa-violet-art { height:clamp(185px,34dvh,294px);width:100%;max-width:340px;align-self:center;overflow:visible; }
+.stoxa-violet-orbit { position:absolute;z-index:-1;width:96%;height:43%;border:1px solid #bf55ff;border-radius:50%;transform:rotate(-24deg);box-shadow:0 0 13px #b545fa99,inset 0 0 14px #a338ef77; }
+.stoxa-violet-orbit.second { transform:rotate(25deg);width:80%;height:54%;opacity:.46; }
+.stoxa-violet-tile { position:absolute;display:grid;place-items:center;width:27%;aspect-ratio:1;border:1px solid #d398ffba;border-radius:19%;background:linear-gradient(145deg,#9f4fe14d,#35164b 66%,#190c2a);color:#f0dbff;box-shadow:0 0 20px #ad4dfb50,inset 0 1px 0 #fff6; }
+.stoxa-violet-tile.one { top:8%;left:7%;transform:rotate(-12deg); }
+.stoxa-violet-tile.two { top:10%;right:7%;transform:rotate(10deg); }
+.stoxa-violet-tile.three { bottom:8%;left:6%;transform:rotate(-8deg); }
+.stoxa-violet-tile.four { bottom:7%;right:7%;transform:rotate(10deg); }
+.stoxa-violet-tile.center { width:35%;z-index:1;transform:rotate(5deg);background:linear-gradient(145deg,#a846ed,#411863);box-shadow:0 0 30px #b54effa0,inset 0 1px 0 #fff8; }
+.stoxa-violet-tile img { width:72%;height:72%;object-fit:contain;border-radius:20%; }
+.stoxa-violet-stack { width:80%;height:88%;position:relative; }
+.stoxa-violet-stack>div { display:flex;align-items:center;gap:12px;position:absolute;top:calc(var(--i)*22%);left:calc(var(--i)*3px);right:calc(var(--i)*-3px);height:29%;padding:10px 17px;border-radius:15px;border:1px solid #d19aff;background:linear-gradient(125deg,#7847a8,#2c143d 68%);box-shadow:0 0 20px #a94dfb55,inset 0 1px 0 #fff5;transform:rotate(calc(7deg - var(--i)*4deg));font-size:14px;font-weight:650; }
+.stoxa-violet-stack svg,.stoxa-violet-features svg { color:#dfadff;flex-shrink:0; }
+.stoxa-violet-insights { width:87%;padding:17px;border:1px solid #d18aff;border-radius:19px;background:linear-gradient(145deg,#492064,#190d2c 66%);box-shadow:0 0 25px #a93afc77,inset 0 1px 0 #fff5; }
+.stoxa-violet-chart-title { display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700; }
+.stoxa-violet-bars { display:flex;align-items:flex-end;gap:7px;height:clamp(76px,14dvh,122px);margin:15px 0;background:repeating-linear-gradient(to top,#b87bff27 0 1px,transparent 1px 25%); }
+.stoxa-violet-bars i { flex:1;background:linear-gradient(#d995ff,#7727c0);border-radius:4px 4px 0 0; }
+.stoxa-violet-chart-line { height:7px;background:#9c53db44;border-radius:10px;margin-top:10px; }
+.stoxa-violet-chart-line.short { width:66%; }
+.stoxa-violet-features { display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px; }
+.stoxa-violet-features>div { min-width:0;flex:1;display:grid;justify-items:center;gap:5px;color:#e7d8f4;text-align:center;font-size:11px;line-height:1.25; }
+.stoxa-violet-features.chips>div { display:flex;justify-content:center;flex:0 1 auto;gap:4px;border:1px solid #b077d977;border-radius:22px;background:#291436;padding:7px 9px; }
+.stoxa-violet-welcome :is(.stoxa-entry-primary,.stoxa-entry-secondary,.stoxa-entry-back) { border-radius:999px; }
+.stoxa-violet-welcome .stoxa-entry-primary,.stoxa-session-splash .stoxa-entry-primary { background:linear-gradient(180deg,#c15cf6,#9028d6 54%,#741ab8);border:1px solid #e6a5ff;box-shadow:0 0 18px #aa37e64d,inset 0 1px 0 #fff6; }
+.stoxa-violet-welcome .stoxa-entry-secondary { background:#170e28;border:1px solid #b47bdf; }
+.stoxa-violet-welcome .stoxa-entry-back { width:auto;padding:0 16px; }
+.stoxa-violet-welcome .stoxa-welcome-dots button[aria-current] span { width:9px;background:white;box-shadow:0 0 9px #d17bff; }
+.stoxa-session-splash::after { content:"";position:absolute;pointer-events:none;z-index:-1;left:-30%;top:9%;width:160%;height:24%;border:2px solid #a94dff88;border-radius:50%;transform:rotate(18deg);box-shadow:0 0 26px #a94dff66; }
+.stoxa-session-splash .stoxa-session-mark { background:transparent;border:0;box-shadow:0 0 55px #ad40ed55; }
+.stoxa-session-splash .stoxa-session-wordmark { font-size:clamp(36px,10vw,52px);letter-spacing:.14em; }
+.stoxa-session-splash .stoxa-entry-credit { font-size:12px;letter-spacing:.12em;color:#e8d8f6;margin:0; }
+.stoxa-session-splash .stoxa-session-loader { width:min(200px,60vw);height:5px; }
+.stoxa-session-splash .stoxa-session-loader i { background:linear-gradient(90deg,#8939d6,#e29aff); }
+@media(max-height:690px) { .stoxa-violet-art { height:180px; } .stoxa-violet-welcome .stoxa-welcome-inner { padding-top:10px;padding-bottom:12px; } .stoxa-violet-welcome .stoxa-welcome-copy h1 {font-size:28px;} }

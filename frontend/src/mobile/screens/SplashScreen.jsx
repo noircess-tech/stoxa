@@ -9,6 +9,7 @@ export default function SplashScreen({ restoring = false, error, onRetry, onSign
     <div className="stoxa-session-center">
       <div className="stoxa-session-mark"><img src={mobileBrandIcon} alt="" width="96" height="96"/></div>
       <strong className="stoxa-session-wordmark">STOXA</strong>
+      <p className="stoxa-entry-credit">Powered by NOIRCESS</p>
       <div className="stoxa-session-copy" role={error?'alert':'status'} aria-live="polite">
         <h1>{error?'Connection interrupted':restoring?'Welcome back':'Opening STOXA'}</h1>
         <p>{error|| (restoring?'Restoring your workspace…':'Checking your session…')}</p>
@@ -19,6 +20,5 @@ export default function SplashScreen({ restoring = false, error, onRetry, onSign
         {onSignIn&&<button type="button" className="stoxa-entry-secondary" onClick={onSignIn}>Sign in again</button>}
       </div>}
     </div>
-    <p className="stoxa-entry-credit">Powered by NOIRCESS</p>
   </main>
 }
