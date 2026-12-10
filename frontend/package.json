@@ -13,7 +13,10 @@
     "build:mobile": "vite build --config vite.mobile.config.js",
     "mobile:sync": "npm run build:mobile && cap sync",
     "mobile:android": "cap open android",
-    "mobile:ios": "cap open ios"
+    "mobile:ios": "cap open ios",
+    "mobile:prepare:android": "npm run build:mobile && node scripts/prepare-native.mjs android",
+    "mobile:prepare:ios": "npm run build:mobile && node scripts/prepare-native.mjs ios",
+    "mobile:check": "node scripts/mobile-check.mjs"
   },
   "dependencies": {
     "@paystack/inline-js": "2.28.2",

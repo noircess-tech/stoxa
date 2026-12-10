@@ -1,3 +1,4 @@
+import { resolveMobileLink } from '../links.js'
 import { useEffect } from 'react'
 import { App } from '@capacitor/app'
 import { Keyboard } from '@capacitor/keyboard'
@@ -12,7 +13,10 @@ export default function MobileLifecycle() {
  useEffect(()=>{
  if(!isNative)return
  document.body.classList.add('stoxa-native')
+ const openLink=({url})=>{const path=resolveMobileLink(url);if(path)navigate(path)}
+ App.getLaunchUrl().then(result=>{if(result)openLink(result)}).catch(()=>{})
  const handles=[
+ App.addListener('appUrlOpen',openLink),
  App.addListener('backButton',({canGoBack})=>{if(canGoBack)navigate(-1)}),
  App.addListener('appStateChange',({isActive})=>{if(isActive)window.dispatchEvent(new Event('stoxa:foreground'))}),
  Keyboard.addListener('keyboardWillShow',({keyboardHeight})=>document.documentElement.style.setProperty('--stoxa-keyboard-height',keyboardHeight+'px')),
