@@ -30,3 +30,6 @@ Store distribution only. Configure VITE_MOBILE_RELEASE_URL as a same-origin HTTP
 
 ## Device validation
 CI compiles a debug Android APK and unsigned iOS simulator app; actual hardware, camera, Keychain, and app-link verification still require test devices. Install the test build and run node scripts/native-smoke.mjs android --test-device (adb) or node scripts/native-smoke.mjs ios --test-device (booted Simulator). Then follow DEVICE-ACCEPTANCE.md. No production credentials/data or store publishing during validation.
+
+## Native launch artwork
+The generated Android and iOS launch assets use the existing app icon, STOXA wordmark, Powered by NOIRCESS and a midnight-purple backdrop. Android 12+ uses the operating system's fixed icon-and-branding layout; older Android and iOS use generated static artwork where supported. The installed PWA uses the browser's system-generated launch screen. Rebuild and reinstall native apps to update launch resources; existing launcher icon files are unchanged.

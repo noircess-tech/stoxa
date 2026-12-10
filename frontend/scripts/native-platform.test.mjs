@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nativeOrigin, nativeVersion, configureAndroidManifest, installSwiftBridge } from './native-config.mjs'
+import { nativeOrigin, nativeVersion, configureAndroidManifest, installSwiftBridge, configureAndroidLaunchTheme } from './native-config.mjs'
 import { nativeBackAction } from '../src/mobile/native/navigation.js'
 import { compareVersions, releaseUrl, readStoreUpdate } from '../src/mobile/native/updatePolicy.js'
 import { resolveMobileLink } from '../src/mobile/links.js'
@@ -67,4 +67,14 @@ test('app-link association documents require actual signing identity', async ()=
   assert.equal(docs['assetlinks.json'][0].target.package_name,'com.noircess.stoxa')
   assert.equal(docs['apple-app-site-association'].applinks.details[0].appID,'ABCDE12345.com.noircess.stoxa')
   assert.throws(()=>associationDocuments('ABCDE12345',['not-a-fingerprint']))
+})
+
+test('native launch theme is branded and repeatable without changing launcher icon',()=>{
+  const original='<resources><style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen"><item name="windowSplashScreenBackground">#190735</item><item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item><item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item></style></resources>'
+  const next=configureAndroidLaunchTheme(original)
+  assert.match(next, /#0B0717/)
+  assert.match(next, /android:windowSplashScreenBrandingImage">@drawable\/stoxa_launch_brand/)
+  assert.match(next, /windowSplashScreenAnimatedIcon">@mipmap\/ic_launcher/)
+  assert.match(next, /postSplashScreenTheme/)
+  assert.equal(configureAndroidLaunchTheme(next),next)
 })

@@ -9,7 +9,7 @@
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": false,
-      "backgroundColor": "#190735",
+      "backgroundColor": "#0B0717",
       "androidSplashResourceName": "splash",
       "showSpinner": false
     },
@@ -19,7 +19,7 @@
     },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#190735"
+      "backgroundColor": "#0B0717"
     }
   },
   "includePlugins": [

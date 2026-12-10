@@ -25,3 +25,20 @@ export function configureAndroidManifest(source, host) {
 export function installSwiftBridge(source, vault, bridge) {
   return source.replace(/\n\/\/ BEGIN STOXA BRIDGE[\s\S]*?\/\/ END STOXA BRIDGE\n?/g, '') + '\n// BEGIN STOXA BRIDGE\n' + vault + '\n' + bridge + '\n// END STOXA BRIDGE\n'
 }
+
+export function configureAndroidLaunchTheme(xml) {
+  const theme = /<style\b[^>]*\bname="AppTheme\.NoActionBarLaunch"[^>]*>[\s\S]*?<\/style>/
+  if (!theme.test(xml)) throw new Error('Unexpected Capacitor launch theme.')
+  return xml.replace(theme, block => {
+    for (const [key,value] of Object.entries({
+      windowSplashScreenBackground:'#0B0717',
+      windowSplashScreenAnimatedIcon:'@mipmap/ic_launcher',
+      'android:windowSplashScreenBrandingImage':'@drawable/stoxa_launch_brand',
+    })) {
+      const pattern = new RegExp('\\s*<item\\s+name="' + key + '">[\\s\\S]*?<\\/item>', 'g')
+      block = block.replace(pattern, '')
+      block = block.replace(/\s*<\/style>$/, '\n        <item name="' + key + '">' + value + '</item>\n    </style>')
+    }
+    return block
+  })
+}

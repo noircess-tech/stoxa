@@ -5,8 +5,8 @@
   "start_url": "/welcome",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#190735",
-  "theme_color": "#190735",
+  "background_color": "#0B0717",
+  "theme_color": "#0B0717",
   "icons": [
     {
       "src": "/stoxa-app-icon.png",

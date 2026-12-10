@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import sharp from 'sharp'
 import { loadEnv } from 'vite'
-import { nativeOrigin, nativeVersion, configureAndroidManifest, installSwiftBridge } from './native-config.mjs'
+import { nativeOrigin, nativeVersion, configureAndroidManifest, installSwiftBridge, configureAndroidLaunchTheme } from './native-config.mjs'
+
+import { createLaunchArtwork, launchBrandSvg } from './native-launch-artwork.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const platform = process.argv[2]
@@ -55,9 +57,8 @@ if (platform==='android') {
     const splash=path.join(res,entry.name,'splash.png')
     if (!await exists(splash)) continue
     const {width,height}=await sharp(splash).metadata()
-    const size=Math.max(1,Math.round(Math.min(width,height)*0.24))
-    const logo=await opaqueIcon(size).toBuffer()
-    await sharp({create:{width,height,channels:3,background:'#190735'}}).composite([{input:logo,gravity:'center'}]).png().toFile(splash+'.tmp')
+    const artwork=await createLaunchArtwork(icon,width,height)
+    await artwork.toFile(splash+'.tmp')
     await copyFile(splash+'.tmp',splash)
     await (await import('node:fs/promises')).unlink(splash+'.tmp')
   }
@@ -67,7 +68,17 @@ if (platform==='android') {
     const p=path.join(adaptive,name)
     if(await exists(p)) await edit(p,xml=>xml.replace(/(<background[^>]*android:drawable=")[^"]+"/,'$1@color/stoxa_icon_background"').replace(/(<foreground[^>]*android:drawable=")[^"]+"/,'$1@mipmap/ic_launcher_foreground"'))
   }
-  await edit(path.join(res,'values/styles.xml'),xml=>xml.replace(/<item name="windowSplashScreenBackground">[^<]*<\/item>/g,'<item name="windowSplashScreenBackground">#190735</item>').replace(/<item name="windowSplashScreenAnimatedIcon">[^<]*<\/item>/g,'<item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>'))
+  // Android 12+ controls the system launch layout; branding is a 200 x 80 dp drawable.
+  for (const [density,scale] of Object.entries({mdpi:1,hdpi:1.5,xhdpi:2,xxhdpi:3,xxxhdpi:4})) {
+    const target=path.join(res,'drawable-'+density)
+    await mkdir(target,{recursive:true})
+    await sharp(launchBrandSvg(Math.round(200*scale),Math.round(80*scale))).png().toFile(path.join(target,'stoxa_launch_brand.png'))
+  }
+  for (const entry of await readdir(res,{withFileTypes:true})) {
+    if (!entry.isDirectory() || !entry.name.startsWith('values')) continue
+    const p=path.join(res,entry.name,'styles.xml')
+    if (await exists(p)) await edit(p,xml=>xml.includes('name="AppTheme.NoActionBarLaunch"')?configureAndroidLaunchTheme(xml):xml)
+  }
   await writeFile(path.join(res,'values/stoxa_colors.xml'),'<resources><color name="stoxa_icon_background">#190735</color></resources>')
   await edit(file('android/app/build.gradle'),source=>source.replace(/versionCode\s+\d+/,'versionCode '+build).replace(/versionName\s+"[^"]+"/,'versionName "'+version+'"'))
 } else {
@@ -94,8 +105,8 @@ if (platform==='android') {
     for(const image of contents.images.filter(image=>image.filename)) {
       const target=path.join(splash,image.filename)
       const {width,height}=await sharp(target).metadata()
-      const logo=await opaqueIcon(Math.round(Math.min(width,height)*0.24)).toBuffer()
-      await sharp({create:{width,height,channels:3,background:'#190735'}}).composite([{input:logo,gravity:'center'}]).png().toFile(target+'.tmp')
+      const artwork=await createLaunchArtwork(icon,width,height)
+      await artwork.toFile(target+'.tmp')
       await copyFile(target+'.tmp',target)
       await (await import('node:fs/promises')).unlink(target+'.tmp')
     }
