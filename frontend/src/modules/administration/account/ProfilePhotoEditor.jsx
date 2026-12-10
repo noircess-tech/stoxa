@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, UserRound } from 'lucide-react'
+import { isNative } from '../../../mobile/platform.js'
+import FilePicker from '../../../components/device/FilePicker.jsx'
+import { capturePhoto } from '../../../mobile/native/camera.js'
 
 const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
 const maxBytes = 2 * 1024 * 1024
 
 export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pending, onUpload, onError, desktop = false, removable = false }) {
   const [file, setFile] = useState(null)
+  const [capturing, setCapturing] = useState(false)
+  const capturePending = useRef(false)
+  const active = useRef(true)
+  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const [ready, setReady] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [horizontal, setHorizontal] = useState(50)
@@ -38,9 +45,7 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
     context.drawImage(image, sourceX, sourceY, side, side, 0, 0, 512, 512)
   }, [ready, zoom, horizontal, vertical])
 
-  function choose(event) {
-    const selected = event.target.files?.[0]
-    event.target.value = ''
+  function selectFile(selected) {
     if (!selected) return
     if (!allowedTypes.includes(selected.type) || selected.size > maxBytes) {
       onError('Choose a JPG, PNG or WebP image smaller than 2 MB.')
@@ -52,6 +57,22 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
     setHorizontal(50)
     setVertical(50)
     setFile(selected)
+  }
+
+  async function capture(gallery) {
+    if (capturePending.current || disabled) return
+    capturePending.current = true
+    setCapturing(true)
+    onError('')
+    try {
+      const selected = await capturePhoto({ gallery })
+      if (active.current) selectFile(selected)
+    } catch (cause) {
+      if (active.current && cause?.name !== 'AbortError' && !/cancel/i.test(cause?.message || '')) onError(cause?.message || 'Unable to open the camera or photo library.')
+    } finally {
+      capturePending.current = false
+      if (active.current) setCapturing(false)
+    }
   }
 
   async function save() {
@@ -71,11 +92,14 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
       </div>
       <div className="space-y-3">
         <p className="text-sm text-body">JPG, PNG or WebP, up to 2 MB. Adjust the crop before saving.</p>
-        <label className="workspace-button-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-heading focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--color-heading)">
+        {isNative ? <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={disabled || capturing} onClick={() => void capture(false)} className="workspace-button-secondary min-h-11 rounded-xl border px-4 py-2 text-sm">Take photo</button>
+          <button type="button" disabled={disabled || capturing} onClick={() => void capture(true)} className="workspace-button-secondary min-h-11 rounded-xl border px-4 py-2 text-sm">Choose photo</button>
+        </div> : <FilePicker className="workspace-button-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-heading focus-within:outline-2"
+          label="Choose a profile picture" accept="image/jpeg,image/png,image/webp" maxBytes={maxBytes} disabled={disabled}
+          onSelect={selectFile} onError={onError} inputClassName="sr-only">
           <Camera className="size-4" aria-hidden="true" />{desktop ? 'Upload photo' : currentUrl ? 'Replace picture' : 'Choose picture'}
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={choose} disabled={disabled}
-            className="sr-only" aria-label="Choose a profile picture" />
-        </label>
+        </FilePicker>}
       </div>
     </div>
     {file && ready && <div className="grid gap-4 sm:grid-cols-3">
@@ -84,7 +108,7 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
       <Slider label="Move vertically" value={vertical} min="0" max="100" step="1" onChange={setVertical} />
     </div>}
     <div className="flex flex-wrap items-center gap-3">
-      {file && <button type="button" onClick={save} disabled={disabled || !ready}
+      {file && <button type="button" onClick={save} disabled={disabled || capturing || !ready}
         className="workspace-button-primary inline-flex min-h-11 items-center rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-50">
         {pending ? 'Saving picture…' : 'Save picture'}
       </button>}

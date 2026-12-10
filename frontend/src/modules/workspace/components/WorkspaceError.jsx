@@ -1,3 +1,4 @@
+import { useDevice } from '../../../components/device/useDevice.js'
 import Button from '../../../components/ui/Button.jsx'
 import { publicPaths } from '../../../constants/routePaths.js'
 import WorkspaceIcon from './WorkspaceIcon.jsx'
@@ -9,6 +10,7 @@ const states = {
 }
 
 export default function WorkspaceError({ status, onRetry }) {
+  const { isOnline } = useDevice()
   const [title, description] = states[status] ?? states.unavailable
   return (
     <main className="workspace-shell grid min-h-dvh place-items-center bg-canvas px-5 text-body">
@@ -18,7 +20,8 @@ export default function WorkspaceError({ status, onRetry }) {
         </span>
         <h1 className="mt-5 text-2xl font-semibold tracking-tight text-heading">{title}</h1>
         <p className="mt-2 text-sm leading-relaxed">{description}</p>
-        {onRetry && <Button variant="secondary" className="mt-5" onClick={onRetry}>Check again</Button>}
+        {onRetry && !isOnline && <p role="status" className="mt-4 text-sm">Reconnect to the internet to try again.</p>}
+        {onRetry && <Button variant="secondary" className="mt-5" disabled={!isOnline} onClick={onRetry}>Check again</Button>}
         {status === 'forbidden' && <Button variant="secondary" className="mt-5" to={publicPaths.home}>Go to STOXA</Button>}
       </section>
     </main>

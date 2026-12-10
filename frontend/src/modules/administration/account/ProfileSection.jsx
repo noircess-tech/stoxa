@@ -1,9 +1,12 @@
+import EmailChangeEditor from './EmailChangeEditor.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { AtSign, BriefcaseBusiness, Camera, ChevronRight, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react'
 import { adminRoleLabels } from '../../../constants/roles.js'
 import { usernameHint, validUsername } from '../../authentication/validation/usernameSchema.js'
 import { saveAdminProfile, uploadAdminProfilePhoto } from '../services/adminAccountApi.js'
 import ProfilePhotoEditor from './ProfilePhotoEditor.jsx'
+import { useProtectedImage } from '../../../mobile/native/useProtectedImage.js'
+import { isNative } from '../../../mobile/platform.js'
 import { adminPhotoSource } from './adminPhotoSource.js'
 
 function Row({ icon: Icon, label, value, description, onClick, expanded }) {
@@ -40,10 +43,12 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
   const editorRef = useRef(null)
 
   useEffect(() => { if (editor) editorRef.current?.focus() }, [editor])
+  const nativePhoto = useProtectedImage(organisationProfile && editor === 'photo' ? profile?.profilePhotoUrl : null, profile?.publicId || profile?.email)
   if (!profile) return null
 
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || (organisationProfile ? 'Account' : 'Administrator')
-  const photoUrl = adminPhotoSource(profile, photoRevision)
+  const hasPhoto = Boolean(profile.profilePhotoUrl)
+  const photoUrl = organisationProfile && isNative ? nativePhoto : adminPhotoSource(profile, photoRevision)
   const verified = verifiedSession || profile.emailVerifiedAt || profile.emailVerified === true
   const verification = verified ? 'Verified' : 'Verification status unavailable'
   const status = typeof profile.status === 'string'
@@ -117,7 +122,7 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
       <div className="mt-3">
         <Row icon={UserRound} label="Full name" value={fullName} onClick={() => openEditor('name')} expanded={editor === 'name'} />
         <Row icon={AtSign} label="Username" value={profile.username ? `@${profile.username}` : ''} onClick={() => openEditor('username')} expanded={editor === 'username'} />
-        <Row icon={Camera} label="Profile picture" value={photoUrl ? 'Picture added' : 'Add a picture'} onClick={() => openEditor('photo')} expanded={editor === 'photo'} />
+        <Row icon={Camera} label="Profile picture" value={hasPhoto ? 'Picture added' : 'Add a picture'} onClick={() => openEditor('photo')} expanded={editor === 'photo'} />
         <Row icon={BriefcaseBusiness} label="Job title" value={profile.jobTitle} onClick={() => openEditor('jobTitle')} expanded={editor === 'jobTitle'} />
       </div>
     </div>}
@@ -135,13 +140,10 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
         <h3 id="admin-profile-edit-title" className="text-lg font-semibold text-heading">{({ name: 'Edit full name', username: 'Change username', photo: 'Profile picture', jobTitle: 'Edit job title', email: 'Change email address', phoneNumber: 'Edit phone number' })[editor]}</h3>
         <button type="button" onClick={() => { if (!pending) setEditor(null) }} disabled={pending} className="min-h-11 rounded-lg px-3 text-sm font-medium text-heading hover:bg-(--workspace-hover)">Close</button>
       </div>
-      {editor === 'email' ? <div className="mt-4 space-y-3 text-sm text-body">
-        <p>Your current address is <span className="font-medium text-heading">{profile.email}</span>. {verification}.</p>
-        <p>Changing it requires identity verification and a code sent to the new address. Secure email changes are not available yet.</p>
-      </div> : editor === 'photo' ? <><ProfilePhotoEditor currentUrl={photoUrl} initials={[profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()}
+      {editor === 'email' ? <EmailChangeEditor email={profile.email} csrfToken={csrfToken} ready={serviceReady} organisationProfile={organisationProfile} /> : editor === 'photo' ? <><ProfilePhotoEditor currentUrl={photoUrl} initials={[profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()}
         disabled={!serviceReady || !photoReady || pending} pending={pending} onUpload={uploadPhoto} onError={setError}
         removable={Boolean(removePhotoRequest)} />
-        {photoUrl && removePhotoRequest && <div className="mt-4 space-y-3">
+        {hasPhoto && removePhotoRequest && <div className="mt-4 space-y-3">
           {confirmRemoval && <p className="text-sm text-body">Remove your current profile picture?</p>}
           <div className="flex flex-wrap gap-3">
             {confirmRemoval && <button type="button" disabled={pending} onClick={() => setConfirmRemoval(false)}

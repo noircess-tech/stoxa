@@ -1,0 +1,1 @@
+export default function AdaptiveRecordList({records,getKey,renderRecord,empty='No records found.'}){return records.length?<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{records.map(record=><li key={getKey(record)} className="rounded-xl border border-current/10 p-3">{renderRecord(record)}</li>)}</ul>:<p role="status">{empty}</p>}

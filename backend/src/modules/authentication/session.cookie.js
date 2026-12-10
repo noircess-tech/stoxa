@@ -23,9 +23,9 @@ export function setSessionCookie(response, token, expiresAt) {
 
 export function readSessionToken(request) {
   const header = request.get('authorization')
-  if (typeof header === 'string' && header.startsWith('Bearer ')) {
-    const token = header.slice(7).trim()
-    if (token !== '') return token
+  if (header !== undefined) {
+    const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(header)
+    return match ? match[1] : null
   }
 
   const cookie = request.cookies?.[SESSION_COOKIE]

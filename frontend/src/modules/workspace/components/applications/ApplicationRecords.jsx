@@ -1,8 +1,13 @@
 import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import SampleAttachments from './SampleAttachments.jsx'
+import DownloadButton from '../../../../components/device/DownloadButton.jsx'
+import ScanButton from '../../../../components/device/ScanButton.jsx'
 import Button from '../../../../components/ui/Button.jsx'
-import Modal from '../../../../components/ui/Modal.jsx'
+import AdaptiveDialog from '../../../../components/adaptive/AdaptiveDialog.jsx'
+import AdaptiveTable from '../../../../components/adaptive/AdaptiveTable.jsx'
+import AdaptiveForm from '../../../../components/adaptive/AdaptiveForm.jsx'
 import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
@@ -64,6 +69,8 @@ export default function ApplicationRecords({ app }) {
                   <Button onClick={() => demo.approveRecord(selected.id)}>Approve sample</Button>
                 )}
               </div>
+              <DownloadButton filename="stoxa-sample-record.json" getFile={() => new Blob([JSON.stringify({ sample: true, title: selected.title, reference: selected.reference, status: selected.status, description: selected.description }, null, 2)], { type: 'application/json' })} />
+              <SampleAttachments key={selected.id + ':' + workspaceScope(demo)} readOnly={!demo.canEdit || selected.status === 'Approved'} />
               <RelatedRecords selected={selected} records={demo.records} applications={apps} path={path} />
             </div>
           ) : <WorkspaceEmptyState title="Sample record unavailable" description="Choose a record in your current perspective." />}
@@ -84,6 +91,7 @@ export default function ApplicationRecords({ app }) {
               <input type="search" aria-label="Search sample records" placeholder="Search sample records" value={query}
                 onChange={event => setQuery(event.target.value)} className="min-h-11 w-full min-w-0 bg-transparent text-sm text-heading" />
             </label>
+            {['inventory', 'warehouse', 'point-of-sale', 'product'].includes(app.id) && <ScanButton onScan={({ value }) => setQuery(value)}>Scan sample barcode</ScanButton>}
             <select aria-label="Record status" value={status} onChange={event => setStatus(event.target.value)}
               className="min-h-11 rounded-control border border-(--workspace-line) bg-raised px-3 text-sm text-heading">
               <option value="">All statuses</option>
@@ -91,26 +99,21 @@ export default function ApplicationRecords({ app }) {
             </select>
           </div>
           {matches.length > 0 ? (
-            <ul className="divide-y divide-(--workspace-divider) border-y border-(--workspace-divider)">
-              {matches.map(record => (
-                <li key={record.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="font-medium wrap-anywhere text-heading">{record.title}</p>
-                    <p className="mt-1 text-xs">{record.reference} · {record.status}</p>
-                  </div>
-                  <Button variant="ghost" to={path(app.path + '?record=' + encodeURIComponent(record.id))}
-                    aria-label={'Open ' + record.title}>Open record</Button>
-                </li>
-              ))}
-            </ul>
+            <AdaptiveTable label="Sample records" records={matches} getKey={record => record.id}
+              columns={[
+                { key: 'title', label: 'Record', render: record => <span className="font-medium text-heading">{record.title}</span> },
+                { key: 'reference', label: 'Reference' },
+                { key: 'status', label: 'Status' },
+                { key: 'open', label: 'Action', render: record => <Button variant="ghost" to={path(app.path + '?record=' + encodeURIComponent(record.id))} aria-label={'Open ' + record.title}>Open record</Button> },
+              ]} />
           ) : <WorkspaceEmptyState title="No matching sample records" description="Try another search, filter, or perspective." />}
         </>
       )}
       <p role="status" className={notice ? 'text-sm' : 'sr-only'}>{notice}</p>
-      <Modal open={Boolean(editor)} onClose={() => setEditor(null)} title={editor?.id ? 'Edit sample record' : 'Add sample record'}
+      <AdaptiveDialog open={Boolean(editor)} onClose={() => setEditor(null)} title={editor?.id ? 'Edit sample record' : 'Add sample record'}
         className="workspace-dialog">
         {editor && (
-          <form onSubmit={save} className="space-y-4">
+          <AdaptiveForm onSubmit={save} columns={1} actions={<Button type="submit">Save sample record</Button>}>
             <label className="grid gap-1.5 text-sm text-heading">Record name
               <input name="title" defaultValue={editor.title ?? ''} maxLength={100} required className={recordField}
                 onInput={event => event.currentTarget.setCustomValidity('')} />
@@ -118,12 +121,15 @@ export default function ApplicationRecords({ app }) {
             <label className="grid gap-1.5 text-sm text-heading">Description
               <textarea name="description" defaultValue={editor.description ?? ''} maxLength={400} rows={3} className={recordField} />
             </label>
-            <Button type="submit">Save sample record</Button>
-          </form>
+          </AdaptiveForm>
         )}
-      </Modal>
+      </AdaptiveDialog>
     </section>
   )
+}
+
+function workspaceScope(demo) {
+  return JSON.stringify([demo.canEdit, demo.canApprove, demo.plan?.code, demo.scopedBranches])
 }
 
 function RelatedRecords({ selected, records, applications, path }) {

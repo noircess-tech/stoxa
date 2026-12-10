@@ -1,3 +1,7 @@
+import { getOwnerSession } from '../../authentication/services/authApi.js'
+import { sessionEpoch } from '../services/sessionEvents.js'
+import { isNative, isInstalled } from '../../../mobile/platform.js'
+import SplashScreen from '../../../mobile/screens/SplashScreen.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { matchPath, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import ErrorMessage from '../../../components/feedback/ErrorMessage.jsx'
@@ -121,7 +125,8 @@ export default function OnboardingRoute({ children }) {
   const { pathname } = location
   const navigate = useNavigate()
   const { state, clearSignIn, finishResume } = useAuth()
-  const signInPage = pathname === publicPaths.signIn
+  const welcomePage = isInstalled() && (pathname === '/' || pathname === '/welcome')
+  const signInPage = pathname === publicPaths.signIn || welcomePage
   const protectedPage = protectedPaths.some(path => matchPath(path, pathname))
   const registrationReview = isRegistrationEntry(pathname) && location.state?.registrationReview === true
   const enabled = (!isOnboardingPreview || isDirectWorkspacePreview || (isSitePreview && signInPage)) &&
@@ -146,9 +151,26 @@ export default function OnboardingRoute({ children }) {
     return () => window.removeEventListener(sessionExpiredEvent, onExpired)
   }, [expireSession, state.csrfToken])
 
+  useEffect(() => {
+    if (!isNative || !state.csrfToken) return
+    let controller
+    const validate = () => {
+      controller?.abort()
+      controller = new AbortController()
+      const signal = controller.signal
+      const epoch = sessionEpoch()
+      getOwnerSession(signal).then(result => {
+        if (!signal.aborted && result.signedOut) expireSession(epoch)
+      }).catch(() => {})
+    }
+    window.addEventListener('stoxa:foreground', validate)
+    window.addEventListener('online', validate)
+    return () => { controller?.abort(); window.removeEventListener('stoxa:foreground', validate); window.removeEventListener('online', validate) }
+  }, [state.csrfToken, expireSession])
+
   const returnToSignIn = () => goToSignIn(false)
 
-  if (session.checking) return <ResumeStatus />
+  if (session.checking) return isNative ? <SplashScreen /> : <ResumeStatus />
   const isAdminPreview = state.signInSession?.accessMode === 'ADMIN_PREVIEW'
   if (enabled && isAdminPreview) {
     const requestedWorkspace = typeof returnTo?.pathname === 'string' && matchPath(workspaceDirectRoutes, returnTo.pathname)
@@ -168,7 +190,7 @@ export default function OnboardingRoute({ children }) {
     }
     return <Navigate to={publicPaths.signIn} state={navigationState} replace />
   }
-  if (enabled && protectedPage && session.error) {
+  if (enabled && (protectedPage || welcomePage) && session.error) {
     return <ResumeStatus error={session.error} onRetry={session.retry} onSignIn={returnToSignIn} />
   }
   return (

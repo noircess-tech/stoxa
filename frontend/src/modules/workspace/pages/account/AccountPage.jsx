@@ -1,3 +1,4 @@
+import { useProtectedImage } from '../../../../mobile/native/useProtectedImage.js'
 import { useContext, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -97,12 +98,13 @@ function MobileAccount() {
   const organisation = workspace.organisation
   const organisationName = membership.organisation || organisation.name
   const organisationLogo = organisation.logoUrl || (workspace.branding?.enabled ? workspace.branding.logoUrl : null)
-  const profilePhoto = demo ? account?.photoUrl || account?.avatarUrl : adminPhotoSource(account)
-  const membershipId = !demo && auth.signInSession?.organisationId === organisation.id
-    ? auth.signInSession.membershipPublicId : null
+  const protectedPhoto = useProtectedImage(account?.profilePhotoUrl, account?.publicId || account?.email)
+  const profilePhoto = demo ? account?.photoUrl || account?.avatarUrl : protectedPhoto && (protectedPhoto.startsWith('blob:') ? protectedPhoto : adminPhotoSource(account))
+  const currentMembership = memberships.find(item => item.organisation.id === organisation.id)
+  const membershipId = !demo && !isAdminPreview
+    ? currentMembership?.publicId || (auth.signInSession?.organisationId === organisation.id ? auth.signInSession.membershipPublicId : null) : null
   const canViewOrganisation = useApplicationAccess().some(app => app.id === 'organisation' && app.canOpen)
   const selectedMembership = memberships.find(item => item.organisation.id === field)
-  const currentMembership = memberships.find(item => item.organisation.id === organisation.id)
   const parentPath = field ? base + '/' + section : base
   const pageTitle = editor ? ({ name: 'editName', username: 'editUsername', photo: 'profilePicture', jobTitle: 'editJobTitle', email: 'emailAddress', phoneNumber: 'editPhone' })[editor] : field === 'password' ? 'changePassword' : ({ profile: 'profile', information: 'accountInformation', security: 'security', membership: 'memberships' })[activePanel] || 'account'
   async function saveProfile(values) {

@@ -408,7 +408,7 @@ test('an authenticated profile update retains the saved plan and pending payment
   await page.route('**/api/auth/organisation/profile', async route => {
     expect(route.request().method()).toBe('POST')
     expect(route.request().headers()['x-csrf-token']).toBe('test-csrf')
-    expect(route.request().postDataJSON()).toEqual(updated)
+    expect(route.request().postDataJSON()).toEqual({ ...updated, jobTitle: '' })
     await route.fulfill({ json: { account: { ...updated, email: 'owner@example.test' } } })
   })
   await choosePlan(page, { plan: 'Starter', annual: true })

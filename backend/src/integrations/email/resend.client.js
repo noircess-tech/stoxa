@@ -176,3 +176,11 @@ async function sendEmail({ to, subject, text, html, template }) {
   const body = await response.json().catch(() => null)
   return { id: typeof body?.id === 'string' ? body.id : null }
 }
+
+export function sendEmailChangeNotice({to}) {
+ return sendEmail({to,subject:'Your STOXA account email was changed',text:'Your STOXA account email address has changed and existing sessions have been signed out. If you did not make this change, contact STOXA support immediately.',html:'<p>Your STOXA account email address has changed and existing sessions have been signed out.</p><p>If you did not make this change, contact STOXA support immediately.</p>'})
+}
+
+export function sendEmailChangeCode({to,code,expiresInMinutes}) {
+ return sendEmail({to,subject:'Verify your new STOXA email address',text:'Your STOXA email change verification code is: '+code+'\nThis code expires in '+expiresInMinutes+' minutes. If you did not request this change, ignore this message.',html:verificationHtml(code,expiresInMinutes).replace('Verify your email','Verify your new email').replace('Enter this code to finish creating your account.','Enter this code to confirm your new account email address.')})
+}

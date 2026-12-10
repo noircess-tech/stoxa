@@ -1,3 +1,4 @@
+import { storePhoto, readPhoto, discardPhoto, queuePhotoCleanup, reservePhotoCleanup } from '../storage/profile-objects.js'
 import { randomUUID } from 'node:crypto'
 import multer from 'multer'
 import sharp from 'sharp'
@@ -26,7 +27,7 @@ export const readProfilePhoto = asyncHandler(async (request, response) => {
   const row = await prisma.accountProfilePhoto.findUnique({ where: { accountId: ownAccount(request) } })
   response.set('Cache-Control', 'private, no-store')
   if (!row) throw notFound()
-  response.set('Content-Type', 'image/webp').set('X-Content-Type-Options', 'nosniff').send(Buffer.from(row.image))
+  response.set('Content-Type', 'image/webp').set('X-Content-Type-Options', 'nosniff').send(await readPhoto(row.objectKey, row.accountId, 'profile', row.image))
 })
 
 export const uploadProfilePhoto = asyncHandler(async (request, response) => {
@@ -45,21 +46,32 @@ export const uploadProfilePhoto = asyncHandler(async (request, response) => {
   }
 
   const profilePhotoUrl = path + '?v=' + randomUUID()
-  await prisma.$transaction(async tx => {
+  const objectKey = await storePhoto(accountId,'profile',image)
+  let previous
+  try { await prisma.$transaction(async tx => {
     // Lock writes on the account first so concurrent upload/removal is ordered.
     await tx.account.update({ where: { id: accountId }, data: { profilePhotoUrl }, select: { id: true } })
-    await tx.accountProfilePhoto.upsert({ where: { accountId }, create: { accountId, image }, update: { image } })
+    previous = await tx.accountProfilePhoto.findUnique({where:{accountId}})
+    await reservePhotoCleanup(tx,previous?.objectKey,accountId,'profile')
+    const data = {image:objectKey ? null : image,objectKey}
+    await tx.accountProfilePhoto.upsert({ where: { accountId }, create: { accountId, ...data }, update: data })
+    if(objectKey) await tx.storageCleanupJob.deleteMany({where:{objectKey}})
     await tx.auditEvent.create({ data: { portal: 'ORGANISATION', actorAccountId: accountId, action: 'ORGANISATION_PROFILE_PHOTO_UPDATED' } })
-  })
+  }) } catch(error) { await queuePhotoCleanup(objectKey,accountId,'profile'); throw error }
+  await discardPhoto(previous?.objectKey,accountId,'profile')
   response.set('Cache-Control', 'no-store').json({ account: { profilePhotoUrl } })
 })
 
 export const removeProfilePhoto = asyncHandler(async (request, response) => {
   const accountId = ownAccount(request)
+  let previous
   await prisma.$transaction(async tx => {
     await tx.account.update({ where: { id: accountId }, data: { profilePhotoUrl: null }, select: { id: true } })
+    previous = await tx.accountProfilePhoto.findUnique({where:{accountId}})
+    await reservePhotoCleanup(tx,previous?.objectKey,accountId,'profile')
     const removed = await tx.accountProfilePhoto.deleteMany({ where: { accountId } })
     if (removed.count) await tx.auditEvent.create({ data: { portal: 'ORGANISATION', actorAccountId: accountId, action: 'ORGANISATION_PROFILE_PHOTO_REMOVED' } })
   })
+  await discardPhoto(previous?.objectKey,accountId,'profile')
   response.set('Cache-Control', 'no-store').json({ account: { profilePhotoUrl: null } })
 })

@@ -1,0 +1,37 @@
+{
+  "appId": "com.noircess.stoxa",
+  "appName": "STOXA",
+  "webDir": "dist-mobile",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#190735",
+      "androidSplashResourceName": "splash",
+      "showSpinner": false
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#190735"
+    }
+  },
+  "includePlugins": [
+    "@capacitor/app",
+    "@capacitor/camera",
+    "@capacitor/filesystem",
+    "@capacitor/haptics",
+    "@capacitor/keyboard",
+    "@capacitor/network",
+    "@capacitor/share",
+    "@capacitor/splash-screen",
+    "@capacitor/status-bar",
+    "@capacitor-mlkit/barcode-scanning"
+  ]
+}

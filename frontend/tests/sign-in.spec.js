@@ -17,7 +17,7 @@ test('Username sign-in sends either the username or registered email to the live
   }
 
   expect(submitted).toEqual([
-    { username: 'store.owner', password: 'WrongPassword1!' },
-    { username: 'owner@example.com', password: 'WrongPassword1!' },
+    { username: 'store.owner', password: 'WrongPassword1!', signInAsAdmin: false },
+    { username: 'owner@example.com', password: 'WrongPassword1!', signInAsAdmin: false },
   ])
 })

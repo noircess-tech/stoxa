@@ -83,9 +83,11 @@ export async function mockCheckout(page, options = {}) {
         ...(state.organisationPublicId ? { organisationPublicId: state.organisationPublicId } : {}),
         ...(state.tenantId ? { tenantId: state.tenantId } : {}),
         ...(state.membershipPublicId ? { publicId: state.membershipPublicId } : {}),
+        sessionKind: state.step === 'COMPLETE' ? 'AUTHENTICATED' : 'SETUP',
         sessionExpiresAt: new Date(Date.now() + 1800000).toISOString(),
       })
     }
+    if (path === '/api/auth/organisation/memberships') return json({ memberships: state.step === 'COMPLETE' ? [{ organisation: workspaceOrganisation, publicId: state.membershipPublicId, role: 'OWNER', status: 'ACTIVE', workspaceAvailable: true }] : [] })
     if (path === '/api/subscription/plans') return json(plans)
     if (path === '/api/subscription/configuration') return json({ ...createCatalogue(), trialOffer: {
       enabled: state.trialFeatureEnabled, durationMonths: enterpriseTrialDurationMonths,

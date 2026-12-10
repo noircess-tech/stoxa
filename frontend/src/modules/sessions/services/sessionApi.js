@@ -1,3 +1,6 @@
+import { sessionEpoch } from './sessionEvents.js'
+import { isNative } from '../../../mobile/platform.js'
+import { saveNativeToken, clearNativeToken } from '../../../mobile/native/sessionStorage.js'
 import { getJson, postJson } from '../../../services/apiClient.js'
 
 const authPath = '/api/auth/organisation'
@@ -19,6 +22,7 @@ async function sessionRequest(request, message) {
 }
 
 export async function refreshOwnerSession(csrfToken, signal) {
+  const epoch = sessionEpoch()
   const message = 'We couldn’t extend your session. Try again.'
   const response = await sessionRequest(
     () => postJson(`${authPath}/session/refresh`, {}, { csrfToken, signal, sessionRequired: true }), message,
@@ -32,13 +36,18 @@ export async function refreshOwnerSession(csrfToken, signal) {
   const sessionExpiresAt = readSessionExpiry(result?.sessionExpiresAt, offset)
   if (response.status !== 200 || !sessionExpiresAt || sessionExpiresAt <= Date.now() ||
       typeof result?.csrfToken !== 'string' || !result.csrfToken.trim()) throw new Error(message)
+  if (signal?.aborted || epoch !== sessionEpoch()) throw new Error('Session changed during renewal.')
+  if (isNative && result.sessionToken) await saveNativeToken(result.sessionToken)
+  if (signal?.aborted || epoch !== sessionEpoch()) throw new Error('Session changed during renewal.')
   return { sessionExpiresAt, csrfToken: result.csrfToken }
 }
 
 export async function signOutOwner(csrfToken, signal) {
+  const epoch = sessionEpoch()
   const message = 'We couldn’t sign you out. Try again.'
   const response = await sessionRequest(() => postJson(`${authPath}/logout`, {}, { csrfToken, signal }), message)
   if (response.status !== 204 && response.status !== 401) throw new Error(message)
+  if (isNative && epoch === sessionEpoch()) await clearNativeToken()
 }
 
 export async function listOwnerSessions(signal) {

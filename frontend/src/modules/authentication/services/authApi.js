@@ -1,3 +1,7 @@
+import { sessionEpoch, notifySessionExpired } from '../../sessions/services/sessionEvents.js'
+import { isNative } from '../../../mobile/platform.js'
+import { saveNativeToken, clearNativeToken } from '../../../mobile/native/sessionStorage.js'
+import { authenticatedFetch } from '../../../services/apiClient.js'
 import { getJson, postJson } from '../../../services/apiClient.js'
 import { readSessionExpiry } from '../../sessions/services/sessionApi.js'
 
@@ -133,6 +137,7 @@ export async function signInOwner({
   password,
   signInAsAdmin = false,
 }) {
+  const epoch = sessionEpoch()
   const unavailable =
     'Sign-in is temporarily unavailable. Please try again later.'
 
@@ -189,6 +194,9 @@ export async function signInOwner({
   if (signInAsAdmin && session.accessMode !== 'ADMIN_PREVIEW') {
     throw new Error(unavailable)
   }
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during sign-in.')
+  if (isNative) await saveNativeToken(result.body.sessionToken)
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during sign-in.')
   return session
 }
 
@@ -449,6 +457,7 @@ function readSignedInAccount(result, unavailable, offset) {
  * Restore an existing organisation or administrator session.
  */
 export async function getOwnerSession(signal) {
+  const epoch = sessionEpoch()
   const response = await getJson(
     ownerAuth + '/session',
     {
@@ -458,6 +467,7 @@ export async function getOwnerSession(signal) {
   )
 
   if (response.status === 401) {
+    if (isNative && !signal?.aborted && epoch === sessionEpoch()) await clearNativeToken()
     return { signedOut: true }
   }
 
@@ -498,6 +508,7 @@ export function resendOwnerCode(challengeId) {
  * Verify organisation account email.
  */
 export async function verifyOwnerEmail(challengeId, code) {
+  const epoch = sessionEpoch()
   const unavailableMessage =
     'We couldn’t verify your email. Please try again.'
 
@@ -524,6 +535,9 @@ export async function verifyOwnerEmail(challengeId, code) {
     throw new Error(unavailableMessage)
   }
 
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during verification.')
+  if (isNative) await saveNativeToken(result.sessionToken)
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during verification.')
   return {
     csrfToken: result.csrfToken,
 
@@ -873,13 +887,14 @@ async function readPhotoResponse(response, removing = false) {
 }
 
 export async function uploadOwnerProfilePhoto(file, csrfToken) {
-  const origin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+  const epoch = sessionEpoch()
   const body = new FormData()
   body.set('photo', file)
-  const response = await fetch(origin + ownerAuth + '/profile-photo', {
+  const response = await authenticatedFetch(ownerAuth + '/profile-photo', {
     method: 'POST', credentials: 'include', headers: { 'X-CSRF-Token': csrfToken },
     body, signal: AbortSignal.timeout(15000),
   })
+  if (response.status === 401) notifySessionExpired(epoch)
   return readPhotoResponse(response)
 }
 

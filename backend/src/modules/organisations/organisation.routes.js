@@ -2,6 +2,7 @@ import { createRenewalInvoice, startInvoicePayment, invoiceStatus } from '../sub
 import { createEntitledResource, addEntitledMember } from '../subscriptions/entitlement.service.js'
 import { billingHistory } from '../subscriptions/billing-history.service.js'
 import { Router } from 'express'
+import documentRoutes from '../storage/documents.routes.js'
 import { authenticate } from '../../middleware/authenticate.js'
 import { csrfProtection } from '../../middleware/csrf.js'
 import { rejectSandboxBilling, requireOrganisation, requireRole } from '../../middleware/requireOrganisation.js'
@@ -140,6 +141,7 @@ function startLimiterForBilling() {
   return createRateLimiter({ scope: 'billing:collection', windowMs: 60000, max: 5,
     code: 'BILLING_RATE_LIMITED', message: 'Wait before checking another payment.' })
 }
+router.use('/:organisationId/documents/:moduleCode', documentRoutes)
 router.use('/:organisationId/payments', paymentRoutes)
 
 export default router

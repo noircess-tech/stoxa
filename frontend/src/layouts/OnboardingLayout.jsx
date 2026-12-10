@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import StepTransition from '../components/animations/StepTransition.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -11,9 +11,14 @@ export default function OnboardingLayout({ progress, wide = false }) {
   const { state: { csrfToken } } = useAuth()
   const panel = useRef(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (navigationType !== 'POP') window.scrollTo(0, 0)
-    panel.current?.querySelector('h1')?.focus({ preventScroll: true })
+    // Do not steal focus from an interactive control (including a restored
+    // history entry) while initial subscription data is rendering.
+    const active = document.activeElement
+    if (!panel.current?.contains(active) || active === document.body) {
+      panel.current?.querySelector('h1')?.focus({ preventScroll: true })
+    }
   }, [navigationType, pathname])
 
   return (

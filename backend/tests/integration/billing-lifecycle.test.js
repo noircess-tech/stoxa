@@ -1,6 +1,6 @@
 import { it, after, before } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomBytes } from 'node:crypto'
 import request from 'supertest'
 import { prisma } from '../../src/config/database.js'
 import { env } from '../../src/config/env.js'
@@ -280,7 +280,7 @@ it('does not send a 30-day notice as a one-month trial starts, but still creates
 it('prevents CSRF, non-owner billing reads and foreign-tenant resource mutation', async () => {
   const { hashToken } = await import('../../src/utils/tokens.js')
   const f = await fixture({ currentPeriodEnd: new Date(Date.now() + 86400000) })
-  const token = randomUUID()
+  const token = randomBytes(32).toString('base64url')
   const session = await prisma.session.create({ data: { tokenHash: hashToken(token), portal: 'ORGANISATION', kind: 'AUTHENTICATED', accountId: f.owner.id, expiresAt: new Date(Date.now() + 60000) } })
   try {
     const cookie = `${env.sessionCookieName}=${token}`

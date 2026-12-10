@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { useReconnect } from '../../../components/device/useReconnect.js'
 import { getJson } from '../../../services/apiClient.js'
 import { AuthContext } from '../../../context/AuthContext.jsx'
 import { isOnboardingPreview } from '../../onboarding-preview/previewConfig.js'
@@ -33,8 +34,10 @@ export function useAccountMembershipsState(enabled) {
   }, [accountKey, attempt, canLoad])
 
   const current = canLoad && result?.accountKey === accountKey && result.attempt === attempt ? result : null
+  const retry = () => setAttempt(value => value + 1)
+  useReconnect(Boolean(canLoad && current), retry)
   return { memberships: current?.memberships ?? [], error: current?.error,
-    loading: canLoad && !current, retry: () => setAttempt(value => value + 1) }
+    loading: canLoad && !current, retry }
 }
 
 export function useAccountMemberships() {

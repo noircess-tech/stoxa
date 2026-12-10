@@ -118,6 +118,6 @@ describe('production migration ordering', () => {
     })
     assert.notEqual(missing.status, 0)
     assert.match(missing.stderr, /DATABASE_URL is required/)
-    assert.deepEqual(config.crons, [{ path: '/api/billing-operations/run', schedule: '0 6 * * *' }])
+    assert.deepEqual(config.crons, [{ path: '/api/billing-operations/run', schedule: '0 6 * * *' }, { path: '/api/storage-cleanup/run', schedule: '0 7 * * *' }])
   })
 })

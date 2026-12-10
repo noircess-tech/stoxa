@@ -1,0 +1,2 @@
+import {useId} from 'react'
+export default function AdaptiveSearch({value,onChange,label='Search'}){const id=useId();return <div className="flex min-w-0 flex-1 flex-col gap-1"><label htmlFor={id} className="sr-only">{label}</label><input id={id} type="search" value={value} onChange={e=>onChange(e.target.value)} placeholder={label} className="min-h-11 w-full rounded-lg border border-current/20 bg-transparent px-3"/></div>}
