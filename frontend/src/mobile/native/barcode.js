@@ -1,26 +1,39 @@
-import { registerPlugin } from '@capacitor/core'
+import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning'
+import { BrowserMultiFormatReader } from '@zxing/browser'
 import { isNative } from '../platform.js'
-const Scanner = registerPlugin('StoxaBarcodeScanner')
-export async function scanBarcode() {
+
+export async function scanBarcode({ video, signal } = {}) {
+  signal?.throwIfAborted()
   if (isNative) {
-    const result = await Scanner.scan()
-    return result.value ? { value: result.value, format: result.format } : null
+    const support = await BarcodeScanner.isSupported()
+    if (!support.supported) throw new Error('Barcode scanning is unavailable on this device.')
+    let permission = await BarcodeScanner.checkPermissions()
+    if (permission.camera !== 'granted') permission = await BarcodeScanner.requestPermissions()
+    if (permission.camera !== 'granted') throw new Error('Camera permission is required.')
+    const { barcodes } = await BarcodeScanner.scan()
+    signal?.throwIfAborted()
+    const code = barcodes[0]
+    return code ? { value: code.rawValue, format: code.format } : null
   }
-  if (!navigator.mediaDevices?.getUserMedia || !window.BarcodeDetector) throw new Error('Camera scanning is unavailable. Enter the barcode manually.')
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
-  try {
-    const video = document.createElement('video')
-    video.srcObject = stream
-    video.playsInline = true
-    video.muted = true
-    await video.play()
-    const detector = new window.BarcodeDetector()
-    const deadline = Date.now() + 15000
-    while (Date.now() < deadline) {
-      const [code] = await detector.detect(video)
-      if (code) return { value: code.rawValue, format: code.format }
-      await new Promise(resolve => setTimeout(resolve, 200))
+  if (!video || !navigator.mediaDevices?.getUserMedia) throw new Error('Camera preview is required. You can enter the barcode manually.')
+  const reader = new BrowserMultiFormatReader()
+  return new Promise((resolve, reject) => {
+    let controls, finished = false
+    const finish = (error, result) => {
+      if (finished) return
+      finished = true
+      clearTimeout(timeout)
+      signal?.removeEventListener('abort', abort)
+      controls?.stop()
+      if (error) reject(error); else resolve(result)
     }
-    return null
-  } finally { stream.getTracks().forEach(track => track.stop()) }
+    const abort = () => finish(signal.reason || new DOMException('Cancelled', 'AbortError'))
+    const timeout = setTimeout(() => finish(null, null), 30000)
+    signal?.addEventListener('abort', abort, { once: true })
+    reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, video, (result, error, activeControls) => {
+      controls = activeControls
+      if (finished) { controls.stop(); return }
+      if (result) finish(null, { value: result.getText(), format: String(result.getBarcodeFormat()) })
+    }).then(value => { controls = value; if (finished) controls.stop() }).catch(error => finish(error))
+  })
 }
