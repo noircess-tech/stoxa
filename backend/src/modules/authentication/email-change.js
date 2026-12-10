@@ -1,3 +1,4 @@
+import { isEmail, maximumPasswordLength } from './auth.validation.js'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../../config/database.js'
 import { verifyPassword } from '../../utils/password.js'
@@ -17,13 +18,13 @@ async function current(tx, id, password) {
   const session = await tx.session.findUnique({where:{id:id.sessionId}})
   if (!account || account.status !== 'ACTIVE' || !account.emailVerifiedAt || !session || session.accountId !== account.id || session.revokedAt || session.expiresAt <= new Date() || session.kind !== 'AUTHENTICATED' || (id.admin && !activeAssignment(account.platformRole))) throw forbidden('SESSION_INVALID','Sign in again.')
   const hash = id.admin ? platformPassword(account) : account.passwordHash
-  if (!hash || typeof password !== 'string' || password.length > 256 || !await verifyPassword(password,hash)) throw forbidden('CURRENT_PASSWORD_INVALID','Current password is incorrect.')
+  if (!hash || typeof password !== 'string' || !password || [...password].length > maximumPasswordLength || !await verifyPassword(password,hash)) throw forbidden('CURRENT_PASSWORD_INVALID','Current password is incorrect.')
   return account
 }
 export const requestEmailChange = asyncHandler(async (req,res) => {
   const id = identity(req)
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest('INVALID_EMAIL','Enter a valid email address.')
+  if (email.length > 254 || !isEmail(email)) throw badRequest('INVALID_EMAIL','Enter a valid email address.')
   const code = generateCode(), challengeId = randomUUID()
   const expiresAt = new Date(Date.now()+10*60*1000)
   await prisma.$transaction(async tx => {
@@ -44,7 +45,7 @@ export const requestEmailChange = asyncHandler(async (req,res) => {
 export const confirmEmailChange = asyncHandler(async (req,res) => {
   const id = identity(req)
   const {challengeId,code,currentPassword} = req.body ?? {}
-  if (typeof challengeId !== 'string' || typeof code !== 'string' || !/^\d{6}$/.test(code)) throw badRequest('INVALID_CODE','Enter the verification code.')
+  if (typeof challengeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(challengeId) || typeof code !== 'string' || !/^\d{6}$/.test(code)) throw badRequest('INVALID_CODE','Enter the verification code.')
   let result
   try {
     result = await prisma.$transaction(async tx => {

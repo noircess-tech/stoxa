@@ -38,6 +38,7 @@ export async function refreshOwnerSession(csrfToken, signal) {
       typeof result?.csrfToken !== 'string' || !result.csrfToken.trim()) throw new Error(message)
   if (signal?.aborted || epoch !== sessionEpoch()) throw new Error('Session changed during renewal.')
   if (isNative && result.sessionToken) await saveNativeToken(result.sessionToken)
+  if (signal?.aborted || epoch !== sessionEpoch()) throw new Error('Session changed during renewal.')
   return { sessionExpiresAt, csrfToken: result.csrfToken }
 }
 

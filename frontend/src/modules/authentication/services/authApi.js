@@ -196,6 +196,7 @@ export async function signInOwner({
   }
   if (epoch !== sessionEpoch()) throw new Error('Session changed during sign-in.')
   if (isNative) await saveNativeToken(result.body.sessionToken)
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during sign-in.')
   return session
 }
 
@@ -536,6 +537,7 @@ export async function verifyOwnerEmail(challengeId, code) {
 
   if (epoch !== sessionEpoch()) throw new Error('Session changed during verification.')
   if (isNative) await saveNativeToken(result.sessionToken)
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during verification.')
   return {
     csrfToken: result.csrfToken,
 
