@@ -61,5 +61,8 @@
     "cross-spawn": "^7.1.1",
     "minimatch@^11.0.0": "^11.0.10",
     "tar": "^8.0.2"
+  },
+  "allowScripts": {
+    "fsevents@2.3.3": true
   }
 }
