@@ -1,5 +1,6 @@
 import { sessionEpoch } from '../services/sessionEvents.js'
 import { useEffect, useState } from 'react'
+import { useReconnect } from '../../../components/device/useReconnect.js'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { getOwnerSession } from '../../authentication/services/authApi.js'
 
@@ -29,12 +30,12 @@ export function useSession(enabled) {
   useEffect(() => {
     if (!enabled || account || signedOut || !result?.error) return
     const retry = () => setAttempt(previous => previous + 1)
-    window.addEventListener('online', retry)
     window.addEventListener('stoxa:foreground', retry)
-    return () => { window.removeEventListener('online', retry); window.removeEventListener('stoxa:foreground', retry) }
+    return () => window.removeEventListener('stoxa:foreground', retry)
   }, [enabled, account, signedOut, result?.error])
 
   const current = enabled && !account && result?.attempt === attempt ? result : null
+  useReconnect(Boolean(enabled && !account && !signedOut && current?.error), () => setAttempt(previous => previous + 1))
   return {
     checking,
     error: current?.error,

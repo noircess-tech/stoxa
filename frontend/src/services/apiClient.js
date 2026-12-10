@@ -44,14 +44,20 @@ async function requestJson(method, path, data, { credentials = 'include', csrfTo
 
   const timeout = AbortSignal.timeout(15000)
   const requestEpoch = sessionEpoch()
-  const response = await authenticatedFetch(path, {
+  let response
+  try { response = await authenticatedFetch(path, {
     ...options,
     method,
     credentials,
     headers: requestHeaders,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     body: method === 'POST' ? JSON.stringify(data) : undefined,
-  })
+  }) } catch (cause) {
+    if (signal?.aborted) throw cause
+    if (timeout.aborted) throw Object.assign(new Error('The request timed out. Check your connection and try again.'), { code: 'REQUEST_TIMEOUT', cause })
+    if (cause instanceof TypeError) throw Object.assign(new Error('The service could not be reached. Check your connection and try again.'), { code: 'NETWORK_UNAVAILABLE', cause })
+    throw cause
+  }
   if (sessionRequired && response.status === 401 && !signal?.aborted) notifySessionExpired(requestEpoch)
   return response
 }
