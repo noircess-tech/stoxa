@@ -21,7 +21,7 @@ jobs:
         continue-on-error: true
       - run: npm ci --prefix frontend
       - run: npm install --prefix backend
-      - run: npm ci
+      - run: npm install
       - run: npm run build --prefix frontend
       - name: Build native web assets
         run: npm run build:mobile --prefix frontend
@@ -39,11 +39,12 @@ jobs:
         with:
           name: regenerated-lockfiles
           path: |
+            package-lock.json
             frontend/package-lock.json
             backend/package-lock.json
           retention-days: 3
       - name: Check regenerated dependency locks
-        run: git diff --exit-code -- frontend/package-lock.json backend/package-lock.json
+        run: git diff --exit-code -- package-lock.json frontend/package-lock.json backend/package-lock.json
       - run: npm audit --prefix frontend --audit-level=high
         if: always()
       - run: npm audit --prefix backend --audit-level=high
