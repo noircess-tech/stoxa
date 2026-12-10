@@ -1,3 +1,4 @@
+import { requestEmailChange, confirmEmailChange } from './email-change.js'
 import { Router } from 'express'
 import { createRateLimiter } from '../../middleware/rateLimiter.js'
 import * as controller from './auth.controller.js'
@@ -88,5 +89,10 @@ router.use('/organisation', sessionRoutes)
  * rather than behind authenticate.
  */
 router.use('/organisation/password-reset', recoveryRoutes)
+
+
+const emailChangeLimiter = createRateLimiter({scope:'account:email-change',windowMs:900000,max:10,key:req=>req.account.id})
+router.post('/organisation/email-change/request',authenticate,requireSessionKind('AUTHENTICATED'),csrfProtection,emailChangeLimiter,requestEmailChange)
+router.post('/organisation/email-change/confirm',authenticate,requireSessionKind('AUTHENTICATED'),csrfProtection,emailChangeLimiter,confirmEmailChange)
 
 export default router

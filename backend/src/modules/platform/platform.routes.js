@@ -1,3 +1,4 @@
+import { requestEmailChange, confirmEmailChange } from '../authentication/email-change.js'
 import { Router } from 'express'
 import multer from 'multer'
 import sharp from 'sharp'
@@ -159,3 +160,7 @@ export async function updateAdministratorBypassPermission(actor, adminId, { perm
 platformRoutes.post('/administrators/:adminId/permissions', platformPermission('administrators:permissions'), asyncHandler(async (req, res) => {
   res.json({ administrator: await updateAdministratorBypassPermission(req.platform.assignment, req.params.adminId, req.body ?? {}, req.platform.session.id) })
 }))
+
+const emailChangeLimiter = createRateLimiter({scope:'platform:email-change',windowMs:900000,max:10,key:req=>req.platform.assignment.accountId})
+platformRoutes.post('/account/email-change/request',platformPermission('account:profile'),emailChangeLimiter,requestEmailChange)
+platformRoutes.post('/account/email-change/confirm',platformPermission('account:profile'),emailChangeLimiter,confirmEmailChange)

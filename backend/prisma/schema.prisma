@@ -164,6 +164,7 @@ enum OnboardingStep {
 }
 
 model Account {
+  emailChangeChallenge EmailChangeChallenge?
   platformChallenges PlatformChallenge[]
   publicId String @unique @default(dbgenerated())
   username        String?       @unique
@@ -735,4 +736,16 @@ model AccountProfilePhoto {
   accountId String  @id
   image     Bytes
   account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model EmailChangeChallenge {
+ id String @id
+ accountId String @unique
+ sessionId String
+ oldEmail String
+ newEmail String
+ verifier String
+ expiresAt DateTime
+ attempts Int @default(0)
+ account Account @relation(fields:[accountId], references:[id], onDelete:Cascade)
 }
