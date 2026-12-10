@@ -1,0 +1,4 @@
+import {useState} from 'react'
+import {capturePhoto} from '../../mobile/native/camera.js'
+import {isNative} from '../../mobile/platform.js'
+export default function CameraCapture({onCapture,gallery=false}){const [busy,setBusy]=useState(false),[error,setError]=useState('');async function run(file){setBusy(true);setError('');try{await onCapture(file??await capturePhoto({gallery}))}catch(e){setError(e.message)}finally{setBusy(false)}}return <div>{isNative?<button type="button" disabled={busy} onClick={()=>run()}>{gallery?'Choose photo':'Take photo'}</button>:<label>{gallery?'Choose photo':'Take photo'}<input type="file" accept="image/*" capture={gallery?undefined:'environment'} disabled={busy} onChange={e=>{if(e.target.files?.[0])run(e.target.files[0])}}/></label>}{error&&<p role="alert">{error}</p>}</div>}

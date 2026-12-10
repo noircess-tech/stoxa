@@ -1,0 +1,1 @@
+export default function PermissionDialog({capability,onContinue,onCancel}){return <section role="group" aria-label="Device permission"><p>STOXA needs access to {capability} for this action. You can decline.</p><button type="button" onClick={onContinue}>Continue</button><button type="button" onClick={onCancel}>Cancel</button></section>}

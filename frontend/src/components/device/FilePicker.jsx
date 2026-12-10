@@ -1,0 +1,1 @@
+export default function FilePicker({onSelect,accept,multiple=false}){return <label>Choose file<input type="file" accept={accept} multiple={multiple} onChange={e=>{const files=Array.from(e.target.files||[]);if(files.length)onSelect(multiple?files:files[0])}}/></label>}
