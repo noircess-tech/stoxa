@@ -8,12 +8,16 @@ on:
       - 'frontend/native-templates/**'
       - 'frontend/scripts/*native*'
       - 'frontend/capacitor.config.json'
-      - 'frontend/src/mobile/**'
+      - 'frontend/src/**'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - 'shared/**'
+      - 'mobile/assets/**'
 permissions:
   contents: read
 concurrency:
   group: native-validation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   VITE_API_URL: https://example.invalid
   STOXA_MOBILE_VERSION: '0.1.0'
@@ -74,7 +78,16 @@ jobs:
         run: |
           grep -q 'registerPluginInstance(StoxaSessionVaultPlugin())' App/AppDelegate.swift
           grep -q 'StoxaBridgeViewController' App/Base.lproj/Main.storyboard
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/stoxa-ios" CODE_SIGNING_ALLOWED=NO build
+          set -o pipefail
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/stoxa-ios" CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/stoxa-ios-build.log"
+      - name: Preserve iOS compiler diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stoxa-ios-build-log
+          path: ${{ runner.temp }}/stoxa-ios-build.log
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: stoxa-ios-simulator

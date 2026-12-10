@@ -33,6 +33,19 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
     return { ...details, audience: details.audience ?? previewPlans.find(item => item.code === plan.code)?.audience }
   })
 
+  function navigatePlanRadio(event) {
+    if (!['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'].includes(event.key)) return
+    if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'radio' || event.target.name !== 'plan') return
+    const enabled = Array.from(event.currentTarget.querySelectorAll('input[type="radio"][name="plan"]:not(:disabled)'))
+    const index = enabled.indexOf(event.target)
+    if (index < 0 || !enabled.length) return
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? enabled.length - 1
+      : (index + (['ArrowRight','ArrowDown'].includes(event.key) ? 1 : -1) + enabled.length) % enabled.length
+    event.preventDefault()
+    setChoice(enabled[next].value)
+    enabled[next].focus({ preventScroll: true })
+  }
+
   return (
     <>
       <h1 tabIndex={-1} className="focus:outline-none">{activeCatalogue ? 'Choose your subscription.' : 'Choose a plan'}</h1>
@@ -48,7 +61,7 @@ export default function PlanSelection({ preferredPlan, autoStartTrial = false })
       )}
       <form className="registration-form" onSubmit={submit} aria-busy={loadingPlans || trialCheck.checking}>
         {plans.length > 0 && (
-          <fieldset className="@container min-w-0" disabled={trialCheck.checking}>
+          <fieldset className="@container min-w-0" disabled={trialCheck.checking} onKeyDown={navigatePlanRadio}>
             <legend className="sr-only">Subscription plans</legend>
             <h2 className="sr-only">Compare subscription plans</h2>
             <LazyMotion features={domAnimation}>

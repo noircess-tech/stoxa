@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { m, useReducedMotion } from 'framer-motion'
 import { Outlet, useLocation } from 'react-router-dom'
 import { workspaceEntrance } from '../animations/workspace.motion.js'
@@ -11,14 +11,16 @@ export default function WorkspaceCanvas() {
   const main = useRef(null)
   const previousPath = useRef(pathname)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousPath.current === pathname) return
-    const nextFrame = requestAnimationFrame(() => {
-      previousPath.current = pathname
-      window.scrollTo({ top: 0, behavior: 'instant' })
+    previousPath.current = pathname
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    // Complete route focus before painting, not in a delayed frame that can
+    // steal focus from a link or form the user has already interacted with.
+    const active = document.activeElement
+    if (!main.current?.contains(active) || active === document.body) {
       main.current?.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(nextFrame)
+    }
   }, [pathname])
 
   return (
