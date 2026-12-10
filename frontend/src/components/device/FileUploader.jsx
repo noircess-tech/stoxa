@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { FileText, UploadCloud } from 'lucide-react'
+import { FileText, CloudUpload } from 'lucide-react'
 import { defaultMaxFileBytes, validateSelectedFiles } from './fileValidation.js'
 import { useDevice } from './useDevice.js'
 import DownloadButton from './DownloadButton.jsx'
@@ -23,7 +23,8 @@ export default function FileUploader({ attachments = [], adapter, categories = d
   const active = useRef(new Map()), mounted = useRef(false), queueRef = useRef([])
   const [queue, setQueue] = useState([]), [category, setCategory] = useState(categories[0]?.id || 'general')
   const [error, setError] = useState(''), [dragging, setDragging] = useState(false)
-  const [replaceTarget, setReplaceTarget] = useState(null), [deleteTarget, setDeleteTarget] = useState(null)
+  const replaceTarget = useRef(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false), [preview, setPreview] = useState(null)
   const { isOnline } = useDevice()
   const writable = !readOnly && Boolean(adapter?.upload)
@@ -39,7 +40,7 @@ export default function FileUploader({ attachments = [], adapter, categories = d
   }
   function patch(id, values) { update(items => items.map(item => item.id === id ? { ...item, ...values } : item)) }
   function add(files, target = null) {
-    if (!writable || (target && !adapter.replace)) return
+    if (!files.length || !writable || (target && !adapter.replace)) return
     setError('')
     try {
       const available = Math.max(0, maxFiles - attachments.length - queueRef.current.filter(item => !item.replaceId).length)
@@ -73,7 +74,7 @@ export default function FileUploader({ attachments = [], adapter, categories = d
     } finally { if (active.current.get(id) === controller) active.current.delete(id) }
   }
   async function removeAttachment(item) {
-    if (!writable || !connected || !adapter.remove || deleting) return
+    if (!item || !writable || !connected || !adapter.remove || active.current.has('delete:' + item.id)) return
     setDeleting(true); setError('')
     const controller = new AbortController()
     active.current.set('delete:' + item.id, controller)
@@ -94,13 +95,13 @@ export default function FileUploader({ attachments = [], adapter, categories = d
       </select></label>
       <div onDragOver={event => { event.preventDefault(); if (freeSlots) setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); add(Array.from(event.dataTransfer.files)) }}
         className={'grid justify-items-center gap-2 rounded-panel border border-dashed p-5 text-center ' + (dragging ? 'border-heading bg-raised' : 'border-(--workspace-line)')}>
-        <UploadCloud size={26} aria-hidden="true" />
+        <CloudUpload size={26} aria-hidden="true" />
         <p className="text-sm">Drag files here or choose files from your device.</p>
         <button type="button" className={action} disabled={!freeSlots} onClick={() => input.current?.click()}>Choose files</button>
         <input ref={input} type="file" className="sr-only" aria-label="Select attachments" tabIndex={-1} accept={accept} multiple disabled={!freeSlots} onChange={event => { add(Array.from(event.currentTarget.files || [])); event.currentTarget.value = '' }} />
         <p className="text-xs">{sizeLabel(maxBytes)} per file · {freeSlots} slots available</p>
       </div>
-      <input ref={replacementInput} type="file" className="sr-only" aria-label="Select replacement attachment" tabIndex={-1} accept={accept} onChange={event => { if (replaceTarget) add(Array.from(event.currentTarget.files || []), replaceTarget); event.currentTarget.value = ''; setReplaceTarget(null) }} />
+      <input ref={replacementInput} type="file" className="sr-only" aria-label="Select replacement attachment" tabIndex={-1} accept={accept} onChange={event => { if (replaceTarget.current) add(Array.from(event.currentTarget.files || []), replaceTarget.current); event.currentTarget.value = ''; replaceTarget.current = null }} />
     </div>}
     {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
     {queue.length > 0 && <ul aria-label="Upload queue" className="space-y-2">
@@ -123,7 +124,7 @@ export default function FileUploader({ attachments = [], adapter, categories = d
       <div className="mt-3 flex flex-wrap items-start gap-2">
         {adapter?.read && <><button type="button" className={action} disabled={!connected} onClick={() => openFile(item)}>View</button>
           <DownloadButton filename={safeName(item.name)} disabled={!connected} getFile={() => adapter.read(item.id, {})} /></>}
-        {writable && adapter.replace && <button type="button" className={action} disabled={!connected || queue.some(row => row.replaceId === item.id)} onClick={() => { setReplaceTarget(item); replacementInput.current?.click() }}>Replace</button>}
+        {writable && adapter.replace && <button type="button" className={action} disabled={!connected || deleting || queue.some(row => row.replaceId === item.id)} onClick={() => { replaceTarget.current = item; replacementInput.current?.click() }}>Replace</button>}
         {writable && adapter.remove && <button type="button" className={action} disabled={!connected || queue.some(row => row.replaceId === item.id)} onClick={() => setDeleteTarget(item)}>Delete</button>}
       </div>
     </li>)}</ul> : <p className="text-sm">No attachments yet.</p>}

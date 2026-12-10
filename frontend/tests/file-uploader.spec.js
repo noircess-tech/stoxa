@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test'
+import { Buffer } from 'node:buffer'
+import { readFile } from 'node:fs/promises'
+
+const textFile = (name, text) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) })
+test('sample attachment selection, preview, upload, replacement, download and deletion stay in memory', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const api = []
+  page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/')) api.push(request.url()) })
+  await page.goto('/demo/apps/inventory')
+  await page.getByRole('link', { name: /Open Stock receipt/ }).click()
+  const uploader = page.getByRole('region', { name: 'Attachments' })
+  const input = uploader.getByLabel('Select attachments', { exact: true })
+  await input.setInputFiles({ name: 'invalid.html', mimeType: 'text/html', buffer: Buffer.from('<h1>Not allowed</h1>') })
+  await expect(uploader.getByRole('alert')).toContainText('supported file type')
+  await uploader.getByLabel('Document category').selectOption('invoice')
+  await input.setInputFiles([textFile('invoice.txt', 'Sample invoice'), textFile('notes.txt', 'Temporary notes')])
+  const queue = uploader.getByRole('list', { name: 'Upload queue' })
+  await expect(queue.getByRole('listitem')).toHaveCount(2)
+  await queue.getByRole('listitem').filter({ hasText: 'notes.txt' }).getByRole('button', { name: 'Remove from queue' }).click()
+  await queue.getByRole('button', { name: 'Preview' }).click()
+  await expect(page.getByRole('dialog', { name: 'invoice.txt' })).toContainText('Sample invoice')
+  await page.getByRole('dialog', { name: 'invoice.txt' }).getByRole('button', { name: 'Close dialog' }).click()
+  await queue.getByRole('button', { name: 'Upload', exact: true }).click()
+  const attached = uploader.getByRole('list', { name: 'Uploaded attachments' })
+  await expect(attached).toContainText('invoice.txt')
+  await expect(attached).toContainText('Invoice')
+  await expect(queue).toHaveCount(0)
+  // Use the replacement control, then supply the browser-selected file.
+  await attached.getByRole('button', { name: 'Replace' }).click()
+  await uploader.getByLabel('Select replacement attachment').setInputFiles(textFile('revised.txt', 'Revised sample invoice'))
+  await expect(queue).toContainText('Replacement')
+  await queue.getByRole('button', { name: 'Upload', exact: true }).click()
+  await expect(attached).toContainText('revised.txt')
+  await expect(attached).not.toContainText('invoice.txt')
+  await attached.getByRole('button', { name: 'View', exact: true }).click()
+  const preview = page.getByRole('dialog', { name: 'revised.txt' })
+  await expect(preview).toContainText('Revised sample invoice')
+  await preview.getByRole('button', { name: 'Close dialog' }).click()
+  const downloading = page.waitForEvent('download')
+  await attached.getByRole('button', { name: 'Download', exact: true }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('revised.txt')
+  expect(await readFile(await download.path(), 'utf8')).toBe('Revised sample invoice')
+  await attached.getByRole('button', { name: 'Delete', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Delete attachment?' })
+  await confirmation.getByRole('button', { name: 'Keep attachment' }).click()
+  await expect(attached).toContainText('revised.txt')
+  await attached.getByRole('button', { name: 'Delete', exact: true }).click()
+  await confirmation.getByRole('button', { name: 'Delete attachment', exact: true }).click()
+  await expect(uploader.getByText('No attachments yet.')).toBeVisible()
+  expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBeLessThanOrEqual(390)
+  expect(api).toEqual([])
+})
+
+test('drag and drop validates file count and queues accepted files', async ({ page }) => {
+  await page.goto('/demo/apps/inventory')
+  await page.getByRole('link', { name: /Open Stock receipt/ }).click()
+  const uploader = page.getByRole('region', { name: 'Attachments' })
+  const dropzone = uploader.getByText('Drag files here or choose files from your device.').locator('..')
+  const six = await page.evaluateHandle(() => {
+    const data = new DataTransfer()
+    for (let i = 0; i < 6; i++) data.items.add(new File(['sample'], 'file-' + i + '.txt', { type: 'text/plain' }))
+    return data
+  })
+  await dropzone.dispatchEvent('drop', { dataTransfer: six })
+  await expect(uploader.getByRole('alert')).toContainText('at most 5')
+  const one = await page.evaluateHandle(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['sample'], 'dropped.txt', { type: 'text/plain' }))
+    return data
+  })
+  await dropzone.dispatchEvent('drop', { dataTransfer: one })
+  await expect(uploader.getByRole('list', { name: 'Upload queue' })).toContainText('dropped.txt')
+})
