@@ -2,11 +2,14 @@ import { Filesystem, Directory } from '@capacitor/filesystem'
 import { isNative } from '../platform.js'
 export async function saveTemporaryFile(blob, filename) {
   if (!(blob instanceof Blob)) throw new TypeError('Expected a file or Blob.')
+  if (!blob.size || blob.size > 25 * 1024 * 1024) throw new Error('Files must be non-empty and no larger than 25 MB.')
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(filename) || filename.includes('..')) throw new Error('Invalid filename.')
   if (!isNative) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.href = url; link.download = filename; link.click()
+    link.href = url; link.download = filename
+    document.body.append(link)
+    try { link.click() } finally { link.remove() }
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     return null
   }

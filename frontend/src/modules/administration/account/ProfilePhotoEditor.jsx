@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, UserRound } from 'lucide-react'
 import { isNative } from '../../../mobile/platform.js'
+import FilePicker from '../../../components/device/FilePicker.jsx'
 import { capturePhoto } from '../../../mobile/native/camera.js'
 
 const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
@@ -43,12 +44,6 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
     context.imageSmoothingQuality = 'high'
     context.drawImage(image, sourceX, sourceY, side, side, 0, 0, 512, 512)
   }, [ready, zoom, horizontal, vertical])
-
-  function choose(event) {
-    const selected = event.target.files?.[0]
-    event.target.value = ''
-    selectFile(selected)
-  }
 
   function selectFile(selected) {
     if (!selected) return
@@ -100,11 +95,11 @@ export default function ProfilePhotoEditor({ currentUrl, initials, disabled, pen
         {isNative ? <div className="flex flex-wrap gap-2">
           <button type="button" disabled={disabled || capturing} onClick={() => void capture(false)} className="workspace-button-secondary min-h-11 rounded-xl border px-4 py-2 text-sm">Take photo</button>
           <button type="button" disabled={disabled || capturing} onClick={() => void capture(true)} className="workspace-button-secondary min-h-11 rounded-xl border px-4 py-2 text-sm">Choose photo</button>
-        </div> : <label className="workspace-button-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-heading focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--color-heading)">
+        </div> : <FilePicker className="workspace-button-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-heading focus-within:outline-2"
+          label="Choose a profile picture" accept="image/jpeg,image/png,image/webp" maxBytes={maxBytes} disabled={disabled}
+          onSelect={selectFile} onError={onError} inputClassName="sr-only">
           <Camera className="size-4" aria-hidden="true" />{desktop ? 'Upload photo' : currentUrl ? 'Replace picture' : 'Choose picture'}
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={choose} disabled={disabled}
-            className="sr-only" aria-label="Choose a profile picture" />
-        </label>}
+        </FilePicker>}
       </div>
     </div>
     {file && ready && <div className="grid gap-4 sm:grid-cols-3">
