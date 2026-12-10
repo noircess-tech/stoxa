@@ -1,11 +1,32 @@
-# Native session vault integration
+# STOXA native application
 
-These source templates implement the StoxaSessionVault bridge. They are not automatically compiled until native projects are generated and the plugin is registered.
+The supported mobile application is the shared React frontend packaged by Capacitor 8. Do not use the legacy Expo prototype in mobile/ for new releases. The native project folders are generated from committed scripts/templates; no separate business modules are built.
 
-Android: copy the Java file into android/app/src/main/java/com/noircess/stoxa/ and register StoxaSessionVaultPlugin.class in MainActivity before super.onCreate. Exclude stoxa_vault shared preferences from cloud backup and device transfer. 
+## Prepare on your machine
+Use Node 24, Android Studio with JDK 21 and Android SDK 36, or macOS with Xcode 26+ and CocoaPods. Set VITE_API_URL to the actual HTTPS API origin in frontend/.env.local or shell environment (no backend secrets in VITE_ variables). Use a dedicated test backend for device validation. From frontend/:
+```sh
+npm ci
+npm run mobile:check
+npm run mobile:prepare:android
+npm run mobile:android
+# On macOS:
+npm run mobile:prepare:ios
+npm run mobile:ios
+```
+The preparation script generates a Capacitor project, configures the platform, installs the bridge, creates branded assets and syncs the bundled web application. iOS uses CocoaPods because the current ML Kit plugin requires it. Set STOXA_MOBILE_VERSION and STOXA_MOBILE_BUILD before preparation if overriding package version and build 1. Generated projects are ignored; edit the templates/scripts to preserve reproducibility. Do not store signing certificates, passwords, keystores or provisioning profiles in the repository. CI debug builds use example.invalid and are compile-validation artifacts, not live app releases.
 
-iOS: add the Swift file to the App target in Xcode and register the plugin instance on the Capacitor bridge in a custom CAPBridgeViewController using capacitorDidLoad. Configure that controller as the app's bridge controller.
+## Secure storage and permissions
+Android uses Android Keystore AES-GCM with private preferences excluded from cloud backup/device transfer. iOS uses device-only Keychain entries and clears old Keychain records on a fresh install. Both enforce the expected token format and fail closed. Only the required plugins are synced (no push-notification plugin). Camera/photo-library descriptions are explicit. Android scanner availability is checked before launching Google Barcode Scanner; manual entry remains available. No external-storage permission or notification request is required. iOS privacy manifest declares file timestamp and app-local UserDefaults use; review all third-party manifests and App Store privacy disclosures before distribution.
 
-Set VITE_API_URL to the actual HTTPS API origin before building. Configure MOBILE_ALLOWED_ORIGINS on the backend to match the generated Capacitor origins. Never put tokens in localStorage or logs.
+## HTTPS links
+The configured API origin supplies the Android App Link host and iOS Associated Domains entitlement. The JS router permits only approved workspace/onboarding paths on that same origin; the backend still enforces membership and session access. Set STOXA_APPLE_TEAM_ID and STOXA_ANDROID_SIGNING_SHA256 (comma-separated actual signing certificate fingerprints) and run:
+```sh
+node scripts/native-associations.mjs --generate
+```
+The files appear in frontend/native-associations/. Publish assetlinks.json and apple-app-site-association under /.well-known/ on the actual app origin with application/json and no redirects, only after signing and deployment approval. Do not publish placeholder identifiers. For Google Play, use the Play App Signing certificate fingerprint, not an upload certificate. Verify domain association on signed devices.
 
-Test fresh installation, locked device, login, verification, restoration, renewal, revocation, logout, app reinstall and storage failure before release. Native profile image display and concurrent session rotation still require integration tests.
+## Application updates
+Store distribution only. Configure VITE_MOBILE_RELEASE_URL as a same-origin HTTPS release feed path after a real release exists. Its JSON contains optional android and ios entries each with version (numeric major.minor.patch) and storeUrl (official listing URL). Example Android listing format: https://play.google.com/store/apps/details?id=com.noircess.stoxa. Use the actual assigned iOS App Store ID. The native app compares App.getInfo().version with the feed and offers a store update, never downloads or executes remote code. No background update or notification service is used. Leave feed unset until the listings exist.
+
+## Device validation
+CI compiles a debug Android APK and unsigned iOS simulator app; actual hardware, camera, Keychain, and app-link verification still require test devices. Install the test build and run node scripts/native-smoke.mjs android --test-device (adb) or node scripts/native-smoke.mjs ios --test-device (booted Simulator). Then follow DEVICE-ACCEPTANCE.md. No production credentials/data or store publishing during validation.

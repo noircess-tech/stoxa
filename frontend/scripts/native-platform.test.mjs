@@ -58,3 +58,13 @@ test('native links reject encoded path separators and marketing routes',()=>{
   for(const path of ['/workspace%2fadmin','/workspace/%5cadmin','/workspace/%00','/pricing','/admin','/organisations/abc/dashboard-other']) assert.equal(resolveMobileLink(origin+path,origin),null)
   assert.equal(resolveMobileLink(origin+'/onboarding/payment/ORG-123/PAY-123',origin),'/onboarding/payment/ORG-123/PAY-123')
 })
+
+test('app-link association documents require actual signing identity', async ()=>{
+  const { associationDocuments } = await import('./native-associations.mjs')
+  assert.throws(()=>associationDocuments('INVALID',[]))
+  const fingerprint=Array(32).fill('AB').join(':')
+  const docs=associationDocuments('ABCDE12345',[fingerprint])
+  assert.equal(docs['assetlinks.json'][0].target.package_name,'com.noircess.stoxa')
+  assert.equal(docs['apple-app-site-association'].applinks.details[0].appID,'ABCDE12345.com.noircess.stoxa')
+  assert.throws(()=>associationDocuments('ABCDE12345',['not-a-fingerprint']))
+})
