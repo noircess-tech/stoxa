@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { StatusBar } from 'expo-status-bar'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
   createPreviewAccount,
@@ -85,7 +87,9 @@ export default function RegistrationNavigator() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView style={styles.screen}>
+      <StatusBar style="dark" />
+      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <Wordmark />
         {stepIndex >= 0 && <Text style={styles.preview}>Preview mode</Text>}
@@ -100,7 +104,8 @@ export default function RegistrationNavigator() {
         )}
         <View style={styles.card}>{screen}</View>
       </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   )
 }
 
