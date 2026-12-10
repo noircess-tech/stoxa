@@ -1,3 +1,4 @@
+import InstallAppButton from './InstallAppButton.jsx'
 
 import { isAdminRole } from '../../../../constants/roles.js'
 import { useWorkspace } from '../../hooks/useWorkspace.js'
@@ -40,6 +41,7 @@ export default function WorkspaceHeader() {
       <CommandTrigger />
 
       <div className="flex shrink-0 items-center justify-self-end gap-0.5 sm:gap-1.5">
+        {!demo && <InstallAppButton />}
         <NotificationTrigger />
 
         {!desktop && (
