@@ -1,21 +1,24 @@
-import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning'
-import { BrowserMultiFormatReader } from '@zxing/browser'
 import { isNative } from '../platform.js'
 
 export async function scanBarcode({ video, signal } = {}) {
   signal?.throwIfAborted()
   if (isNative) {
+    const { BarcodeScanner } = await import('@capacitor-mlkit/barcode-scanning')
+    signal?.throwIfAborted()
     const support = await BarcodeScanner.isSupported()
     if (!support.supported) throw new Error('Barcode scanning is unavailable on this device.')
     let permission = await BarcodeScanner.checkPermissions()
     if (permission.camera !== 'granted') permission = await BarcodeScanner.requestPermissions()
     if (permission.camera !== 'granted') throw new Error('Camera permission is required.')
+    signal?.throwIfAborted()
     const { barcodes } = await BarcodeScanner.scan()
     signal?.throwIfAborted()
     const code = barcodes[0]
     return code ? { value: code.rawValue, format: code.format } : null
   }
   if (!video || !navigator.mediaDevices?.getUserMedia) throw new Error('Camera preview is required. You can enter the barcode manually.')
+  const { BrowserMultiFormatReader } = await import('@zxing/browser')
+  signal?.throwIfAborted()
   const reader = new BrowserMultiFormatReader()
   return new Promise((resolve, reject) => {
     let controls, finished = false

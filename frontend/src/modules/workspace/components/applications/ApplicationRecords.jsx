@@ -1,6 +1,7 @@
 import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import ScanButton from '../../../../components/device/ScanButton.jsx'
 import Button from '../../../../components/ui/Button.jsx'
 import Modal from '../../../../components/ui/Modal.jsx'
 import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
@@ -84,6 +85,7 @@ export default function ApplicationRecords({ app }) {
               <input type="search" aria-label="Search sample records" placeholder="Search sample records" value={query}
                 onChange={event => setQuery(event.target.value)} className="min-h-11 w-full min-w-0 bg-transparent text-sm text-heading" />
             </label>
+            {['inventory', 'warehouse', 'point-of-sale', 'product'].includes(app.id) && <ScanButton onScan={({ value }) => setQuery(value)}>Scan sample barcode</ScanButton>}
             <select aria-label="Record status" value={status} onChange={event => setStatus(event.target.value)}
               className="min-h-11 rounded-control border border-(--workspace-line) bg-raised px-3 text-sm text-heading">
               <option value="">All statuses</option>
