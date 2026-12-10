@@ -12,13 +12,13 @@ function commandParams(key) {
  const {client,bucket}=configuration()
  return {client,params:{Bucket:bucket,Key:key}}
 }
-export async function putPrivateObject(key, body, contentType) {
+export async function putPrivateObject(key, body, contentType, options) {
  const {client,params}=commandParams(key)
- await client.send(new PutObjectCommand({...params,Body:body,ContentType:contentType,CacheControl:'private, no-store'}))
+ await client.send(new PutObjectCommand({...params,Body:body,ContentType:contentType,CacheControl:'private, no-store'}), options)
 }
-export async function getPrivateObject(key) {
+export async function getPrivateObject(key, options) {
  const {client,params}=commandParams(key)
- return client.send(new GetObjectCommand(params))
+ return client.send(new GetObjectCommand(params), options)
 }
 export async function deletePrivateObject(key, options) {
  const {client,params}=commandParams(key)

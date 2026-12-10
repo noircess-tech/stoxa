@@ -347,6 +347,7 @@ model Organisation {
   subscriptionConfiguration SubscriptionConfiguration?
   onboarding           OnboardingProgress?
   moduleConfigurations OrganisationModuleConfiguration[]
+  documents DocumentAttachment[]
   auditEvents          AuditEvent[]
 }
 
@@ -761,6 +762,34 @@ model StorageCleanupJob {
   objectKey String @id
   accountId String
   category String
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  @@index([nextAttemptAt])
+}
+
+model DocumentAttachment {
+  id String @id @default(dbgenerated("stoxa_uuid_v7()"))
+  organisationId String
+  moduleCode String
+  actorAccountId String
+  operationId String
+  replacedId String?
+  objectKey String @unique
+  name String
+  type String
+  category String
+  size Int
+  checksum String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  @@unique([organisationId, moduleCode, actorAccountId, operationId])
+  @@index([organisationId, moduleCode, deletedAt])
+}
+model DocumentCleanupJob {
+  objectKey String @id
+  tenantId String
+  moduleCode String
   attempts Int @default(0)
   nextAttemptAt DateTime @default(now())
   @@index([nextAttemptAt])
