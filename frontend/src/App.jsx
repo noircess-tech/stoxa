@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react'
+import { isInstalled, isNative } from './mobile/platform.js'
+import SplashScreen from './mobile/screens/SplashScreen.jsx'
+import WelcomeScreen from './mobile/screens/WelcomeScreen.jsx'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { previewPlans } from '../../shared/onboarding/plans.mjs'
@@ -141,12 +145,18 @@ function RegistrationStep({ page }) {
 }
 
 function AppRoutes() {
+  const mobile = isInstalled() || import.meta.env.VITE_MOBILE_BUILD === 'true'
   return (
     <Routes>
       {isOnboardingPreview && !isSitePreview ? (
         <Route path="*" element={<Navigate to={registrationPaths.account} replace />} />
       ) : <>
-        <Route element={<PublicLayout />}>
+        {mobile ? <>
+          <Route index element={<Navigate to={publicPaths.signIn} replace />} />
+          <Route path="/welcome" element={<WelcomeScreen />} />
+          <Route path={publicPaths.unauthorized} element={<Unauthorized />} />
+          <Route path="*" element={<Navigate to={publicPaths.signIn} replace />} />
+        </> : <Route element={<PublicLayout />}>
           <Route index element={<LandingPage />} />
           <Route path={publicPaths.product} element={<ProductPage />} />
           <Route path={publicPaths.industries} element={<IndustriesPage />} />
@@ -159,7 +169,7 @@ function AppRoutes() {
             <Route key={id} path={path} element={<LegalDocumentPage document={legalDocuments[id]} />} />
           ))}
           <Route path="*" element={<NotFoundPage />} />
-        </Route>
+        </Route>}
         <Route element={<AuthLayout />}>
           <Route path={publicPaths.signIn} element={<LoginPage />} />
         </Route>
@@ -217,27 +227,33 @@ function OrganisationPreviewGuard({ children }) {
 }
 
 export default function App() {
+  const mobile = isInstalled() || import.meta.env.VITE_MOBILE_BUILD === 'true'
+  const [launching, setLaunching] = useState(isNative)
+  useEffect(() => { if (launching) setLaunching(false) }, [launching])
   if (import.meta.env.DEV && isPreviewHub) {
     return <Suspense fallback={null}><WebPreview hub /></Suspense>
   }
 
   return (
     <BrowserRouter basename={isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL}>
+      {launching && <SplashScreen />}
       <Routes>
-        <Route path={publicPaths.demo + '/*'} element={
+        {!mobile && <Route path={publicPaths.demo + '/*'} element={
           <Suspense fallback={
             <main className="workspace-shell grid min-h-dvh place-items-center bg-canvas text-body">
               <Spinner label="Opening the STOXA Interactive Demo" />
             </main>
           }><InteractiveDemo /></Suspense>
         } />
-        <Route path="/admin/*" element={
+        }
+        {!mobile && <Route path="/admin/*" element={
           <Suspense fallback={
             <main className="workspace-shell grid min-h-dvh place-items-center bg-canvas text-body">
               <Spinner label="Opening the STOXA Admin Portal" />
             </main>
           }><AdminPortal /></Suspense>
         } />
+        }
         <Route path="*" element={<LiveSite />} />
       </Routes>
     </BrowserRouter>
