@@ -1,7 +1,7 @@
 import cors from 'cors'
 import { env } from './env.js'
 
-const allowed = new Set([env.frontendOrigin])
+const allowed = new Set([env.frontendOrigin, ...(process.env.MOBILE_ALLOWED_ORIGINS ?? '').split(',').map(value => value.trim()).filter(Boolean)])
 
 export const corsMiddleware = cors({
   origin(origin, callback) {
@@ -16,7 +16,7 @@ export const corsMiddleware = cors({
   // credentials: 'include' on every authenticated call.
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Request-Id'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Request-Id', 'Authorization'],
   exposedHeaders: ['Retry-After', 'X-Request-Id', 'Date'],
   maxAge: 600,
 })
