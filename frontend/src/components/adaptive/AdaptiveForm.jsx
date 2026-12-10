@@ -1,1 +1,6 @@
-export default function AdaptiveForm({children,actions,onSubmit}){return <form onSubmit={onSubmit} className="space-y-4"><div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>{actions&&<div className="flex flex-col gap-2 sm:flex-row sm:justify-end">{actions}</div>}</form>}
+export default function AdaptiveForm({ children, actions, onSubmit, busy = false, columns = 2, className = '' }) {
+  return <form onSubmit={onSubmit} aria-busy={busy} className={'space-y-4 min-w-0 ' + className}>
+    <fieldset disabled={busy} className={'grid min-w-0 gap-4 ' + (columns === 2 ? 'md:grid-cols-2' : 'grid-cols-1')}>{children}</fieldset>
+    {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+  </form>
+}

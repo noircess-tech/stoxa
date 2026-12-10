@@ -1,2 +1,5 @@
-import {useEffect,useRef,useId} from 'react'
-export default function AdaptiveDialog({open,onClose,title,children,sheet=false}){const ref=useRef(null),id=useId();useEffect(()=>{const dialog=ref.current;if(open&&!dialog.open)dialog.showModal();else if(!open&&dialog.open)dialog.close()},[open]);return <dialog ref={ref} aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose()}} className={'fixed m-0 w-full max-w-none max-h-[90dvh] overflow-auto rounded-t-2xl border border-current/10 bg-canvas p-5 text-body backdrop:bg-black/60 bottom-0 top-auto '+(sheet?'':'md:inset-0 md:m-auto md:w-[min(36rem,90vw)] md:rounded-2xl')}><header className="mb-4 flex items-center justify-between gap-3"><h2 id={id} className="text-lg font-semibold">{title}</h2><button type="button" className="min-h-11 min-w-11" onClick={onClose} aria-label="Close">×</button></header>{children}</dialog>}
+import Modal from '../ui/Modal.jsx'
+export default function AdaptiveDialog({ open, onClose, title, children, sheet = false, initialFocusRef, className = '' }) {
+  return <Modal open={open} onClose={onClose} title={title} initialFocusRef={initialFocusRef}
+    presentation={sheet ? 'sheet' : 'adaptive'} className={'workspace-dialog ' + className}>{children}</Modal>
+}
