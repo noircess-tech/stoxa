@@ -14,7 +14,18 @@ public class StoxaSessionVaultPlugin: CAPPlugin, CAPBridgedPlugin {
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.noircess.stoxa.session", kSecAttrAccount as String: "organisation"]
     }
+    public override func load() {
+        // Keychain can survive uninstall. Never restore a previous installation.
+        let marker = "stoxa.session.installation.v1"
+        if !UserDefaults.standard.bool(forKey: marker) {
+            let status = SecItemDelete(query as CFDictionary)
+            if status == errSecSuccess || status == errSecItemNotFound {
+                UserDefaults.standard.set(true, forKey: marker)
+            }
+        }
+    }
     @objc func read(_ call: CAPPluginCall) {
+        guard UserDefaults.standard.bool(forKey: "stoxa.session.installation.v1") else { call.reject("Secure storage initialization failed"); return }
         var request = query
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -25,7 +36,7 @@ public class StoxaSessionVaultPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["token": token])
     }
     @objc func write(_ call: CAPPluginCall) {
-        guard let token = call.getString("token"), !token.isEmpty else { call.reject("Missing token"); return }
+        guard UserDefaults.standard.bool(forKey: "stoxa.session.installation.v1"), let token = call.getString("token"), token.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil else { call.reject("Missing token"); return }
         let data = Data(token.utf8)
         var status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {

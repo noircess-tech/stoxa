@@ -33,7 +33,7 @@ public class StoxaSessionVaultPlugin extends Plugin {
     @PluginMethod public synchronized void write(PluginCall call) {
         try {
             String token = call.getString("token");
-            if (token == null || token.isEmpty()) { call.reject("Missing token"); return; }
+            if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) { call.reject("Missing token"); return; }
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, key(true));
             String iv = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP);
