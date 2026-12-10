@@ -2,6 +2,10 @@ import { prisma } from '../src/config/database.js'
 import { storageEnabled, storePhoto, readPhoto, discardPhoto, queuePhotoCleanup } from '../src/modules/storage/profile-objects.js'
 import { createHash } from 'node:crypto'
 const apply = process.argv.includes('--apply')
+if (apply && (!process.argv.includes('--r2-verified') || ((process.env.R2_PRIVATE_BUCKET==='stoxa-private'||process.env.VERCEL_ENV==='production'||process.env.NODE_ENV==='production')&&!process.argv.includes('--confirm-production')))) {
+ console.error('Migration requires successful R2 verification, --r2-verified and explicit --confirm-production for production. Dry run is the default.')
+ process.exit(1)
+}
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 async function migrate(model, bytesField, keyField, category) {
  let cursor, migrated=0, skipped=0
