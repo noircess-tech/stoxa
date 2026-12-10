@@ -16,6 +16,10 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --prefix frontend
+      - name: Apply compatible frontend security fixes
+        run: npm audit fix --prefix frontend --package-lock-only --ignore-scripts
+        continue-on-error: true
+      - run: npm ci --prefix frontend
       - run: npm install --prefix backend
       - run: npm ci
       - run: npm run build --prefix frontend
