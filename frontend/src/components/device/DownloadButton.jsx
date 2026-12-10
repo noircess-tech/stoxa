@@ -1,4 +1,26 @@
-import {useState} from 'react'
-import {saveTemporaryFile} from '../../mobile/native/files.js'
-import {shareContent} from '../../mobile/native/sharing.js'
-export default function DownloadButton({getFile,filename}){const [busy,setBusy]=useState(false),[error,setError]=useState('');return <div><button type="button" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{const file=await saveTemporaryFile(await getFile(),filename);if(file)await shareContent({title:filename,files:[file.uri]})}catch(e){setError(e.message)}finally{setBusy(false)}}}>Download</button>{error&&<p role="alert">{error}</p>}</div>}
+import { useRef, useState } from 'react'
+import { saveTemporaryFile } from '../../mobile/native/files.js'
+import { shareContent } from '../../mobile/native/sharing.js'
+
+export default function DownloadButton({ getFile, filename }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const pending = useRef(false)
+  async function download() {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError('')
+    let file
+    try {
+      file = await saveTemporaryFile(await getFile(), filename)
+      if (file) await shareContent({ title: filename, files: [file.uri] })
+    } catch (cause) {
+      if (cause?.name !== 'AbortError') setError(cause?.message || 'Download failed. Try again.')
+    } finally {
+      if (file) await file.remove().catch(() => {})
+      pending.current = false
+      setBusy(false)
+    }
+  }
+  return <div><button type="button" disabled={busy} onClick={download} className="workspace-button-secondary min-h-11 rounded-control border px-4">{busy ? 'Preparing file…' : 'Download'}</button>{error && <p role="alert">{error}</p>}</div>
+}
