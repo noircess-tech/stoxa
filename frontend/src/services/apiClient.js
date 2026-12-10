@@ -15,7 +15,11 @@ export async function authenticatedFetch(path, options = {}) {
   if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) throw new Error('Native API requires an HTTPS origin.')
   const headers = new Headers(options.headers)
   headers.delete('Authorization')
-  const token = await readNativeToken()
+  const epoch = sessionEpoch()
+  const anonymous = ['/api/auth/organisation/login', '/api/auth/organisation/signup', '/api/auth/organisation/email-verification/verify', '/api/auth/organisation/email-verification/resend'].includes(path) || path.startsWith('/api/auth/organisation/password-reset/')
+  const token = anonymous ? null : await readNativeToken()
+  options.signal?.throwIfAborted()
+  if (epoch !== sessionEpoch()) throw new Error('Session changed before request.')
   if (token) headers.set('Authorization', 'Bearer ' + token)
   return fetch(origin.origin + path, { ...options, headers, credentials: 'omit', redirect: 'error' })
 }

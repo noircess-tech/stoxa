@@ -42,10 +42,11 @@ export async function refreshOwnerSession(csrfToken, signal) {
 }
 
 export async function signOutOwner(csrfToken, signal) {
+  const epoch = sessionEpoch()
   const message = 'We couldn’t sign you out. Try again.'
   const response = await sessionRequest(() => postJson(`${authPath}/logout`, {}, { csrfToken, signal }), message)
   if (response.status !== 204 && response.status !== 401) throw new Error(message)
-  if (isNative) await clearNativeToken()
+  if (isNative && epoch === sessionEpoch()) await clearNativeToken()
 }
 
 export async function listOwnerSessions(signal) {

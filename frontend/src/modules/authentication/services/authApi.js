@@ -137,6 +137,7 @@ export async function signInOwner({
   password,
   signInAsAdmin = false,
 }) {
+  const epoch = sessionEpoch()
   const unavailable =
     'Sign-in is temporarily unavailable. Please try again later.'
 
@@ -193,6 +194,7 @@ export async function signInOwner({
   if (signInAsAdmin && session.accessMode !== 'ADMIN_PREVIEW') {
     throw new Error(unavailable)
   }
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during sign-in.')
   if (isNative) await saveNativeToken(result.body.sessionToken)
   return session
 }
@@ -505,6 +507,7 @@ export function resendOwnerCode(challengeId) {
  * Verify organisation account email.
  */
 export async function verifyOwnerEmail(challengeId, code) {
+  const epoch = sessionEpoch()
   const unavailableMessage =
     'We couldn’t verify your email. Please try again.'
 
@@ -531,6 +534,7 @@ export async function verifyOwnerEmail(challengeId, code) {
     throw new Error(unavailableMessage)
   }
 
+  if (epoch !== sessionEpoch()) throw new Error('Session changed during verification.')
   if (isNative) await saveNativeToken(result.sessionToken)
   return {
     csrfToken: result.csrfToken,
