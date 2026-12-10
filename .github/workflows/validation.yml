@@ -19,6 +19,14 @@ jobs:
       - run: npm install --prefix backend
       - run: npm ci
       - run: npm run build --prefix frontend
+      - name: Preserve regenerated dependency locks
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regenerated-lockfiles
+          path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+          retention-days: 3
       - name: Check regenerated dependency locks
         run: git diff --exit-code -- frontend/package-lock.json backend/package-lock.json
       - run: npm audit --prefix frontend --audit-level=high
