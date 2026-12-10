@@ -751,3 +751,8 @@ model EmailChangeChallenge {
  attempts Int @default(0)
  account Account @relation(fields:[accountId], references:[id], onDelete:Cascade)
 }
+
+model LegacyAdminIdentifier {
+  legacyId String @id
+  adminId String @unique
+}

@@ -1,3 +1,4 @@
+import { storePhoto, readPhoto, discardPhoto } from '../storage/profile-objects.js'
 import { requestEmailChange, confirmEmailChange } from '../authentication/email-change.js'
 import { Router } from 'express'
 import multer from 'multer'
@@ -54,32 +55,41 @@ platformRoutes.post('/account/profile-photo', platformPermission('account:photo'
     if (!['jpeg','png','webp'].includes(meta.format) || (meta.pages ?? 1) !== 1) throw new Error('Unsupported image')
     photo = await image.rotate().resize(512,512,{fit:'inside',withoutEnlargement:true}).webp({quality:80}).toBuffer()
   } catch { throw badRequest('INVALID_PHOTO','This file is not a supported image.') }
-  const account = await locked(async tx => {
+  const accountId = req.platform.assignment.accountId
+  const photoObjectKey = await storePhoto(accountId,'admin-profile',photo)
+  let previous, account
+  try { account = await locked(async tx => {
     const a = await requireCurrent(tx,req.platform.assignment)
-    const row = await tx.platformRoleAssignment.update({where:{accountId:a.accountId},data:{photo,photoType:'image/webp',profilePhotoUrl:'/api/platform/account/profile-photo'}})
+    previous = a.photoObjectKey
+    const row = await tx.platformRoleAssignment.update({where:{accountId:a.accountId},data:{photo:photoObjectKey ? null : photo,photoObjectKey,photoType:'image/webp',profilePhotoUrl:'/api/platform/account/profile-photo'}})
     await platformAudit(tx,a,'PLATFORM_PROFILE_PHOTO_UPDATED')
     return accountView(a.account,row)
-  })
+  }) } catch(error) { await discardPhoto(photoObjectKey,accountId,'admin-profile'); throw error }
+  await discardPhoto(previous,accountId,'admin-profile')
   res.json({account})
 }))
 platformRoutes.post('/account/profile-photo/remove', platformPermission('account:photo'), asyncHandler(async (req, res) => {
+  let previous
   const account = await locked(async tx => {
     const assignment = await requireCurrent(tx, req.platform.assignment)
-    if (!assignment.photo && !assignment.profilePhotoUrl) return accountView(assignment.account, assignment)
+    previous = assignment.photoObjectKey
+    if (!assignment.photo && !assignment.photoObjectKey && !assignment.profilePhotoUrl) return accountView(assignment.account, assignment)
     const updated = await tx.platformRoleAssignment.update({
       where: { accountId: assignment.accountId },
-      data: { photo: null, photoType: null, profilePhotoUrl: null },
+      data: { photo: null, photoObjectKey: null, photoType: null, profilePhotoUrl: null },
     })
     await platformAudit(tx, assignment, 'PLATFORM_PROFILE_PHOTO_REMOVED')
     return accountView(assignment.account, updated)
   })
+  await discardPhoto(previous,req.platform.assignment.accountId,'admin-profile')
   res.json({ account })
 }))
-platformRoutes.get('/account/profile-photo', platformPermission('account:read'), (req,res) => {
+platformRoutes.get('/account/profile-photo', platformPermission('account:read'), asyncHandler(async (req,res) => {
   const a = req.platform.assignment
-  if (!a.photo) throw notFound()
-  res.set('Content-Type','image/webp').set('X-Content-Type-Options','nosniff').send(Buffer.from(a.photo))
-})
+  const photo = await readPhoto(a.photoObjectKey,a.accountId,'admin-profile',a.photo)
+  if (!photo) throw notFound()
+  res.set('Cache-Control','private, no-store').set('Content-Type','image/webp').set('X-Content-Type-Options','nosniff').send(photo)
+}))
 platformRoutes.use('/administrators',platformPermission('administrators:read'))
 platformRoutes.get('/administrators',asyncHandler(async (req,res) => res.json({administrators:(await prisma.platformRoleAssignment.findMany({include:{account:true},orderBy:{createdAt:'asc'},take:500})).map(directoryView)})))
 platformRoutes.get('/administrators/:adminId',asyncHandler(async (req,res) => {
