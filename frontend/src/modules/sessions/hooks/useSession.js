@@ -1,3 +1,4 @@
+import { sessionEpoch } from '../services/sessionEvents.js'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../../context/AuthContext.jsx'
 import { getOwnerSession } from '../../authentication/services/authApi.js'
@@ -11,18 +12,27 @@ export function useSession(enabled) {
   useEffect(() => {
     if (!checking) return
     const controller = new AbortController()
+    const epoch = sessionEpoch()
     getOwnerSession(controller.signal).then(
       ({ session, signedOut }) => {
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || epoch !== sessionEpoch()) return
         if (session) restoreSignIn(session)
         setResult({ attempt, signedOut })
       },
       () => {
-        if (!controller.signal.aborted) setResult({ attempt, error: 'We couldn’t restore your session. Try again.' })
+        if (!controller.signal.aborted && epoch === sessionEpoch()) setResult({ attempt, error: 'We couldn’t restore your session. Try again.' })
       },
     )
     return () => controller.abort()
   }, [attempt, checking, restoreSignIn])
+
+  useEffect(() => {
+    if (!enabled || account || signedOut || !result?.error) return
+    const retry = () => setAttempt(previous => previous + 1)
+    window.addEventListener('online', retry)
+    window.addEventListener('stoxa:foreground', retry)
+    return () => { window.removeEventListener('online', retry); window.removeEventListener('stoxa:foreground', retry) }
+  }, [enabled, account, signedOut, result?.error])
 
   const current = enabled && !account && result?.attempt === attempt ? result : null
   return {

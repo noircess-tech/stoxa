@@ -35,8 +35,11 @@ export function useSessionRefresh(enabled, onExpire) {
   useEffect(() => {
     if (!active || pending) return
     const epoch = sessionEpoch()
-    const expiry = window.setTimeout(() => onExpire(epoch), Math.max(0, sessionExpiresAt - Date.now()))
-    return () => window.clearTimeout(expiry)
+    const check = () => { if (epoch === sessionEpoch() && Date.now() >= sessionExpiresAt) onExpire(epoch) }
+    const expiry = window.setTimeout(check, Math.max(0, sessionExpiresAt - Date.now()))
+    window.addEventListener('stoxa:foreground', check)
+    window.addEventListener('visibilitychange', check)
+    return () => { window.clearTimeout(expiry); window.removeEventListener('stoxa:foreground', check); window.removeEventListener('visibilitychange', check) }
   }, [active, onExpire, pending, sessionExpiresAt])
 
   async function renew() {
