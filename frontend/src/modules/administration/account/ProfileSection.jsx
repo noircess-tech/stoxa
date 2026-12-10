@@ -1,3 +1,4 @@
+import EmailChangeEditor from './EmailChangeEditor.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { AtSign, BriefcaseBusiness, Camera, ChevronRight, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react'
 import { adminRoleLabels } from '../../../constants/roles.js'
@@ -135,10 +136,7 @@ export default function ProfileSection({ profile, adminId, role, csrfToken, serv
         <h3 id="admin-profile-edit-title" className="text-lg font-semibold text-heading">{({ name: 'Edit full name', username: 'Change username', photo: 'Profile picture', jobTitle: 'Edit job title', email: 'Change email address', phoneNumber: 'Edit phone number' })[editor]}</h3>
         <button type="button" onClick={() => { if (!pending) setEditor(null) }} disabled={pending} className="min-h-11 rounded-lg px-3 text-sm font-medium text-heading hover:bg-(--workspace-hover)">Close</button>
       </div>
-      {editor === 'email' ? <div className="mt-4 space-y-3 text-sm text-body">
-        <p>Your current address is <span className="font-medium text-heading">{profile.email}</span>. {verification}.</p>
-        <p>Changing it requires identity verification and a code sent to the new address. Secure email changes are not available yet.</p>
-      </div> : editor === 'photo' ? <><ProfilePhotoEditor currentUrl={photoUrl} initials={[profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()}
+      {editor === 'email' ? <EmailChangeEditor email={profile.email} csrfToken={csrfToken} ready={serviceReady} organisationProfile={organisationProfile} /> : editor === 'photo' ? <><ProfilePhotoEditor currentUrl={photoUrl} initials={[profile.firstName?.[0], profile.lastName?.[0]].filter(Boolean).join('').toUpperCase()}
         disabled={!serviceReady || !photoReady || pending} pending={pending} onUpload={uploadPhoto} onError={setError}
         removable={Boolean(removePhotoRequest)} />
         {photoUrl && removePhotoRequest && <div className="mt-4 space-y-3">
