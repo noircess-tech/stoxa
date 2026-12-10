@@ -50,13 +50,13 @@ test('expanded plans with unreleased modules are blocked in the catalogue and pl
   await expect(page.getByRole('button', { name: 'Continue to billing' })).toBeDisabled()
 })
 
-test('revised pricing shows KES 50 verification and updates the configuration on mobile', async ({ page }) => {
+test('revised pricing keeps unapproved trial charges hidden and updates the configuration on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/preview/site/pricing')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pricing')
   const plans = page.locator('#subscription-plans')
   await expect(plans.getByRole('article')).toHaveCount(4)
-  await expect(plans.getByText(/KES 50 payment-method verification charge/)).toBeVisible()
+  await expect(plans.getByText(/KES 50 payment-method verification charge/)).toHaveCount(0)
   const billing = page.getByRole('group', { name: 'Plan billing cycle' })
   await billing.getByRole('button', { name: /^Annual/ }).click()
   await expect(plans.getByText('KES 28,790.40', { exact: true })).toBeVisible()
