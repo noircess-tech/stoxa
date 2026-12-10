@@ -1,4 +1,5 @@
 import { isEmail, maximumPasswordLength } from './auth.validation.js'
+import { sendEmailChangeNotice } from '../../integrations/email/resend.client.js'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../../config/database.js'
 import { verifyPassword } from '../../utils/password.js'
@@ -30,6 +31,8 @@ export const requestEmailChange = asyncHandler(async (req,res) => {
   await prisma.$transaction(async tx => {
     const account = await current(tx,id,req.body?.currentPassword)
     if (account.email === email || await tx.account.findUnique({where:{email}})) throw conflict('EMAIL_UNAVAILABLE','Choose a different email address.')
+    const previous = await tx.emailChangeChallenge.findUnique({where:{accountId:id.accountId}})
+    if (previous && previous.expiresAt.getTime() - 9*60*1000 > Date.now()) throw conflict('RESEND_COOLDOWN','Wait 60 seconds before requesting another code.')
     await tx.emailChangeChallenge.deleteMany({where:{accountId:id.accountId}})
     await tx.emailChangeChallenge.create({data:{id:challengeId,accountId:id.accountId,sessionId:id.sessionId,oldEmail:account.email,newEmail:email,verifier:codeVerifier(code,challengeId),expiresAt}})
   })
@@ -63,12 +66,13 @@ export const confirmEmailChange = asyncHandler(async (req,res) => {
       await tx.authChallenge.updateMany({where:{accountId:account.id,consumedAt:null,invalidatedAt:null},data:{invalidatedAt:now}})
       await tx.platformChallenge.updateMany({where:{accountId:account.id,consumedAt:null},data:{consumedAt:now}})
       await tx.auditEvent.create({data:{portal:id.admin?'PLATFORM':'ORGANISATION',actorAccountId:account.id,action:'ACCOUNT_EMAIL_CHANGED'}})
-      return true
+      return {oldEmail:row.oldEmail}
     })
   } catch(error) {
     if(error.code === 'P2002') throw conflict('EMAIL_UNAVAILABLE','Choose a different email address.')
     throw error
   }
   if (!result) throw badRequest('INVALID_CODE','Code is invalid or expired. Request a new code.')
+  try { await sendEmailChangeNotice({to:result.oldEmail}) } catch { console.warn('Account email change notification delivery failed') }
   res.json({reauthenticationRequired:true})
 })

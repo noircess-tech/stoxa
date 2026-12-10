@@ -176,3 +176,7 @@ async function sendEmail({ to, subject, text, html, template }) {
   const body = await response.json().catch(() => null)
   return { id: typeof body?.id === 'string' ? body.id : null }
 }
+
+export function sendEmailChangeNotice({to}) {
+ return sendEmail({to,subject:'Your STOXA account email was changed',text:'Your STOXA account email address has changed and existing sessions have been signed out. If you did not make this change, contact STOXA support immediately.',html:'<p>Your STOXA account email address has changed and existing sessions have been signed out.</p><p>If you did not make this change, contact STOXA support immediately.</p>'})
+}
