@@ -1,4 +1,4 @@
-import { isInstalled } from './mobile/platform.js'
+import { isMobileExperience } from './mobile/platform.js'
 import MobileLifecycle from './mobile/native/MobileLifecycle.jsx'
 import './mobile/mobile.css'
 import WelcomeScreen from './mobile/screens/WelcomeScreen.jsx'
@@ -145,7 +145,7 @@ function RegistrationStep({ page }) {
 }
 
 function AppRoutes() {
-  const mobile = isInstalled() || import.meta.env.VITE_MOBILE_BUILD === 'true'
+  const mobile = isMobileExperience()
   return (
     <Routes>
       {isOnboardingPreview && !isSitePreview ? (
@@ -228,7 +228,7 @@ function OrganisationPreviewGuard({ children }) {
 }
 
 export default function App() {
-  const mobile = isInstalled() || import.meta.env.VITE_MOBILE_BUILD === 'true'
+  const mobile = isMobileExperience()
   
   if (import.meta.env.DEV && isPreviewHub) {
     return <Suspense fallback={null}><WebPreview hub /></Suspense>

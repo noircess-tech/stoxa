@@ -2,7 +2,7 @@ name: Build and dependency validation
 on:
   pull_request:
   push:
-    branches: [feature/mobile-foundation]
+    branches: [feature/mobile-foundation, feature/mobile-onboarding-ui]
 permissions:
   contents: read
 jobs:

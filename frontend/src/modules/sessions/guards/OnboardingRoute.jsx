@@ -1,6 +1,6 @@
 import { getOwnerSession } from '../../authentication/services/authApi.js'
 import { sessionEpoch } from '../services/sessionEvents.js'
-import { isNative, isInstalled } from '../../../mobile/platform.js'
+import { isNative, isMobileExperience } from '../../../mobile/platform.js'
 import SplashScreen from '../../../mobile/screens/SplashScreen.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { matchPath, Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -62,7 +62,8 @@ function resumeDestination(path, returnTo) {
   }
 }
 
-function ResumeStatus({ error, onRetry, onSignIn }) {
+function ResumeStatus({ error, onRetry, onSignIn, restoring = false }) {
+  if (isMobileExperience()) return <SplashScreen restoring={restoring} error={error} onRetry={onRetry} onSignIn={onSignIn} />
   return (
     <main className="public-background grid min-h-dvh place-items-center px-4 py-8">
       <Card className="w-full max-w-lg space-y-4">
@@ -116,7 +117,7 @@ function ResumeOnboarding({ onSignIn, returnTo }) {
 
   const error = failure?.attempt === attempt ? failure.error : null
   if (error?.status === 403) return <Navigate to={publicPaths.unauthorized} replace />
-  return <ResumeStatus error={error?.status === 401 ? 'Your session expired. Sign in to continue.' : error?.message}
+  return <ResumeStatus restoring error={error?.status === 401 ? 'Your session expired. Sign in to continue.' : error?.message}
     onRetry={error?.status === 401 ? undefined : () => setAttempt(previous => previous + 1)} onSignIn={onSignIn} />
 }
 
@@ -125,7 +126,7 @@ export default function OnboardingRoute({ children }) {
   const { pathname } = location
   const navigate = useNavigate()
   const { state, clearSignIn, finishResume } = useAuth()
-  const welcomePage = isInstalled() && (pathname === '/' || pathname === '/welcome')
+  const welcomePage = isMobileExperience() && (pathname === '/' || pathname === '/welcome')
   const signInPage = pathname === publicPaths.signIn || welcomePage
   const protectedPage = protectedPaths.some(path => matchPath(path, pathname))
   const registrationReview = isRegistrationEntry(pathname) && location.state?.registrationReview === true
@@ -170,7 +171,7 @@ export default function OnboardingRoute({ children }) {
 
   const returnToSignIn = () => goToSignIn(false)
 
-  if (session.checking) return isNative ? <SplashScreen /> : <ResumeStatus />
+  if (session.checking) return <ResumeStatus />
   const isAdminPreview = state.signInSession?.accessMode === 'ADMIN_PREVIEW'
   if (enabled && isAdminPreview) {
     const requestedWorkspace = typeof returnTo?.pathname === 'string' && matchPath(workspaceDirectRoutes, returnTo.pathname)
