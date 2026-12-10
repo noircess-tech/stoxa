@@ -1,4 +1,4 @@
-import { storePhoto, readPhoto, discardPhoto } from '../storage/profile-objects.js'
+import { storePhoto, readPhoto, discardPhoto, queuePhotoCleanup } from '../storage/profile-objects.js'
 import { requestEmailChange, confirmEmailChange } from '../authentication/email-change.js'
 import { Router } from 'express'
 import multer from 'multer'
@@ -64,7 +64,7 @@ platformRoutes.post('/account/profile-photo', platformPermission('account:photo'
     const row = await tx.platformRoleAssignment.update({where:{accountId:a.accountId},data:{photo:photoObjectKey ? null : photo,photoObjectKey,photoType:'image/webp',profilePhotoUrl:'/api/platform/account/profile-photo'}})
     await platformAudit(tx,a,'PLATFORM_PROFILE_PHOTO_UPDATED')
     return accountView(a.account,row)
-  }) } catch(error) { await discardPhoto(photoObjectKey,accountId,'admin-profile'); throw error }
+  }) } catch(error) { await queuePhotoCleanup(photoObjectKey,accountId,'admin-profile'); throw error }
   await discardPhoto(previous,accountId,'admin-profile')
   res.json({account})
 }))

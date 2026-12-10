@@ -20,11 +20,18 @@ export async function readPhoto(key,accountId,category,legacy) {
  if (object.ContentLength>2*1024*1024) throw new Error('Profile photo exceeds size limit')
  return Buffer.from(await object.Body.transformToByteArray())
 }
+// On an ambiguous database commit, never delete the newly uploaded object
+// immediately. The retry worker checks committed references before deletion.
+export async function queuePhotoCleanup(key,accountId,category) {
+ if (!key) return
+ assertPhotoKey(key,accountId,category)
+ try {
+  const { prisma } = await import('../../config/database.js')
+  await prisma.storageCleanupJob.upsert({where:{objectKey:key},create:{objectKey:key,accountId,category,nextAttemptAt:new Date(Date.now()+60000)},update:{}})
+ } catch { console.warn('Profile object cleanup could not be queued') }
+}
 export async function discardPhoto(key,accountId,category) {
  if (!key) return
  assertPhotoKey(key,accountId,category)
- try { await deletePrivateObject(key) } catch {
-  try { const { prisma } = await import('../../config/database.js'); await prisma.storageCleanupJob.upsert({where:{objectKey:key},create:{objectKey:key,accountId,category},update:{}}) }
-  catch { console.warn('Profile object cleanup could not be queued') }
- }
+ try { await deletePrivateObject(key) } catch { await queuePhotoCleanup(key,accountId,category) }
 }

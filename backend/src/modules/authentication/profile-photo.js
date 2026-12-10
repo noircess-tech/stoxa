@@ -1,4 +1,4 @@
-import { storePhoto, readPhoto, discardPhoto } from '../storage/profile-objects.js'
+import { storePhoto, readPhoto, discardPhoto, queuePhotoCleanup } from '../storage/profile-objects.js'
 import { randomUUID } from 'node:crypto'
 import multer from 'multer'
 import sharp from 'sharp'
@@ -55,7 +55,7 @@ export const uploadProfilePhoto = asyncHandler(async (request, response) => {
     const data = {image:objectKey ? null : image,objectKey}
     await tx.accountProfilePhoto.upsert({ where: { accountId }, create: { accountId, ...data }, update: data })
     await tx.auditEvent.create({ data: { portal: 'ORGANISATION', actorAccountId: accountId, action: 'ORGANISATION_PROFILE_PHOTO_UPDATED' } })
-  }) } catch(error) { await discardPhoto(objectKey,accountId,'profile'); throw error }
+  }) } catch(error) { await queuePhotoCleanup(objectKey,accountId,'profile'); throw error }
   await discardPhoto(previous?.objectKey,accountId,'profile')
   response.set('Cache-Control', 'no-store').json({ account: { profilePhotoUrl } })
 })
