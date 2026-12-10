@@ -86,3 +86,29 @@ test('a session service outage displays a retry state rather than treating the u
   await page.getByRole('button',{name:'Try again',exact:true}).click()
   await expect(page).toHaveURL('/organisations/'+organisationId+'/dashboard')
 })
+
+test('installed mobile shows branded HTML launch before React loads',async({page})=>{
+  await installedApp(page)
+  await mockCheckout(page,{signedOut:true})
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  await page.route('**/src/main.jsx',async route=>{await gate;await route.continue()})
+  try {
+    await page.goto('/welcome',{waitUntil:'commit'})
+    const launch=page.locator('#stoxa-first-launch')
+    await expect(launch).toBeVisible()
+    await expect(launch.getByText('Powered by NOIRCESS',{exact:true})).toBeVisible()
+  } finally { release() }
+  await expect(page.locator('#stoxa-first-launch')).toHaveCount(0)
+  await expect(page.locator('.stoxa-welcome')).toBeVisible()
+})
+test('public browser does not show installed launch artwork before React loads',async({page})=>{
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  await page.route('**/src/main.jsx',async route=>{await gate;await route.continue()})
+  try {
+    await page.goto('/',{waitUntil:'commit'})
+    await expect(page.locator('#stoxa-first-launch')).toBeHidden()
+  } finally { release() }
+  await expect(page.locator('#stoxa-first-launch')).toHaveCount(0)
+})

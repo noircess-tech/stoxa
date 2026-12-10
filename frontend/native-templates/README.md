@@ -36,3 +36,5 @@ The generated Android and iOS launch assets use the existing app icon, STOXA wor
 
 ## Launcher icon
 The menu and home-screen artwork is sourced from `frontend/public/images/branding/stoxa-launcher-icon.svg`. Its white symbol uses the original vector paths, with a new violet gradient and light accents. Android's adaptive foreground and background are generated independently at each density; iOS receives an opaque 1024px icon; the Vite build emits the PWA icons and a safe-area maskable version. The existing in-app logo and legacy Expo prototype assets are not replaced. Rebuild native packages to refresh launcher resources. An installed PWA may need a manifest refresh or reinstall depending on the browser.
+
+The installed app also renders a branded first-paint HTML launch screen before React starts, without waiting on network session restoration. The OS or browser can still display its own mandatory icon-only system screen first; the PWA cannot replace Android's browser-managed launch view. Manifest icon URLs are versioned to help browsers refresh cached launcher artwork. Remove and reinstall the PWA if its launcher metadata remains stale.
