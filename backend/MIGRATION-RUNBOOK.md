@@ -20,7 +20,7 @@ node scripts/migration-preflight.mjs
 Expected: no pending, failed, modified or unknown migrations. Compare stable record counts/identities with the preflight. Keep the database backed up and the old binary data intact. Do not deploy the old profile-writing code after switching to R2 references: it cannot manage those references. Roll forward using the compatible backend or use a reviewed recovery procedure.
 
 ## R2 data migration
-Only after the compatible backend is live and the existing production credentials are securely injected:
+Only after the compatible backend is live and the existing production credentials are securely injected (`R2_PRIVATE_BUCKET=stoxa`):
 ```sh
 node scripts/check-r2-connection.mjs --verify --confirm-production
 node scripts/migrate-profile-photos-r2.mjs

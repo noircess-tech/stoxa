@@ -4,7 +4,7 @@ import { storageEnabled } from '../src/modules/storage/profile-objects.js'
 import { verifyR2Connection } from '../src/modules/storage/r2-diagnostic.js'
 import { migrateProfilePhotos, verifyMigratedPhotos } from '../src/modules/storage/profile-migration.js'
 const apply=process.argv.includes('--apply'), verify=process.argv.includes('--verify-only')
-const production=process.env.R2_PRIVATE_BUCKET==='stoxa-private'||process.env.VERCEL_ENV==='production'||process.env.NODE_ENV==='production'
+const production=process.env.R2_PRIVATE_BUCKET!=='stoxa-private-preview'||process.env.VERCEL_ENV==='production'||process.env.NODE_ENV==='production'
 try {
  if(apply&&verify)throw new Error('Choose migration or verification, not both.')
  if((apply||verify)&&production&&!process.argv.includes('--confirm-production'))throw new Error('Explicit --confirm-production is required.')
