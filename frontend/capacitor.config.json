@@ -1,0 +1,11 @@
+{
+  "appId": "com.noircess.stoxa",
+  "appName": "STOXA",
+  "webDir": "dist-mobile",
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#190735"
+    }
+  }
+}
