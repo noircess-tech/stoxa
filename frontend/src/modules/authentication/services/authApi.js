@@ -1,3 +1,4 @@
+import { sessionEpoch, notifySessionExpired } from '../../sessions/services/sessionEvents.js'
 import { isNative } from '../../../mobile/platform.js'
 import { saveNativeToken, clearNativeToken } from '../../../mobile/native/sessionStorage.js'
 import { authenticatedFetch } from '../../../services/apiClient.js'
@@ -453,6 +454,7 @@ function readSignedInAccount(result, unavailable, offset) {
  * Restore an existing organisation or administrator session.
  */
 export async function getOwnerSession(signal) {
+  const epoch = sessionEpoch()
   const response = await getJson(
     ownerAuth + '/session',
     {
@@ -462,7 +464,7 @@ export async function getOwnerSession(signal) {
   )
 
   if (response.status === 401) {
-    if (isNative && !signal?.aborted) await clearNativeToken()
+    if (isNative && !signal?.aborted && epoch === sessionEpoch()) await clearNativeToken()
     return { signedOut: true }
   }
 
@@ -879,12 +881,14 @@ async function readPhotoResponse(response, removing = false) {
 }
 
 export async function uploadOwnerProfilePhoto(file, csrfToken) {
+  const epoch = sessionEpoch()
   const body = new FormData()
   body.set('photo', file)
   const response = await authenticatedFetch(ownerAuth + '/profile-photo', {
     method: 'POST', credentials: 'include', headers: { 'X-CSRF-Token': csrfToken },
     body, signal: AbortSignal.timeout(15000),
   })
+  if (response.status === 401) notifySessionExpired(epoch)
   return readPhotoResponse(response)
 }
 

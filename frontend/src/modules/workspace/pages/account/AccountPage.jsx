@@ -1,3 +1,4 @@
+import { useProtectedImage } from '../../../../mobile/native/useProtectedImage.js'
 import { useContext, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -97,7 +98,8 @@ function MobileAccount() {
   const organisation = workspace.organisation
   const organisationName = membership.organisation || organisation.name
   const organisationLogo = organisation.logoUrl || (workspace.branding?.enabled ? workspace.branding.logoUrl : null)
-  const profilePhoto = demo ? account?.photoUrl || account?.avatarUrl : adminPhotoSource(account)
+  const protectedPhoto = useProtectedImage(account?.profilePhotoUrl, account?.publicId || account?.email)
+  const profilePhoto = demo ? account?.photoUrl || account?.avatarUrl : protectedPhoto && (protectedPhoto.startsWith('blob:') ? protectedPhoto : adminPhotoSource(account))
   const membershipId = !demo && auth.signInSession?.organisationId === organisation.id
     ? auth.signInSession.membershipPublicId : null
   const canViewOrganisation = useApplicationAccess().some(app => app.id === 'organisation' && app.canOpen)

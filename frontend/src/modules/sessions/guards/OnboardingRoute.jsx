@@ -164,7 +164,8 @@ export default function OnboardingRoute({ children }) {
       }).catch(() => {})
     }
     window.addEventListener('stoxa:foreground', validate)
-    return () => { controller?.abort(); window.removeEventListener('stoxa:foreground', validate) }
+    window.addEventListener('online', validate)
+    return () => { controller?.abort(); window.removeEventListener('stoxa:foreground', validate); window.removeEventListener('online', validate) }
   }, [state.csrfToken, expireSession])
 
   const returnToSignIn = () => goToSignIn(false)

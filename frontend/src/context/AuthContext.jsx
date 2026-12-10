@@ -1,5 +1,5 @@
 import { clearNativeToken } from '../mobile/native/sessionStorage.js'
-import { createContext, useCallback, useContext, useState } from 'react'
+import { createContext, useCallback, useContext, useState, useRef } from 'react'
 import { createOwnerAccount, resendOwnerCode, saveOwnerProfile, signInOwner, verifyOwnerEmail, uploadOwnerProfilePhoto, removeOwnerProfilePhoto } from '../modules/authentication/services/authApi.js'
 import { advanceSessionEpoch, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
 
@@ -22,6 +22,7 @@ export function useAuth() {
 
 export function AuthProvider({ children }) {
   const [state, setState] = useState(initialAuth)
+  const signingIn = useRef(false)
   const restoreSignIn = useCallback(session => {
     advanceSessionEpoch()
     setState(current => current.account ? current : authenticatedState(session))
@@ -69,6 +70,8 @@ export function AuthProvider({ children }) {
   }
 
   async function signIn(values) {
+    if (signingIn.current) return { form: 'Sign-in is already in progress.' }
+    signingIn.current = true
     try {
       const session = await signInOwner(values)
       if (session.nextStep === 'CONFIRM_ADMIN_ACCESS') {
@@ -79,7 +82,7 @@ export function AuthProvider({ children }) {
       return {}
     } catch (error) {
       return { form: error.message }
-    }
+    } finally { signingIn.current = false }
   }
 
   async function verifyEmail(code) {
