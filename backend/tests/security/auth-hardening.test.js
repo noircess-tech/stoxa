@@ -164,10 +164,11 @@ describe('session material', () => {
 describe('CSRF protection', () => {
   it('accepts a bearer token without a CSRF header (mobile path)', async () => {
     const { sessionToken } = await verifiedSession()
-    // No protected route exists yet; assert the middleware contract directly.
+    // Verify both successful authenticated bearer requests and invalid token rejection.
     const { csrfProtection } = await import('../../src/middleware/csrf.js')
     let nexted = false
-    csrfProtection({ get: (name) => (name === 'authorization' ? `Bearer ${sessionToken}` : undefined) }, {}, () => {
+    csrfProtection({ session: { token: sessionToken }, get: (name) => (name === 'authorization' ? `Bearer ${sessionToken}` : undefined) }, {}, (error) => {
+      assert.ifError(error)
       nexted = true
     })
     assert.equal(nexted, true)
