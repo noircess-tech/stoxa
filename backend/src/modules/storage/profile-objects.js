@@ -1,5 +1,4 @@
-import { prisma } from '../../config/database.js'
-import { accountObjectKey } from './storage.keys.js'
+import { accountObjectKey, assertPhotoKey } from './storage.keys.js'
 import { putPrivateObject, getPrivateObject, deletePrivateObject } from './r2.provider.js'
 export function storageEnabled() {
  const keys=['R2_ACCOUNT_ID','R2_ACCESS_KEY_ID','R2_SECRET_ACCESS_KEY','R2_PRIVATE_BUCKET']
@@ -7,10 +6,7 @@ export function storageEnabled() {
  if (!keys.every(key=>process.env[key])) throw new Error('Incomplete R2 configuration')
  return true
 }
-export function assertPhotoKey(key,accountId,category) {
- const prefix='accounts/'+accountId+'/'+category+'/'
- if (typeof key!=='string'||!key.startsWith(prefix)||!/^[a-f0-9-]{36}$/.test(key.slice(prefix.length))) throw new Error('Invalid profile photo scope')
-}
+export { assertPhotoKey } from './storage.keys.js'
 export async function storePhoto(accountId,category,image) {
  if (!storageEnabled()) return null
  const key=accountObjectKey(accountId,category)
@@ -28,7 +24,7 @@ export async function discardPhoto(key,accountId,category) {
  if (!key) return
  assertPhotoKey(key,accountId,category)
  try { await deletePrivateObject(key) } catch {
-  try { await prisma.storageCleanupJob.upsert({where:{objectKey:key},create:{objectKey:key,accountId,category},update:{}}) }
+  try { const { prisma } = await import('../../config/database.js'); await prisma.storageCleanupJob.upsert({where:{objectKey:key},create:{objectKey:key,accountId,category},update:{}}) }
   catch { console.warn('Profile object cleanup could not be queued') }
  }
 }

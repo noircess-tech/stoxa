@@ -19,6 +19,7 @@ jobs:
       - run: npm install --prefix backend
       - run: npm ci
       - run: npm run build --prefix frontend
+      - run: npm run test:storage --prefix backend
       - name: Preserve regenerated dependency locks
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
