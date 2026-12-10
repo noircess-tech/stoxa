@@ -1,38 +1,26 @@
+import 'dotenv/config'
 import { prisma } from '../src/config/database.js'
-import { storageEnabled, storePhoto, readPhoto, discardPhoto, queuePhotoCleanup } from '../src/modules/storage/profile-objects.js'
-import { createHash } from 'node:crypto'
-const apply = process.argv.includes('--apply')
-if (apply && (!process.argv.includes('--r2-verified') || ((process.env.R2_PRIVATE_BUCKET==='stoxa-private'||process.env.VERCEL_ENV==='production'||process.env.NODE_ENV==='production')&&!process.argv.includes('--confirm-production')))) {
- console.error('Migration requires successful R2 verification, --r2-verified and explicit --confirm-production for production. Dry run is the default.')
- process.exit(1)
-}
-const digest = bytes => createHash('sha256').update(bytes).digest('hex')
-async function migrate(model, bytesField, keyField, category) {
- let cursor, migrated=0, skipped=0
- for (;;) {
-  const rows=await model.findMany({where:{[bytesField]:{not:null},[keyField]:null},orderBy:{accountId:'asc'},take:25,...(cursor?{cursor:{accountId:cursor},skip:1}:{})})
-  if (!rows.length) break
-  for (const row of rows) {
-   cursor=row.accountId
-   if (!apply) { skipped++; continue }
-   const bytes=Buffer.from(row[bytesField])
-   const key=await storePhoto(row.accountId,category,bytes)
-   if (!key) throw new Error('R2 required')
-   try {
-    const copy=await readPhoto(key,row.accountId,category,null)
-    if (digest(copy)!==digest(bytes)) throw new Error('Photo checksum mismatch')
-    // Compare-and-set prevents replacing a concurrent upload or deletion.
-    // Retain the original bytes until a separately approved cleanup.
-    const result=await model.updateMany({where:{accountId:row.accountId,[keyField]:null,[bytesField]:bytes},data:{[keyField]:key}})
-    if (!result.count) { await discardPhoto(key,row.accountId,category); skipped++ }
-    else migrated++
-   } catch(error) { await queuePhotoCleanup(key,row.accountId,category); throw error }
-  }
- }
- console.log(category, {migrated,skipped,dryRun:!apply})
-}
+import { storageEnabled } from '../src/modules/storage/profile-objects.js'
+import { verifyR2Connection } from '../src/modules/storage/r2-diagnostic.js'
+import { migrateProfilePhotos, verifyMigratedPhotos } from '../src/modules/storage/profile-migration.js'
+const apply=process.argv.includes('--apply'), verify=process.argv.includes('--verify-only')
+const production=process.env.R2_PRIVATE_BUCKET==='stoxa-private'||process.env.VERCEL_ENV==='production'||process.env.NODE_ENV==='production'
 try {
- if (apply && !storageEnabled()) throw new Error('R2 configuration required')
- await migrate(prisma.accountProfilePhoto,'image','objectKey','profile')
- await migrate(prisma.platformRoleAssignment,'photo','photoObjectKey','admin-profile')
+ if(apply&&verify)throw new Error('Choose migration or verification, not both.')
+ if((apply||verify)&&production&&!process.argv.includes('--confirm-production'))throw new Error('Explicit --confirm-production is required.')
+ if(apply&&(!process.argv.includes('--backup-confirmed')||!process.argv.includes('--compatible-backend-deployed')))throw new Error('Confirm a verified database backup and the R2-compatible backend deployment before migration.')
+ if(apply||verify) {
+  if(!storageEnabled())throw new Error('R2 configuration required.')
+  console.log('R2 connectivity:',await verifyR2Connection())
+ }
+ if(!verify)console.log('Profile migration:',await migrateProfilePhotos({db:prisma,apply}))
+ if(apply||verify) {
+  const results=await verifyMigratedPhotos({db:prisma})
+  console.log('Profile verification:',results)
+  if(Object.values(results).some(result=>result.failed||result.pending))process.exitCode=1
+ }
+} catch(error) {
+ // Never emit Prisma connection strings, raw records, SDK request internals or credentials.
+ console.error('Migration stopped:',error.message?.startsWith('R2 diagnostic cleanup failed.')?error.message:'Check backup, schema, environment, storage and migration prerequisites.')
+ process.exitCode=1
 } finally { await prisma.$disconnect() }
