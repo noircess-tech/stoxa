@@ -1,3 +1,6 @@
+import { isNative } from '../../../mobile/platform.js'
+import { saveNativeToken, clearNativeToken } from '../../../mobile/native/sessionStorage.js'
+import { authenticatedFetch } from '../../../services/apiClient.js'
 import { getJson, postJson } from '../../../services/apiClient.js'
 import { readSessionExpiry } from '../../sessions/services/sessionApi.js'
 
@@ -189,6 +192,7 @@ export async function signInOwner({
   if (signInAsAdmin && session.accessMode !== 'ADMIN_PREVIEW') {
     throw new Error(unavailable)
   }
+  if (isNative) await saveNativeToken(result.body.sessionToken)
   return session
 }
 
@@ -458,6 +462,7 @@ export async function getOwnerSession(signal) {
   )
 
   if (response.status === 401) {
+    if (isNative) await clearNativeToken()
     return { signedOut: true }
   }
 
@@ -524,6 +529,7 @@ export async function verifyOwnerEmail(challengeId, code) {
     throw new Error(unavailableMessage)
   }
 
+  if (isNative) await saveNativeToken(result.sessionToken)
   return {
     csrfToken: result.csrfToken,
 
@@ -873,10 +879,9 @@ async function readPhotoResponse(response, removing = false) {
 }
 
 export async function uploadOwnerProfilePhoto(file, csrfToken) {
-  const origin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
   const body = new FormData()
   body.set('photo', file)
-  const response = await fetch(origin + ownerAuth + '/profile-photo', {
+  const response = await authenticatedFetch(ownerAuth + '/profile-photo', {
     method: 'POST', credentials: 'include', headers: { 'X-CSRF-Token': csrfToken },
     body, signal: AbortSignal.timeout(15000),
   })

@@ -1,3 +1,5 @@
+import { isNative } from '../../../mobile/platform.js'
+import { saveNativeToken, clearNativeToken } from '../../../mobile/native/sessionStorage.js'
 import { getJson, postJson } from '../../../services/apiClient.js'
 
 const authPath = '/api/auth/organisation'
@@ -32,6 +34,7 @@ export async function refreshOwnerSession(csrfToken, signal) {
   const sessionExpiresAt = readSessionExpiry(result?.sessionExpiresAt, offset)
   if (response.status !== 200 || !sessionExpiresAt || sessionExpiresAt <= Date.now() ||
       typeof result?.csrfToken !== 'string' || !result.csrfToken.trim()) throw new Error(message)
+  if (isNative && result.sessionToken) await saveNativeToken(result.sessionToken)
   return { sessionExpiresAt, csrfToken: result.csrfToken }
 }
 
@@ -39,6 +42,7 @@ export async function signOutOwner(csrfToken, signal) {
   const message = 'We couldn’t sign you out. Try again.'
   const response = await sessionRequest(() => postJson(`${authPath}/logout`, {}, { csrfToken, signal }), message)
   if (response.status !== 204 && response.status !== 401) throw new Error(message)
+  if (isNative) await clearNativeToken()
 }
 
 export async function listOwnerSessions(signal) {

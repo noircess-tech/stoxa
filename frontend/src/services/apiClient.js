@@ -1,3 +1,5 @@
+import { isNative } from '../mobile/platform.js'
+import { readNativeToken } from '../mobile/native/sessionStorage.js'
 import { publicPaths } from '../constants/routePaths.js'
 import { isOnboardingPreview, previewRouterBase } from '../modules/onboarding-preview/previewConfig.js'
 import { notifySessionExpired, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
@@ -5,6 +7,18 @@ import { notifySessionExpired, sessionEpoch } from '../modules/sessions/services
 const apiOrigin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
 const routerBase = isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL.replace(/\/$/, '')
 const demoRoot = (routerBase + publicPaths.demo).toLowerCase()
+
+export async function authenticatedFetch(path, options = {}) {
+  if (!path.startsWith('/api/') || path.includes('\\') || path.startsWith('//')) throw new Error('Invalid API path.')
+  if (!isNative) return fetch(apiOrigin + path, options)
+  const origin = new URL(apiOrigin)
+  if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) throw new Error('Native API requires an HTTPS origin.')
+  const headers = new Headers(options.headers)
+  headers.delete('Authorization')
+  const token = await readNativeToken()
+  if (token) headers.set('Authorization', 'Bearer ' + token)
+  return fetch(origin.origin + path, { ...options, headers, credentials: 'omit', redirect: 'error' })
+}
 
 async function requestJson(method, path, data, { credentials = 'include', csrfToken, headers, signal, sessionRequired, ...options } = {}) {
   const pathname = window.location.pathname.toLowerCase()
@@ -26,7 +40,7 @@ async function requestJson(method, path, data, { credentials = 'include', csrfTo
 
   const timeout = AbortSignal.timeout(15000)
   const requestEpoch = sessionEpoch()
-  const response = await fetch(apiOrigin + path, {
+  const response = await authenticatedFetch(path, {
     ...options,
     method,
     credentials,

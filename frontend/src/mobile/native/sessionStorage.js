@@ -6,7 +6,9 @@ export async function readNativeToken() {
   return (await Vault.read()).token || null
 }
 export async function saveNativeToken(token) {
-  if (isNative && typeof token === 'string' && token) await Vault.write({ token })
+  if (!isNative) return
+  if (typeof token !== 'string' || !token || /\s/.test(token)) throw new Error('Native session token is missing or invalid.')
+  await Vault.write({ token })
 }
 export async function clearNativeToken() {
   if (isNative) await Vault.clear()
