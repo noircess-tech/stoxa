@@ -271,7 +271,7 @@ model PlatformRoleAssignment {
   setupStartedAt DateTime?
   photo Bytes?
   photoType String?
-  adminId String @unique @default(dbgenerated("stoxa_uuid_v7()"))
+  adminId String @unique @default(dbgenerated("stoxa_random_identifier('ADM'::text)"))
   jobTitle String?
   profilePhotoUrl String?
   accountId   String       @id
