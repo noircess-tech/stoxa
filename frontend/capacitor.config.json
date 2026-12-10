@@ -11,7 +11,8 @@
       "launchAutoHide": false,
       "backgroundColor": "#0B0717",
       "androidSplashResourceName": "splash",
-      "showSpinner": false
+      "showSpinner": false,
+      "launchFadeOutDuration": 0
     },
     "Keyboard": {
       "resize": "native",

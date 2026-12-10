@@ -54,9 +54,17 @@ export default function MobileLifecycle() {
     listen(Keyboard.addListener('keyboardWillShow', ({keyboardHeight}) => keyboard(keyboardHeight)))
     listen(Keyboard.addListener('keyboardWillHide', () => keyboard(0)))
     StatusBar.setStyle({style:Style.Dark}).catch(()=>{})
-    const fallback = setTimeout(()=>{ if(active) void SplashScreen.hide().catch(()=>{}) },1500)
+    // Release the OS launch window after React has committed and painted, without an artificial wait.
+    let nextFrame
+    const frame = requestAnimationFrame(() => {
+      nextFrame = requestAnimationFrame(() => {
+        if (!active) return
+        document.documentElement.removeAttribute('data-stoxa-native-starting')
+        void SplashScreen.hide({fadeOutDuration:0}).catch(()=>{})
+      })
+    })
     return () => {
-      active=false; clearTimeout(fallback)
+      active=false; cancelAnimationFrame(frame); if(nextFrame!=null) cancelAnimationFrame(nextFrame)
       document.body.classList.remove('stoxa-native')
       document.documentElement.removeAttribute('data-stoxa-keyboard-open')
       document.documentElement.style.removeProperty('--stoxa-keyboard-height')

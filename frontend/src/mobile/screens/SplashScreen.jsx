@@ -1,10 +1,6 @@
-import { useEffect } from 'react'
-import { SplashScreen as NativeSplash } from '@capacitor/splash-screen'
-import { isNative } from '../platform.js'
 import { mobileBrandIcon } from './MobileBrand.jsx'
 
 export default function SplashScreen({ restoring = false, error, onRetry, onSignIn }) {
-  useEffect(() => { if (isNative) NativeSplash.hide().catch(() => {}) }, [])
   return <main className="stoxa-mobile-entry stoxa-session-splash" aria-label="Opening STOXA">
     <div className="stoxa-session-center">
       <div className="stoxa-session-mark"><img src={mobileBrandIcon} alt="" width="96" height="96"/></div>

@@ -7,55 +7,19 @@
     <title>STOXA</title>
     <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#0B0717" />
-  <script>
-    // Show a first-paint launch screen only in an installed/mobile build, never on the public site.
-    if (window.Capacitor?.isNativePlatform?.() || navigator.standalone === true ||
-        window.matchMedia('(display-mode: standalone)').matches ||
-        window.matchMedia('(display-mode: fullscreen)').matches) {
-      document.documentElement.setAttribute('data-stoxa-launch','');
-    }
-  </script>
   <style>
-    #stoxa-first-launch { display: none; }
-    html[data-stoxa-launch] #root:has(> #stoxa-first-launch) { min-height: 100dvh; background: #0b0717; }
-    html[data-stoxa-launch] #stoxa-first-launch {
-      box-sizing: border-box; display: grid; place-items: center; position: fixed; inset: 0; overflow: hidden;
-      color: #fff; background: radial-gradient(ellipse at 48% 42%,#4c136d 0%,transparent 48%), #0b0717;
-      font-family: system-ui, sans-serif; isolation: isolate; text-align: center;
+    /* No separate preloader. Match the mandatory OS launch window until React paints. */
+    @media (display-mode: standalone), (display-mode: fullscreen) {
+      html:has(#root:empty), html:has(#root:empty) body { background: #0B0717; }
     }
-    #stoxa-first-launch::before, #stoxa-first-launch::after {
-      content: ""; position: absolute; z-index: -1; width: 145%; height: 25%; border: 2px solid #ae55ed;
-      border-radius: 50%; box-shadow: 0 0 24px #a443ed88, inset 0 0 18px #a443ed66;
-      transform: rotate(-19deg); left: -22%; pointer-events: none;
-    }
-    #stoxa-first-launch::before { top: -7%; }
-    #stoxa-first-launch::after { bottom: -8%; }
-    .stoxa-first-identity { display: grid; justify-items: center; gap: 12px; padding: 24px; }
-    .stoxa-first-identity img { width: 100px; height: 100px; object-fit: contain; border-radius: 22px; }
-    .stoxa-first-wordmark { font-size: 43px; letter-spacing: .14em; font-weight: 750; line-height: 1.15; }
-    .stoxa-first-credit { font-size: 12px; letter-spacing: .1em; color: #e7d5f5; margin: 0; }
-    .stoxa-first-progress { position: absolute; bottom: max(13%, calc(env(safe-area-inset-bottom, 0px) + 28px)); width: min(200px, 62vw); }
-    .stoxa-first-progress span { display: block; height: 5px; border-radius: 9px; background: #472163; overflow: hidden; }
-    .stoxa-first-progress span::after { content: ""; display: block; width: 48%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#8226ca,#e19cff); animation: stoxa-first-progress 1.25s ease-in-out infinite alternate; }
-    .stoxa-first-progress p { font-size: 10px; letter-spacing: .16em; color: #dacbe7; margin: 16px 0 0; }
-    @keyframes stoxa-first-progress { from { transform: translateX(-100%); } to { transform: translateX(210%); } }
-    @media (prefers-reduced-motion: reduce) { .stoxa-first-progress span::after { animation: none; } }
+    html[data-stoxa-native-starting], html[data-stoxa-native-starting] body { background: #0B0717; }
   </style>
+  <script>
+    if (window.Capacitor?.isNativePlatform?.()) document.documentElement.setAttribute('data-stoxa-native-starting','');
+  </script>
 </head>
   <body>
-    <div id="root">
-      <main id="stoxa-first-launch" aria-label="Opening STOXA">
-        <div class="stoxa-first-identity">
-          <img src="/images/branding/stoxa-app-icon.svg" width="100" height="100" alt="" />
-          <strong class="stoxa-first-wordmark">STOXA</strong>
-          <p class="stoxa-first-credit">Powered by NOIRCESS</p>
-        </div>
-        <div class="stoxa-first-progress" role="status">
-          <span aria-hidden="true"></span>
-          <p>LOADING STOXA…</p>
-        </div>
-      </main>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

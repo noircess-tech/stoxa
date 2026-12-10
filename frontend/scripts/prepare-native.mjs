@@ -6,7 +6,6 @@ import sharp from 'sharp'
 import { loadEnv } from 'vite'
 import { nativeOrigin, nativeVersion, configureAndroidManifest, installSwiftBridge, configureAndroidLaunchTheme } from './native-config.mjs'
 
-import { createLaunchArtwork, launchBrandSvg } from './native-launch-artwork.mjs'
 import { launcherVariant } from './launcher-icon.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -27,8 +26,6 @@ const run = (command,args,cwd=root) => {
 }
 const cap = args => run(process.platform==='win32'?'npx.cmd':'npx',['--no-install','cap',...args])
 const edit = async (p,fn) => { const original=await readFile(p,'utf8'); const next=fn(original); if (original!==next) await writeFile(p,next) }
-const icon = await readFile(file('../mobile/assets/icons/stoxa-app-icon.png'))
-// Retain the original icon for the separate branded splash artwork.
 const launcherSource = await readFile(file('public/images/branding/stoxa-launcher-icon.svg'),'utf8')
 const launcherPng = (size, variant = 'full') => sharp(Buffer.from(launcherVariant(launcherSource,variant))).resize(size,size).png()
 const opaqueIcon = size => launcherPng(size).flatten({background:'#290750'})
@@ -62,7 +59,7 @@ if (platform==='android') {
     const splash=path.join(res,entry.name,'splash.png')
     if (!await exists(splash)) continue
     const {width,height}=await sharp(splash).metadata()
-    const artwork=await createLaunchArtwork(icon,width,height)
+    const artwork=sharp({create:{width,height,channels:3,background:'#0B0717'}}).png()
     await artwork.toFile(splash+'.tmp')
     await copyFile(splash+'.tmp',splash)
     await (await import('node:fs/promises')).unlink(splash+'.tmp')
@@ -73,12 +70,9 @@ if (platform==='android') {
   for (const name of ['ic_launcher.xml','ic_launcher_round.xml']) {
     await writeFile(path.join(adaptive,name),'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@mipmap/stoxa_launcher_background"/><foreground android:drawable="@mipmap/stoxa_launcher_foreground"/></adaptive-icon>\n')
   }
-  // Android 12+ controls the system launch layout; branding is a 200 x 80 dp drawable.
-  for (const [density,scale] of Object.entries({mdpi:1,hdpi:1.5,xhdpi:2,xxhdpi:3,xxxhdpi:4})) {
-    const target=path.join(res,'drawable-'+density)
-    await mkdir(target,{recursive:true})
-    await sharp(launchBrandSvg(Math.round(200*scale),Math.round(80*scale))).png().toFile(path.join(target,'stoxa_launch_brand.png'))
-  }
+  // Android owns the starting window. Use a transparent drawable instead of a second logo.
+  await mkdir(path.join(res,'drawable'),{recursive:true})
+  await writeFile(path.join(res,'drawable/stoxa_launch_empty.xml'),'<?xml version="1.0" encoding="utf-8"?><shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><size android:width="1dp" android:height="1dp"/><solid android:color="@android:color/transparent"/></shape>')
   for (const entry of await readdir(res,{withFileTypes:true})) {
     if (!entry.isDirectory() || !entry.name.startsWith('values')) continue
     const p=path.join(res,entry.name,'styles.xml')
@@ -110,7 +104,7 @@ if (platform==='android') {
     for(const image of contents.images.filter(image=>image.filename)) {
       const target=path.join(splash,image.filename)
       const {width,height}=await sharp(target).metadata()
-      const artwork=await createLaunchArtwork(icon,width,height)
+      const artwork=sharp({create:{width,height,channels:3,background:'#0B0717'}}).png()
       await artwork.toFile(target+'.tmp')
       await copyFile(target+'.tmp',target)
       await (await import('node:fs/promises')).unlink(target+'.tmp')

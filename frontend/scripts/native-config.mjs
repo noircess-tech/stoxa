@@ -32,8 +32,8 @@ export function configureAndroidLaunchTheme(xml) {
   return xml.replace(theme, block => {
     for (const [key,value] of Object.entries({
       windowSplashScreenBackground:'#0B0717',
-      windowSplashScreenAnimatedIcon:'@mipmap/ic_launcher',
-      'android:windowSplashScreenBrandingImage':'@drawable/stoxa_launch_brand',
+      windowSplashScreenAnimatedIcon:'@drawable/stoxa_launch_empty',
+      'android:windowSplashScreenBrandingImage':'@null',
     })) {
       const pattern = new RegExp('\\s*<item\\s+name="' + key + '">[\\s\\S]*?<\\/item>', 'g')
       block = block.replace(pattern, '')
