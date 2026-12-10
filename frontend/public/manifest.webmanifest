@@ -1,0 +1,18 @@
+{
+  "id": "/workspace",
+  "name": "STOXA",
+  "short_name": "STOXA",
+  "start_url": "/auth/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#190735",
+  "theme_color": "#190735",
+  "icons": [
+    {
+      "src": "/stoxa-app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
