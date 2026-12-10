@@ -30,11 +30,14 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix frontend
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Prepare Android SDK
-        run: |
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm run mobile:prepare:android --prefix frontend
       - name: Verify Android vault registration and manifest
         working-directory: frontend/android
