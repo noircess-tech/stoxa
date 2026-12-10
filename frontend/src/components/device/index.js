@@ -9,3 +9,5 @@ export {default as ShareButton} from './ShareButton.jsx'
 export {default as DownloadButton} from './DownloadButton.jsx'
 export {default as PermissionDialog} from './PermissionDialog.jsx'
 export {deviceCapabilities} from './DeviceCapabilities.js'
+
+export {default as FileUploader} from './FileUploader.jsx'

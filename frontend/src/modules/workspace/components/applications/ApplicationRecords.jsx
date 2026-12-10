@@ -1,6 +1,7 @@
 import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import SampleAttachments from './SampleAttachments.jsx'
 import DownloadButton from '../../../../components/device/DownloadButton.jsx'
 import ScanButton from '../../../../components/device/ScanButton.jsx'
 import Button from '../../../../components/ui/Button.jsx'
@@ -69,6 +70,7 @@ export default function ApplicationRecords({ app }) {
                 )}
               </div>
               <DownloadButton filename="stoxa-sample-record.json" getFile={() => new Blob([JSON.stringify({ sample: true, title: selected.title, reference: selected.reference, status: selected.status, description: selected.description }, null, 2)], { type: 'application/json' })} />
+              <SampleAttachments key={selected.id} readOnly={!demo.canEdit || selected.status === 'Approved'} />
               <RelatedRecords selected={selected} records={demo.records} applications={apps} path={path} />
             </div>
           ) : <WorkspaceEmptyState title="Sample record unavailable" description="Choose a record in your current perspective." />}
