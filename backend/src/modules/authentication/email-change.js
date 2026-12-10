@@ -6,7 +6,7 @@ import { verifyPassword } from '../../utils/password.js'
 import { generateCode, codeVerifier, verifierMatches } from '../../utils/tokens.js'
 import { badRequest, forbidden, conflict } from '../../utils/AppError.js'
 import { deliverCode } from './code-delivery.js'
-import { activeAssignment, platformPassword } from '../platform/platform-access.js'
+import { activeAssignment, platformPassword, hasWorkspaceBypassPermission } from '../platform/platform-access.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
 
 function identity(req) {
@@ -17,7 +17,7 @@ async function current(tx, id, password) {
   await tx.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${id.accountId} FOR UPDATE`
   const account = await tx.account.findUnique({where:{id:id.accountId},include:{platformRole:true}})
   const session = await tx.session.findUnique({where:{id:id.sessionId}})
-  if (!account || account.status !== 'ACTIVE' || !account.emailVerifiedAt || !session || session.accountId !== account.id || session.revokedAt || session.expiresAt <= new Date() || session.kind !== 'AUTHENTICATED' || (id.admin && !activeAssignment(account.platformRole))) throw forbidden('SESSION_INVALID','Sign in again.')
+  if (!account || account.status !== 'ACTIVE' || !account.emailVerifiedAt || !session || session.accountId !== account.id || session.revokedAt || session.expiresAt <= new Date() || session.kind !== 'AUTHENTICATED' || (id.admin && !activeAssignment(account.platformRole)) || (session.accessMode === 'ADMIN_PREVIEW' && !hasWorkspaceBypassPermission(account.platformRole))) throw forbidden('SESSION_INVALID','Sign in again.')
   const hash = id.admin ? platformPassword(account) : account.passwordHash
   if (!hash || typeof password !== 'string' || !password || [...password].length > maximumPasswordLength || !await verifyPassword(password,hash)) throw forbidden('CURRENT_PASSWORD_INVALID','Current password is incorrect.')
   return account
@@ -37,7 +37,7 @@ export const requestEmailChange = asyncHandler(async (req,res) => {
     await tx.emailChangeChallenge.create({data:{id:challengeId,accountId:id.accountId,sessionId:id.sessionId,oldEmail:account.email,newEmail:email,verifier:codeVerifier(code,challengeId),expiresAt}})
   })
   try {
-    const delivery = await deliverCode(email,code,challengeId)
+    const delivery = await deliverCode(email,code,challengeId,{expiresInMinutes:10,purpose:'email-change'})
     if (delivery.channel === 'unconfigured') throw new Error('Email delivery unavailable')
   } catch {
     await prisma.emailChangeChallenge.deleteMany({where:{id:challengeId}})
@@ -65,7 +65,7 @@ export const confirmEmailChange = asyncHandler(async (req,res) => {
       await tx.session.updateMany({where:{accountId:account.id,revokedAt:null},data:{revokedAt:now}})
       await tx.authChallenge.updateMany({where:{accountId:account.id,consumedAt:null,invalidatedAt:null},data:{invalidatedAt:now}})
       await tx.platformChallenge.updateMany({where:{accountId:account.id,consumedAt:null},data:{consumedAt:now}})
-      await tx.auditEvent.create({data:{portal:id.admin?'PLATFORM':'ORGANISATION',actorAccountId:account.id,action:'ACCOUNT_EMAIL_CHANGED'}})
+      await tx.auditEvent.create({data:{portal:id.admin?'PLATFORM':'ORGANISATION',actorAccountId:account.id,...(id.admin ? {actorAdminId:account.platformRole.adminId,targetAdminId:account.platformRole.adminId} : {}),action:'ACCOUNT_EMAIL_CHANGED'}})
       return {oldEmail:row.oldEmail}
     })
   } catch(error) {

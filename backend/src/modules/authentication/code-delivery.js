@@ -1,5 +1,5 @@
 import { env } from '../../config/env.js'
-import { sendVerificationCode } from '../../integrations/email/resend.client.js'
+import { sendVerificationCode, sendEmailChangeCode } from '../../integrations/email/resend.client.js'
 
 /**
  * Single seam for delivering a verification code.
@@ -17,12 +17,12 @@ import { sendVerificationCode } from '../../integrations/email/resend.client.js'
  */
 const testInbox = new Map()
 
-export async function deliverCode(email, code, challengeId) {
+export async function deliverCode(email, code, challengeId, {expiresInMinutes=env.verificationCodeTtlMinutes,purpose='signup'}={}) {
   if (env.resendApiKey && env.resendFrom) {
-    await sendVerificationCode({
+    await (purpose === 'email-change' ? sendEmailChangeCode : sendVerificationCode)({
       to: email,
       code,
-      expiresInMinutes: env.verificationCodeTtlMinutes,
+      expiresInMinutes,
     })
     return { channel: 'email' }
   }
