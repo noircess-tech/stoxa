@@ -35,6 +35,7 @@ jobs:
       - run: npm run mobile:check --prefix frontend
       - run: node --test frontend/scripts/mobile-links.test.mjs
       - name: Preserve regenerated dependency locks
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: regenerated-lockfiles
