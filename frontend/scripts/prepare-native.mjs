@@ -65,8 +65,9 @@ if (platform==='android') {
   const adaptive=path.join(res,'mipmap-anydpi-v26')
   if (await exists(adaptive)) for(const name of ['ic_launcher.xml','ic_launcher_round.xml']) {
     const p=path.join(adaptive,name)
-    if(await exists(p)) await edit(p,xml=>xml.replace(/android:drawable="[^"]*"(?=\s*\/>)/g,match=>match).replace(/(<background[^>]*android:drawable=")[^"]+"/,'$1@color/stoxa_icon_background"').replace(/(<foreground[^>]*android:drawable=")[^"]+"/,'$1@mipmap/ic_launcher_foreground"'))
+    if(await exists(p)) await edit(p,xml=>xml.replace(/(<background[^>]*android:drawable=")[^"]+"/,'$1@color/stoxa_icon_background"').replace(/(<foreground[^>]*android:drawable=")[^"]+"/,'$1@mipmap/ic_launcher_foreground"'))
   }
+  await edit(path.join(res,'values/styles.xml'),xml=>xml.replace(/<item name="windowSplashScreenBackground">[^<]*<\/item>/g,'<item name="windowSplashScreenBackground">#190735</item>').replace(/<item name="windowSplashScreenAnimatedIcon">[^<]*<\/item>/g,'<item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>'))
   await writeFile(path.join(res,'values/stoxa_colors.xml'),'<resources><color name="stoxa_icon_background">#190735</color></resources>')
   await edit(file('android/app/build.gradle'),source=>source.replace(/versionCode\s+\d+/,'versionCode '+build).replace(/versionName\s+"[^"]+"/,'versionName "'+version+'"'))
 } else {
@@ -101,7 +102,9 @@ if (platform==='android') {
   }
   const entitlement=path.join(app,'Stoxa.entitlements')
   await writeFile(entitlement,'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.developer.associated-domains</key><array><string>applinks:'+host+'</string></array></dict></plist>')
-  await edit(file('ios/App/App.xcodeproj/project.pbxproj'),source=>source.replace(/(PRODUCT_BUNDLE_IDENTIFIER = com\.noircess\.stoxa;)/g,(_,value)=>value).replace(/MARKETING_VERSION = [^;]+;/g,'MARKETING_VERSION = '+version+';').replace(/CURRENT_PROJECT_VERSION = [^;]+;/g,'CURRENT_PROJECT_VERSION = '+build+';').replace(/(PRODUCT_BUNDLE_IDENTIFIER = com\.noircess\.stoxa;)(?!\s*CODE_SIGN_ENTITLEMENTS)/g,'$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/Stoxa.entitlements;'))
+  await copyFile(file('native-templates/ios/PrivacyInfo.xcprivacy'),path.join(app,'PrivacyInfo.xcprivacy'))
+  run('ruby',[file('scripts/configure-ios-project.rb'),file('ios/App/App.xcodeproj'),version,build])
+
 }
 cap(['sync',platform])
 console.log('STOXA native '+platform+' prepared ('+version+' build '+build+').')

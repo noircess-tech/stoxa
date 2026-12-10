@@ -1,0 +1,80 @@
+name: Native application validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/mobile-foundation]
+    paths:
+      - '.github/workflows/native-validation.yml'
+      - 'frontend/native-templates/**'
+      - 'frontend/scripts/*native*'
+      - 'frontend/capacitor.config.json'
+      - 'frontend/src/mobile/**'
+permissions:
+  contents: read
+concurrency:
+  group: native-validation-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  VITE_API_URL: https://example.invalid
+  STOXA_MOBILE_VERSION: '0.1.0'
+  STOXA_MOBILE_BUILD: ${{ github.run_number }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --prefix frontend
+      - name: Prepare Android SDK
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm run mobile:prepare:android --prefix frontend
+      - name: Verify Android vault registration and manifest
+        working-directory: frontend/android
+        run: |
+          grep -q 'registerPlugin(StoxaSessionVaultPlugin.class)' app/src/main/java/com/noircess/stoxa/MainActivity.java
+          grep -q 'android:allowBackup="false"' app/src/main/AndroidManifest.xml
+          grep -q 'android:usesCleartextTraffic="false"' app/src/main/AndroidManifest.xml
+          bash gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stoxa-android-debug
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --prefix frontend
+      - name: Verify Xcode and CocoaPods
+        run: |
+          xcodebuild -version
+          pod --version
+          ruby -e "require 'xcodeproj'"
+      - run: npm run mobile:prepare:ios --prefix frontend
+      - name: Compile iOS simulator application without signing
+        working-directory: frontend/ios/App
+        run: |
+          grep -q 'registerPluginInstance(StoxaSessionVaultPlugin())' App/AppDelegate.swift
+          grep -q 'StoxaBridgeViewController' App/Base.lproj/Main.storyboard
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/stoxa-ios" CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stoxa-ios-simulator
+          path: ${{ runner.temp }}/stoxa-ios/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error
+          retention-days: 7

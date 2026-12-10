@@ -29,7 +29,7 @@ jobs:
       - name: Validate migrations and backend integration in isolated database
         run: npm run test:isolated --prefix backend
       - run: npm run mobile:check --prefix frontend
-      - run: node --test frontend/scripts/mobile-links.test.mjs
+      - run: node --test frontend/scripts/mobile-links.test.mjs frontend/scripts/native-platform.test.mjs
       - name: Preserve regenerated dependency locks
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
