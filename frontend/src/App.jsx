@@ -31,13 +31,13 @@ import RegisterPage from './modules/authentication/pages/RegisterPage.jsx'
 import ResetPasswordPage from './modules/authentication/pages/ResetPasswordPage.jsx'
 import VerifyEmailPage from './modules/authentication/pages/VerifyEmailPage.jsx'
 import VerifyResetOTPPage from './modules/authentication/pages/VerifyResetOTPPage.jsx'
-import AboutPage from './modules/landing/pages/AboutPage.jsx'
-import ContactPage from './modules/landing/pages/ContactPage.jsx'
-import IndustriesPage from './modules/landing/pages/IndustriesPage.jsx'
-import LandingPage from './modules/landing/pages/LandingPage.jsx'
-import NotFoundPage from './modules/landing/pages/NotFoundPage.jsx'
-import PricingPage from './modules/landing/pages/PricingPage.jsx'
-import ProductPage from './modules/landing/pages/ProductPage.jsx'
+const AboutPage = lazy(() => import('./modules/landing/pages/AboutPage.jsx'))
+const ContactPage = lazy(() => import('./modules/landing/pages/ContactPage.jsx'))
+const IndustriesPage = lazy(() => import('./modules/landing/pages/IndustriesPage.jsx'))
+const LandingPage = lazy(() => import('./modules/landing/pages/LandingPage.jsx'))
+const NotFoundPage = lazy(() => import('./modules/landing/pages/NotFoundPage.jsx'))
+const PricingPage = lazy(() => import('./modules/landing/pages/PricingPage.jsx'))
+const ProductPage = lazy(() => import('./modules/landing/pages/ProductPage.jsx'))
 import { legalDocuments } from './modules/legal/data/legalDocuments.js'
 import LegalDocumentPage from './modules/legal/pages/LegalDocumentPage.jsx'
 import { isOnboardingPreview, isPreviewHub, isSitePreview, previewRouterBase } from './modules/onboarding-preview/previewConfig.js'
@@ -46,16 +46,16 @@ import { useRegistration } from './modules/organisation-onboarding/hooks/useOrga
 import OrganisationRegistrationPage from './modules/organisation-onboarding/pages/OrganisationRegistrationPage.jsx'
 import OrganisationRegistrationSuccessPage from './modules/organisation-onboarding/pages/OrganisationRegistrationSuccessPage.jsx'
 import OrganisationReviewPage from './modules/organisation-onboarding/pages/OrganisationReviewPage.jsx'
-import CheckoutPage from './modules/payments/pages/CheckoutPage.jsx'
-import PaymentProcessingPage from './modules/payments/pages/PaymentProcessingPage.jsx'
+const CheckoutPage = lazy(() => import('./modules/payments/pages/CheckoutPage.jsx'))
+const PaymentProcessingPage = lazy(() => import('./modules/payments/pages/PaymentProcessingPage.jsx'))
 import OnboardingRoute from './modules/sessions/guards/OnboardingRoute.jsx'
-import SessionsPage from './modules/sessions/pages/SessionsPage.jsx'
+const SessionsPage = lazy(() => import('./modules/sessions/pages/SessionsPage.jsx'))
 import BillingCycleSelection from './modules/subscriptions/pages/BillingCycleSelection.jsx'
 import { SubscriptionConfigurationProvider } from './modules/subscriptions/context/SubscriptionConfigurationContext.jsx'
 import { useSubscriptionConfiguration } from './modules/subscriptions/hooks/useSubscriptionConfiguration.js'
 import SubscriptionConfigurationPage from './modules/subscriptions/pages/SubscriptionConfigurationPage.jsx'
 import ConfigurationReviewPage from './modules/subscriptions/pages/ConfigurationReviewPage.jsx'
-import SubscriptionDetailsPage from './modules/subscriptions/pages/SubscriptionDetailsPage.jsx'
+const SubscriptionDetailsPage = lazy(() => import('./modules/subscriptions/pages/SubscriptionDetailsPage.jsx'))
 import SubscriptionReviewPage from './modules/subscriptions/pages/SubscriptionReviewPage.jsx'
 import SubscriptionSelectionPage from './modules/subscriptions/pages/SubscriptionSelectionPage.jsx'
 import WorkspaceLoading from './modules/workspace/components/WorkspaceLoading.jsx'
@@ -268,7 +268,7 @@ function LiveSite() {
         <RegistrationProvider>
           <SubscriptionProvider>
             <SubscriptionConfigurationProvider>
-              <OnboardingRoute><AppRoutes /></OnboardingRoute>
+              <OnboardingRoute><Suspense fallback={<WorkspaceLoading />}><AppRoutes /></Suspense></OnboardingRoute>
             </SubscriptionConfigurationProvider>
           </SubscriptionProvider>
         </RegistrationProvider>
