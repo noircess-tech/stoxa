@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { isInstalled, isNative } from './mobile/platform.js'
-import SplashScreen from './mobile/screens/SplashScreen.jsx'
+import { isInstalled } from './mobile/platform.js'
+import MobileLifecycle from './mobile/native/MobileLifecycle.jsx'
+import './mobile/mobile.css'
 import WelcomeScreen from './mobile/screens/WelcomeScreen.jsx'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
@@ -152,8 +152,9 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to={registrationPaths.account} replace />} />
       ) : <>
         {mobile ? <>
-          <Route index element={<Navigate to={publicPaths.signIn} replace />} />
+          <Route index element={<Navigate to="/welcome" replace />} />
           <Route path="/welcome" element={<WelcomeScreen />} />
+          {Object.entries(legalPaths).map(([id, path]) => <Route key={id} path={path} element={<LegalDocumentPage document={legalDocuments[id]} />} />)}
           <Route path={publicPaths.unauthorized} element={<Unauthorized />} />
           <Route path="*" element={<Navigate to={publicPaths.signIn} replace />} />
         </> : <Route element={<PublicLayout />}>
@@ -228,15 +229,14 @@ function OrganisationPreviewGuard({ children }) {
 
 export default function App() {
   const mobile = isInstalled() || import.meta.env.VITE_MOBILE_BUILD === 'true'
-  const [launching, setLaunching] = useState(isNative)
-  useEffect(() => { if (launching) setLaunching(false) }, [launching])
+  
   if (import.meta.env.DEV && isPreviewHub) {
     return <Suspense fallback={null}><WebPreview hub /></Suspense>
   }
 
   return (
     <BrowserRouter basename={isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL}>
-      {launching && <SplashScreen />}
+      <MobileLifecycle />
       <Routes>
         {!mobile && <Route path={publicPaths.demo + '/*'} element={
           <Suspense fallback={
