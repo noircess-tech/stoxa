@@ -7,6 +7,7 @@ import { loadEnv } from 'vite'
 import { nativeOrigin, nativeVersion, configureAndroidManifest, installSwiftBridge, configureAndroidLaunchTheme } from './native-config.mjs'
 
 import { createLaunchArtwork, launchBrandSvg } from './native-launch-artwork.mjs'
+import { launcherVariant } from './launcher-icon.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const platform = process.argv[2]
@@ -27,7 +28,10 @@ const run = (command,args,cwd=root) => {
 const cap = args => run(process.platform==='win32'?'npx.cmd':'npx',['--no-install','cap',...args])
 const edit = async (p,fn) => { const original=await readFile(p,'utf8'); const next=fn(original); if (original!==next) await writeFile(p,next) }
 const icon = await readFile(file('../mobile/assets/icons/stoxa-app-icon.png'))
-const opaqueIcon = size => sharp(icon).resize(size,size).flatten({background:'#190735'}).png()
+// Retain the original icon for the separate branded splash artwork.
+const launcherSource = await readFile(file('public/images/branding/stoxa-launcher-icon.svg'),'utf8')
+const launcherPng = (size, variant = 'full') => sharp(Buffer.from(launcherVariant(launcherSource,variant))).resize(size,size).png()
+const opaqueIcon = size => launcherPng(size).flatten({background:'#290750'})
 if (!await exists(file('dist-mobile/index.html'))) throw new Error('Run npm run build:mobile first.')
 if (!await exists(native)) cap(['add',platform,...(platform==='ios'?['--packagemanager','CocoaPods']:[])])
 if (platform==='android') {
@@ -47,9 +51,10 @@ if (platform==='android') {
     const target=path.join(res,'mipmap-'+density)
     await mkdir(target,{recursive:true})
     for (const name of ['ic_launcher','ic_launcher_round']) await opaqueIcon(size).toFile(path.join(target,name+'.png'))
-    const foreground=path.join(target,'ic_launcher_foreground.png')
-    const scaled=await opaqueIcon(Math.round(size*0.67)).toBuffer()
-    await sharp({create:{width:size*2,height:size*2,channels:4,background:'#190735'}}).composite([{input:scaled,gravity:'center'}]).png().toFile(foreground)
+    // Adaptive icons use 108dp independent background and transparent mark layers.
+    const adaptiveSize=Math.round(size*108/48)
+    await launcherPng(adaptiveSize,'background').toFile(path.join(target,'stoxa_launcher_background.png'))
+    await launcherPng(adaptiveSize,'foreground').toFile(path.join(target,'stoxa_launcher_foreground.png'))
   }
   // Preserve template adaptive icon declarations, but replace their foreground/background resources.
   for (const entry of await readdir(res,{withFileTypes:true})) {
@@ -62,11 +67,11 @@ if (platform==='android') {
     await copyFile(splash+'.tmp',splash)
     await (await import('node:fs/promises')).unlink(splash+'.tmp')
   }
-  // Adaptive icons may be vector foregrounds in the generated template.
+  // Keep the adaptive launcher and round launcher consistent across system masks.
   const adaptive=path.join(res,'mipmap-anydpi-v26')
-  if (await exists(adaptive)) for(const name of ['ic_launcher.xml','ic_launcher_round.xml']) {
-    const p=path.join(adaptive,name)
-    if(await exists(p)) await edit(p,xml=>xml.replace(/(<background[^>]*android:drawable=")[^"]+"/,'$1@color/stoxa_icon_background"').replace(/(<foreground[^>]*android:drawable=")[^"]+"/,'$1@mipmap/ic_launcher_foreground"'))
+  await mkdir(adaptive,{recursive:true})
+  for (const name of ['ic_launcher.xml','ic_launcher_round.xml']) {
+    await writeFile(path.join(adaptive,name),'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@mipmap/stoxa_launcher_background"/><foreground android:drawable="@mipmap/stoxa_launcher_foreground"/></adaptive-icon>\n')
   }
   // Android 12+ controls the system launch layout; branding is a 200 x 80 dp drawable.
   for (const [density,scale] of Object.entries({mdpi:1,hdpi:1.5,xhdpi:2,xxhdpi:3,xxxhdpi:4})) {

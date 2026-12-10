@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { launcherVariant } from './scripts/launcher-icon.mjs'
 import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -12,12 +13,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), {
     name: 'stoxa-pwa-icon',
     async generateBundle() {
-      const source = readFileSync(new URL('../mobile/assets/icons/stoxa-app-icon.png', import.meta.url))
-      this.emitFile({ type: 'asset', fileName: 'stoxa-app-icon.png', source })
+      const source = readFileSync(new URL('./public/images/branding/stoxa-launcher-icon.svg', import.meta.url),'utf8')
+      const raster = (size, variant = 'full') => sharp(Buffer.from(launcherVariant(source,variant))).resize(size,size).png().toBuffer()
+      this.emitFile({ type: 'asset', fileName: 'stoxa-app-icon.png', source: await raster(1024) })
       for (const size of [192, 512]) {
-        this.emitFile({type:'asset',fileName:'stoxa-icon-'+size+'.png',source:await sharp(source).resize(size,size).png().toBuffer()})
+        this.emitFile({type:'asset',fileName:'stoxa-icon-'+size+'.png',source:await raster(size)})
       }
-      this.emitFile({type:'asset',fileName:'stoxa-icon-maskable.png',source:await sharp(source).resize(360,360).extend({top:76,bottom:76,left:76,right:76,background:'#7000c7'}).png().toBuffer()})
+      this.emitFile({type:'asset',fileName:'stoxa-icon-maskable.png',source:await raster(512,'maskable')})
     },
   }],
   server: {
