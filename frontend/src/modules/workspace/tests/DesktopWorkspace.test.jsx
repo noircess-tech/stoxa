@@ -148,7 +148,9 @@ test('organisation account reads memberships, updates profile, manages sessions 
     await expect.poll(() => photoRevision).toBe(revision)
     await page.getByRole('link', { name: 'Back to Account' }).click()
     const avatar = page.getByRole('region', { name: 'Profile', exact: true }).getByRole('img')
-    await expect(avatar).toHaveAttribute('src', new RegExp('v=' + revision + '
+    await expect(avatar).toHaveAttribute('src', new RegExp('v=' + revision + '$'))
+    await expect.poll(() => avatar.evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Edit profile' }).click()
   }
   await page.reload()
   await expect(page.getByRole('button', { name: /Profile picture Picture added/ })).toBeVisible()
