@@ -783,7 +783,7 @@ model DocumentAttachment {
   createdAt DateTime @default(now())
   deletedAt DateTime?
   organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  @@unique([organisationId, moduleCode, actorAccountId, operationId])
+  @@unique([organisationId, moduleCode, actorAccountId, operationId], map: "DocumentAttachment_scope_operation_key")
   @@index([organisationId, moduleCode, deletedAt])
 }
 model DocumentCleanupJob {
