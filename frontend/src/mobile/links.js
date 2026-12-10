@@ -1,7 +1,7 @@
-export function resolveMobileLink(value, configuredOrigin=import.meta.env.VITE_API_URL){
+export function resolveMobileLink(value, configuredOrigin=import.meta.env?.VITE_API_URL){
  try{
  const url=new URL(value),origin=new URL(configuredOrigin)
- if(url.protocol!=='https:'||url.origin!==origin.origin||url.username||url.password)return null
+ if(origin.protocol!=='https:'||url.protocol!=='https:'||url.origin!==origin.origin||url.username||url.password)return null
  if(!/^\/(?:workspace(?:\/|$)|organisations\/[a-zA-Z0-9_-]+\/dashboard(?:\/|$)|onboarding\/(?:payment|status)\/)/.test(url.pathname))return null
  return url.pathname+url.search+url.hash
  }catch{return null}
