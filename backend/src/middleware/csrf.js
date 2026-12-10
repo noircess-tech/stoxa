@@ -20,7 +20,7 @@ export function csrfTokenFor(sessionToken) {
 
 export function csrfProtection(request, _response, next) {
   const authorization = request.get('authorization')
-  if (typeof authorization === 'string' && authorization.startsWith('Bearer ')) {
+  if (typeof authorization === 'string' && /^Bearer [^\s]+$/.test(authorization) && request.session?.token === readSessionToken(request)) {
     return next()
   }
 
