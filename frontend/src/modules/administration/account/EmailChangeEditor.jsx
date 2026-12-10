@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { LazyMotion, domAnimation, useReducedMotion } from 'framer-motion'
+import OTPInput from '../../authentication/components/OTPInput.jsx'
 import { postJson } from '../../../services/apiClient.js'
 import { clearNativeToken } from '../../../mobile/native/sessionStorage.js'
 import { advanceSessionEpoch, sessionEpoch } from '../../sessions/services/sessionEvents.js'
@@ -11,20 +13,26 @@ export default function EmailChangeEditor({ email, csrfToken, ready, organisatio
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const [done,setDone] = useState(false)
+  const inFlight = useRef(false)
+  const reduceMotion = useReducedMotion()
   const base = organisationProfile ? '/api/auth/organisation/email-change' : '/api/platform/account/email-change'
   async function submit(event) {
     event.preventDefault()
-    if (busy || !ready) return
+    await send(code)
+  }
+  async function send(nextCode) {
+    if (inFlight.current || !ready || !password || (challenge && !/^\d{6}$/.test(nextCode))) return
+    inFlight.current = true
     setBusy(true); setError('')
     const epoch = sessionEpoch()
     try {
-      const response = await postJson(base + (challenge ? '/confirm' : '/request'), challenge ? {challengeId:challenge,code,currentPassword:password} : {email:newEmail,currentPassword:password}, {csrfToken,sessionRequired:organisationProfile})
+      const response = await postJson(base + (challenge ? '/confirm' : '/request'), challenge ? {challengeId:challenge,code:nextCode,currentPassword:password} : {email:newEmail,currentPassword:password}, {csrfToken,sessionRequired:organisationProfile})
       const body = await response.json().catch(()=>null)
       if (!response.ok) throw new Error(body?.message || 'Unable to change email. Try again.')
       if (epoch !== sessionEpoch()) return
       if (!challenge) {
         if (!body?.challengeId) throw new Error('Verification could not be started.')
-        setChallenge(body.challengeId); setPassword('')
+        setChallenge(body.challengeId)
       } else {
         if (!body?.reauthenticationRequired) throw new Error('Unable to confirm email change.')
         setDone(true); setPassword(''); setCode('')
@@ -34,7 +42,7 @@ export default function EmailChangeEditor({ email, csrfToken, ready, organisatio
         else window.location.reload()
       }
     } catch (cause) { setError(cause.message) }
-    finally { setBusy(false) }
+    finally { inFlight.current = false; setBusy(false) }
   }
   const field = 'min-h-11 w-full rounded-xl border border-(--workspace-line) bg-(--color-surface) px-3 text-heading'
   return <form onSubmit={submit} className="mt-4 space-y-4 text-sm text-body" aria-busy={busy}>
@@ -43,7 +51,7 @@ export default function EmailChangeEditor({ email, csrfToken, ready, organisatio
     {done ? <p role="status">Email changed. Sign in again with your new email.</p> : <>
       <label className="grid gap-2">New email address<input className={field} type="email" autoComplete="email" maxLength={254} required disabled={busy || Boolean(challenge)} value={newEmail} onChange={e=>setNewEmail(e.target.value)} /></label>
       <label className="grid gap-2">Current password<input className={field} type="password" autoComplete="current-password" maxLength={256} required disabled={busy} value={password} onChange={e=>setPassword(e.target.value)} /></label>
-      {challenge && <label className="grid gap-2">Verification code sent to your new email<input className={field} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required disabled={busy} value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,''))} /></label>}
+      {challenge && <LazyMotion features={domAnimation}><OTPInput code={code} onChange={value=>{setCode(value);setError('');if(value.length===6) void send(value)}} readOnly={busy} verifying={busy} invalid={Boolean(error)} reduceMotion={reduceMotion} /><p role="status">{busy ? 'Verifying your code…' : 'Enter, paste or autofill the six digits to verify automatically.'}</p></LazyMotion>
       <button type="submit" disabled={!ready || busy} className="workspace-button-primary min-h-11 rounded-xl border px-4 py-2 font-semibold disabled:opacity-50">{busy ? 'Please wait…' : challenge ? 'Verify and change email' : 'Send verification code'}</button>
       {challenge && <button type="button" disabled={busy} className="ml-3 underline" onClick={()=>{setChallenge(null);setCode('');setPassword('');setError('')}}>Start again</button>}
     </>}
