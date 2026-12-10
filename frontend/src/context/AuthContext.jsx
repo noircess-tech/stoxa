@@ -1,3 +1,4 @@
+import { clearNativeToken } from '../mobile/native/sessionStorage.js'
 import { createContext, useCallback, useContext, useState } from 'react'
 import { createOwnerAccount, resendOwnerCode, saveOwnerProfile, signInOwner, verifyOwnerEmail, uploadOwnerProfilePhoto, removeOwnerProfilePhoto } from '../modules/authentication/services/authApi.js'
 import { advanceSessionEpoch, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
@@ -31,6 +32,7 @@ export function AuthProvider({ children }) {
   const clearSignIn = useCallback((expectedEpoch, signedOutReason = null) => {
     if (expectedEpoch != null && expectedEpoch !== sessionEpoch()) return false
     advanceSessionEpoch()
+    clearNativeToken().catch(() => {})
     setState({ ...initialAuth, signedOut: true, signedOutReason })
     return true
   }, [])

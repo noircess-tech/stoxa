@@ -1,3 +1,5 @@
+import { getOwnerSession } from '../../authentication/services/authApi.js'
+import { sessionEpoch } from '../services/sessionEvents.js'
 import { isNative, isInstalled } from '../../../mobile/platform.js'
 import SplashScreen from '../../../mobile/screens/SplashScreen.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -148,6 +150,22 @@ export default function OnboardingRoute({ children }) {
     window.addEventListener(sessionExpiredEvent, onExpired)
     return () => window.removeEventListener(sessionExpiredEvent, onExpired)
   }, [expireSession, state.csrfToken])
+
+  useEffect(() => {
+    if (!isNative || !state.csrfToken) return
+    let controller
+    const validate = () => {
+      controller?.abort()
+      controller = new AbortController()
+      const signal = controller.signal
+      const epoch = sessionEpoch()
+      getOwnerSession(signal).then(result => {
+        if (!signal.aborted && result.signedOut) expireSession(epoch)
+      }).catch(() => {})
+    }
+    window.addEventListener('stoxa:foreground', validate)
+    return () => { controller?.abort(); window.removeEventListener('stoxa:foreground', validate) }
+  }, [state.csrfToken, expireSession])
 
   const returnToSignIn = () => goToSignIn(false)
 

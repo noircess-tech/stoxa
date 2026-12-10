@@ -462,7 +462,7 @@ export async function getOwnerSession(signal) {
   )
 
   if (response.status === 401) {
-    if (isNative) await clearNativeToken()
+    if (isNative && !signal?.aborted) await clearNativeToken()
     return { signedOut: true }
   }
 
