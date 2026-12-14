@@ -1,0 +1,896 @@
+STOXA — SPRINT 3: ACCESS FOUNDATION
+1.0 ASSOCIATED MODULES
+1. Access Module: Responsible for organisational structure management, module availability, user management, role configuration and permission assignment.
+2. Security Module: Responsible for multi-factor authentication (MFA), security policies and authenticated session management.
+1.1 ACCESS MODULE
+The Access Module manages how an organisation structures its workforce and distributes access to STOXA functionalities. Organisations can establish their own departments, business units and roles while operating within STOXA's centrally defined permission and subscription architecture.
+a. Submodules
+The Access Module consists of six submodules: Users, Departments, Business Units, Modules, Roles and Permissions.
+1. Users
+Purpose: Provides functionality for creating, onboarding and managing individuals who have access to an organisation's STOXA workspace.
+Functionalities:
+User Creation: Create user records and initiate account invitations.
+User Directory: Display and manage registered organisation users.
+Profile Management: Manage user information, including names, email addresses and phone numbers.
+Organisational Assignment: Associate users with one or multiple departments and business units.
+Role Assignment: Assign one or multiple organisational roles to users.
+Access Overview: Display the modules and permissions available to individual users.
+Account Management: Activate, deactivate or suspend organisational user access.
+Invitation Management: Manage and track user invitations.
+User Status: Display account and organisational membership statuses.
+2. Departments
+Purpose: Enables organisations to establish and manage their own departmental structures without being restricted to predefined departments.
+Functionalities:
+Department Creation: Create departments using organisation-defined names, codes and descriptions.
+Department Management: View, edit and manage existing departments.
+Department Hierarchy: Support optional parent-child departmental relationships.
+Business Unit Association: Associate business units with their respective departments.
+Department Leadership: Assign department heads and authorised managers.
+Module Assignment: Determine which subscribed modules are available to a department.
+Department Membership: View users associated with a department.
+Department Status: Activate or deactivate departments.
+3. Business Units
+Purpose: Enables organisations to establish operational subdivisions within their organisational structure. Business units can be associated with departments or configured independently where required.
+Functionalities:
+Business Unit Creation: Create units using organisation-defined names, codes and descriptions.
+Department Association: Associate business units with existing departments.
+Independent Placement: Support business units that do not belong to a department.
+Unit Management: View, edit and manage existing business units.
+Unit Leadership: Assign unit managers and authorised supervisors.
+Module Assignment: Determine which available modules can be accessed within a business unit.
+Unit Membership: View users associated with a business unit.
+Unit Status: Activate or deactivate business units.
+4. Modules
+Purpose: Controls the availability and distribution of subscribed STOXA modules across an organisation's organisational structure. This submodule manages module distribution rather than subscription purchases or billing.
+Functionalities:
+Module Directory: Display available STOXA modules and their subscription status.
+Subscription Validation: Identify modules included in the organisation's active subscription.
+Organisation Assignment: Establish module availability at organisation level.
+Department Assignment: Distribute available modules to selected departments.
+Business Unit Assignment: Distribute department-available modules to selected business units.
+Assignment Management: View, modify and revoke existing module assignments.
+Module Distribution Overview: Display where modules are available across the organisation.
+Availability Management: Control module availability within assigned organisational scopes.
+Module Assignment Levels:
+Organisation.
+Department.
+Business Unit.
+Availability Rule: A module must be included in the organisation's active subscription before it can be distributed. Department and business unit assignments must respect availability at their respective parent levels.
+5. Roles
+Purpose: Enables organisations to create custom access roles that determine the modules and operational permissions available to assigned users.
+Roles represent system authorisation profiles rather than predefined job titles or organisational positions.
+Functionalities:
+Role Creation: Create custom roles using organisation-defined names, codes and descriptions.
+Role Management: View, edit and manage existing roles.
+Module Association: Associate roles with modules available within their organisational scope.
+Permission Assignment: Assign STOXA-defined permissions to roles.
+Data Scope Configuration: Define organisational and record-level access boundaries.
+Role Assignment Overview: View users assigned to individual roles.
+Permission Overview: Display permissions associated with each role.
+Role Status: Activate or deactivate custom roles.
+6. Permissions
+Purpose: Provides access to STOXA's centrally maintained permission catalogue and enables organisations to assign available permissions to their custom roles.
+STOXA defines the available permissions according to the functionality of each module. Organisations can assign and revoke these permissions but cannot independently create arbitrary system permissions.
+Functionalities:
+Permission Catalogue: Display available permissions across STOXA modules.
+Permission Classification: Group permissions according to their associated modules and functionalities.
+Permission Assignment: Assign selected permissions to organisational roles.
+Permission Revocation: Remove previously assigned permissions.
+Permission Overview: Display permissions assigned to individual roles.
+Effective Permission Inspection: Display the resulting permissions applicable to roles and users.
+Permission Scope: Apply organisational and data-access restrictions.
+Permission Categories:
+View.
+Create.
+Edit.
+Delete.
+Approve.
+Export.
+Manage.
+Other module-specific actions.
+Example: The Finance module may provide finance.view, finance.create, finance.edit and finance.approve. These permissions represent individual capabilities within Finance and can be assigned to roles according to organisational requirements.
+b. Order
+The Access Module follows a dependency-driven creation sequence. Each stage establishes the organisational information or configuration required by subsequent stages.
+01. Departments: Establish the organisation's departmental structure.
+02. Business Units: Create operational subdivisions and associate them with their respective departments or independent organisational placements.
+03. Modules: Distribute subscribed STOXA modules across the organisation, departments and business units.
+04. Roles: Create custom organisational roles and define their intended module access.
+05. Permissions: Assign STOXA-defined permissions to the roles.
+06. Users: Create users, establish their organisational memberships and assign their authorised roles.
+Overall Creation Sequence:
+Departments → Business Units → Modules → Roles → Permissions → Users.
+Dependency: Each creation wizard retrieves its selectable resources from previously established records. For example, Business Units retrieves existing departments, while Users retrieves available departments, units and roles.
+Reconfiguration: This sequence represents the recommended initial configuration process. It does not prevent organisations from adding departments, units, modules, roles or users after initial setup.
+c. Operational Flow
+1. Departments — Creation Flow
+Entry Point: Access Module → Departments → Create Department.
+The department creation process establishes a department's identity, organisational relationships, leadership and module availability.
+Step 01 — Department Details: The administrator enters the department name, department code and description.
+Step 02 — Department Structure: The administrator selects an existing parent department where hierarchical departmental structures are supported.
+Step 03 — Business Units: The administrator may create or associate business units with the department, where applicable.
+Step 04 — Leadership: The administrator selects the department head or authorised manager from eligible organisational users.
+Step 05 — Module Access: The administrator selects the subscribed modules that should be available to the department.
+Step 06 — Review & Create: STOXA displays the department information, associated units, leadership and module assignments for review before creation.
+System Processing:
+Validate department information and required fields.
+Check department code uniqueness within the organisation.
+Validate parent department relationships.
+Validate selected module subscription entitlements.
+Validate leadership assignments.
+Create the department record.
+Persist applicable relationships and module assignments.
+Record the creation event in the audit log.
+2. Business Units — Creation Flow
+Entry Point: Access Module → Business Units → Create Business Unit.
+The business unit creation process establishes an operational subdivision and associates it with the appropriate organisational structure.
+Step 01 — Unit Details: The administrator enters the business unit name, code and description.
+Step 02 — Organisational Association: The administrator selects an existing department or chooses an independent organisational placement.
+Step 03 — Leadership: The administrator assigns a unit manager and any applicable authorised supervisors.
+Step 04 — Module Access: The administrator selects modules available within the business unit, subject to its parent department's module availability where applicable.
+Step 05 — Review & Create: STOXA presents the unit details, organisational association, leadership and module assignments for confirmation.
+System Processing:
+Validate business unit information.
+Check unit code uniqueness within the organisation.
+Validate department association.
+Validate leadership assignments.
+Validate module availability.
+Create the business unit record.
+Persist organisational relationships and module assignments.
+Record the creation event.
+3. Modules — Assignment Flow
+Entry Point: Access Module → Modules → Assign Module.
+The module assignment process determines where a subscribed module becomes available within the organisation.
+Step 01 — Module Selection: The administrator selects a module from the organisation's available subscription entitlements.
+Step 02 — Assignment Level: The administrator selects the organisational level at which the module should be made available.
+Step 03 — Assignment Targets: The administrator selects the relevant departments or business units when assigning below organisation level.
+Step 04 — Access Configuration: The administrator configures applicable availability settings and restrictions.
+Step 05 — Review & Assign: STOXA presents the selected module, organisational targets and resulting availability before applying the assignments.
+System Processing:
+Retrieve organisation subscription entitlements.
+Validate the selected module.
+Validate target organisational records.
+Check parent-level module availability.
+Create module assignments.
+Recalculate affected effective-access information.
+Update applicable module visibility.
+Record assignment changes.
+4. Roles — Creation Flow
+Entry Point: Access Module → Roles → Create Role.
+The role creation process establishes a custom authorisation profile and defines the modules, permissions and organisational scope associated with it.
+Step 01 — Role Details: The administrator enters the role name, code and description.
+Step 02 — Module Selection: The administrator selects modules available within the intended role scope.
+Step 03 — Permission Assignment: The administrator selects available permissions for each selected module.
+Step 04 — Data Scope: The administrator configures the organisational and record-level boundaries applicable to the role.
+Step 05 — Role Restrictions: The administrator configures applicable restrictions, approval limits and separation-of-duties requirements.
+Step 06 — Review & Create: STOXA displays the complete role configuration for review before creation.
+System Processing:
+Validate role information.
+Check role uniqueness within the organisation.
+Retrieve available module assignments.
+Retrieve STOXA's permission catalogue.
+Validate selected permissions against module availability.
+Validate data-scope configuration.
+Create the role.
+Persist role-module and role-permission relationships.
+Record the creation event.
+5. Permissions — Assignment Flow
+Entry Point: Access Module → Permissions → Assign Permissions.
+The permission assignment process enables administrators to configure the specific actions an existing role can perform within its authorised modules.
+Step 01 — Assignment Target: The administrator selects an existing organisational role.
+Step 02 — Module Selection: The administrator selects an eligible module associated with the role's organisational scope.
+Step 03 — Permission Selection: STOXA displays the available permissions for the selected module, allowing the administrator to select the required actions.
+Step 04 — Access Scope: The administrator configures applicable organisational and data-access restrictions.
+Step 05 — Review & Assign: STOXA presents the selected role, module, permissions and scope for confirmation.
+System Processing:
+Retrieve the selected role.
+Retrieve eligible modules.
+Retrieve available permission definitions.
+Validate role-module eligibility.
+Validate permission compatibility.
+Apply permission assignments.
+Recalculate affected effective access.
+Record permission changes.
+Permission assignment must also be available within the Role Creation Wizard so that administrators can configure permissions without leaving the role creation process.
+6. Users — Creation Flow
+Entry Point: Access Module → Users → Add User.
+The user creation process establishes an organisation membership, associates the user with the relevant organisational structures and assigns the appropriate roles.
+Step 01 — Personal Details: The administrator enters the user's personal information, including first name, last name, email address and phone number.
+Step 02 — Account Setup: The administrator configures the account invitation and onboarding method.
+Step 03 — Organisational Assignment: The administrator assigns the user to the applicable departments and business units.
+Step 04 — Role Assignment: The administrator assigns one or multiple eligible organisational roles.
+Step 05 — Module Access: STOXA displays the user's resulting module availability based on subscription entitlements, organisational assignments and role configuration.
+Step 06 — Review & Create: STOXA displays the user's information, organisational memberships and role assignments for confirmation before creating the membership and issuing an invitation.
+System Processing:
+Validate user information.
+Check identity and organisation membership constraints.
+Create or associate the user identity.
+Create the organisation membership.
+Persist organisational assignments.
+Assign authorised roles.
+Calculate effective permissions.
+Generate and issue the invitation.
+Record the creation event.
+A newly invited user must complete the required account activation and applicable security processes before obtaining authenticated workspace access.
+d. Frontend Structure
+The Access Module frontend should follow STOXA's modular React architecture. Each submodule maintains its own pages, components, hooks, services and validation schemas while using shared platform components for common interface behaviour.
+Proposed Directory Structure
+frontend/src/modules/access/
+│
+├── pages/
+│ ├── AccessOverview.jsx
+│ ├── users/
+│ ├── departments/
+│ ├── business-units/
+│ ├── modules/
+│ ├── roles/
+│ └── permissions/
+│
+├── components/
+│ ├── layout/
+│ │ ├── AccessLayout.jsx
+│ │ ├── AccessSidebar.jsx
+│ │ └── AccessHeader.jsx
+│ │
+│ ├── shared/
+│ │ ├── AccessDataTable.jsx
+│ │ ├── AccessSearch.jsx
+│ │ ├── AccessFilters.jsx
+│ │ ├── AccessStatusBadge.jsx
+│ │ ├── AccessSummaryCard.jsx
+│ │ └── AccessDetailsDrawer.jsx
+│ │
+│ ├── users/
+│ ├── departments/
+│ ├── business-units/
+│ ├── modules/
+│ ├── roles/
+│ └── permissions/
+│
+├── wizards/
+│ ├── users/
+│ │ ├── UserWizard.jsx
+│ │ └── steps/
+│ ├── departments/
+│ │ ├── DepartmentWizard.jsx
+│ │ └── steps/
+│ ├── business-units/
+│ │ ├── BusinessUnitWizard.jsx
+│ │ └── steps/
+│ ├── modules/
+│ │ ├── ModuleAssignmentWizard.jsx
+│ │ └── steps/
+│ ├── roles/
+│ │ ├── RoleWizard.jsx
+│ │ └── steps/
+│ └── permissions/
+│ ├── PermissionAssignmentWizard.jsx
+│ └── steps/
+│
+├── hooks/
+├── services/
+├── schemas/
+└── utils/
+Frontend Components
+Component
+Responsibility
+AccessLayout
+Provides the shared Access Module layout.
+AccessSidebar
+Displays Access Module navigation.
+AccessHeader
+Displays page title and contextual actions.
+AccessDataTable
+Provides reusable listing tables.
+AccessSearch
+Handles record searching.
+AccessFilters
+Provides filtering controls.
+AccessStatusBadge
+Displays record statuses.
+AccessSummaryCard
+Displays access-related statistics.
+AccessDetailsDrawer
+Displays selected record information.
+WizardLayout
+Provides the shared creation wizard layout.
+StepNavigator
+Controls wizard step navigation and progress.
+WizardStepContent
+Renders the active creation step.
+WizardReview
+Displays information before submission.
+WizardConfirmation
+Displays successful creation results.
+Submodule Components
+Submodule
+Components
+Users
+UserTable, UserDetails, UserProfile, UserStatus, UserRoleAssignments, UserOrganisationAssignments
+Departments
+DepartmentTable, DepartmentDetails, DepartmentHierarchy, DepartmentLeadership, DepartmentModuleAssignments
+Business Units
+BusinessUnitTable, BusinessUnitDetails, DepartmentAssociation, UnitLeadership, UnitModuleAssignments
+Modules
+ModuleDirectory, ModuleAvailability, ModuleAssignmentTable, ModuleDistributionView
+Roles
+RoleTable, RoleDetails, RoleModuleSelector, RolePermissionMatrix, RoleScopeConfiguration
+Permissions
+PermissionCatalogue, PermissionCategoryList, PermissionAssignmentMatrix, EffectivePermissionView
+Frontend Hooks
+Hook
+Responsibility
+useUsers
+Retrieves, creates and manages users.
+useDepartments
+Retrieves and manages departments.
+useBusinessUnits
+Retrieves and manages business units.
+useModuleAssignments
+Manages module distribution and availability.
+useRoles
+Retrieves and manages organisational roles.
+usePermissions
+Retrieves and manages permission assignments.
+useEffectiveAccess
+Retrieves calculated user access.
+useAccessWizard
+Manages shared wizard state, step progression and validation.
+Frontend Services
+Service
+Responsibility
+userService
+Handles user and organisation membership API requests.
+departmentService
+Handles department API requests.
+businessUnitService
+Handles business unit API requests.
+moduleAccessService
+Handles module availability and assignment requests.
+roleService
+Handles role management and role assignments.
+permissionService
+Handles permission catalogue and assignment requests.
+Validation Schemas
+Schema
+Responsibility
+userSchemas
+Validates user details and assignments.
+departmentSchemas
+Validates department information.
+businessUnitSchemas
+Validates unit information and associations.
+moduleAccessSchemas
+Validates module assignments.
+roleSchemas
+Validates role configuration.
+permissionSchemas
+Validates permission assignments.
+Frontend Routing
+/workspace/access
+/workspace/access/users
+/workspace/access/users/new
+/workspace/access/departments
+/workspace/access/departments/new
+/workspace/access/business-units
+/workspace/access/business-units/new
+/workspace/access/modules
+/workspace/access/modules/assign
+/workspace/access/roles
+/workspace/access/roles/new
+/workspace/access/permissions
+/workspace/access/permissions/assign
+All routes must be protected by the application's authorisation system. The frontend should display only the navigation and operations available to the authenticated user.
+e. Backend Structure
+The Access Module backend should follow STOXA's modular backend architecture, separating request handling, business logic, data access, validation and access enforcement.
+Proposed Directory Structure
+backend/src/modules/access/
+│
+├── users/
+│ ├── user.controller.js
+│ ├── user.service.js
+│ ├── user.repository.js
+│ ├── user.routes.js
+│ └── user.validation.js
+│
+├── departments/
+│ ├── department.controller.js
+│ ├── department.service.js
+│ ├── department.repository.js
+│ ├── department.routes.js
+│ └── department.validation.js
+│
+├── business-units/
+│ ├── businessUnit.controller.js
+│ ├── businessUnit.service.js
+│ ├── businessUnit.repository.js
+│ ├── businessUnit.routes.js
+│ └── businessUnit.validation.js
+│
+├── modules/
+│ ├── moduleAccess.controller.js
+│ ├── moduleAccess.service.js
+│ ├── moduleAccess.repository.js
+│ ├── moduleAccess.routes.js
+│ └── moduleAccess.validation.js
+│
+├── roles/
+│ ├── role.controller.js
+│ ├── role.service.js
+│ ├── role.repository.js
+│ ├── role.routes.js
+│ └── role.validation.js
+│
+├── permissions/
+│ ├── permission.controller.js
+│ ├── permission.service.js
+│ ├── permission.repository.js
+│ ├── permission.routes.js
+│ └── permission.validation.js
+│
+├── middleware/
+│ ├── requireOrganisation.js
+│ ├── requireModuleEntitlement.js
+│ ├── requireModuleAccess.js
+│ ├── requirePermission.js
+│ ├── requireDataScope.js
+│ └── validateOrganisationScope.js
+│
+├── services/
+│ ├── accessResolution.service.js
+│ ├── accessAssignment.service.js
+│ ├── moduleVisibility.service.js
+│ └── accessAudit.service.js
+│
+└── utils/
+├── permissionEvaluator.js
+└── accessConstants.js
+Backend Components and Responsibilities
+Component
+Responsibility
+Controllers
+Receive requests, invoke appropriate services and return standardised responses.
+Services
+Implement creation, modification, assignment and access-resolution business logic.
+Repositories
+Handle database operations and organisation-scoped data retrieval.
+Routes
+Define API endpoints and connect them to controllers and middleware.
+Validation
+Validate payloads, identifiers, relationships and business constraints.
+Middleware
+Enforce authentication context, organisation scope, module availability and permissions.
+Access Resolution Service
+Calculate effective access based on organisational assignments and roles.
+Access Assignment Service
+Manage relationships between users, departments, units, modules and roles.
+Module Visibility Service
+Determine which modules are available to users and organisational scopes.
+Access Audit Service
+Record relevant organisational access changes.
+Backend Middleware
+Middleware
+Functionality
+authenticate
+Verifies the authenticated identity.
+requireOrganisation
+Establishes and validates organisation context.
+requireModuleEntitlement
+Confirms that the organisation has an active entitlement to the requested module.
+requireModuleAccess
+Checks whether the module is available within the user's organisational scope.
+requirePermission
+Verifies whether the user has the required action permission.
+requireDataScope
+Restricts access to authorised organisational and record-level boundaries.
+validateOrganisationScope
+Prevents access to records belonging to another organisation.
+Suggested Database Entities
+Entity
+Responsibility
+OrganisationDepartment
+Stores organisational department records.
+OrganisationBusinessUnit
+Stores business unit records.
+OrganisationUser
+Stores organisation membership relationships.
+OrganisationUserDepartment
+Associates users with departments.
+OrganisationUserBusinessUnit
+Associates users with business units.
+ModuleEntitlement
+Stores organisation subscription entitlements.
+OrganisationModuleAssignment
+Stores module availability assignments.
+OrganisationRole
+Stores custom organisational roles.
+RoleModule
+Stores role-module relationships.
+SystemPermission
+Stores STOXA's master permission catalogue.
+RolePermission
+Stores role-permission assignments.
+UserRole
+Stores user-role assignments.
+AccessAuditEvent
+Records access-related events.
+Access Resolution and Enforcement
+Subscription Entitlement: The organisation must have an active subscription entitlement to the requested module.
+Organisational Availability: The module must be available at the relevant organisational level, respecting parent-level restrictions.
+User Membership: The user must have a valid organisational membership and applicable departmental or business unit assignments.
+Role Authorisation: The user must have an assigned role that permits the requested module and action.
+Data Scope: The requested record must fall within the user's authorised organisational and data boundaries.
+All these checks must be enforced on the backend. Multiple roles must be evaluated using an explicit permission aggregation and restriction policy. Changes to roles, assignments or module availability must invalidate or refresh affected access information.
+1.2 SECURITY MODULE
+The Security Module provides the authentication security infrastructure required to protect STOXA user accounts and maintain secure authenticated workspace access.
+Sprint 3 introduces two primary security submodules: Multi-Factor Authentication (MFA) and Sessions.
+MFA introduces an additional verification factor beyond primary credentials, while Sessions manages authenticated access throughout its lifecycle.
+a. Submodules
+1. Multi-Factor Authentication (MFA)
+Purpose: Introduces additional authentication verification beyond the user's primary credentials to strengthen account security.
+Functionalities:
+MFA Enrolment: Enable users to register an additional authentication factor.
+Authenticator Application: Support authenticator applications using Time-Based One-Time Passwords (TOTP).
+MFA Verification: Validate authenticator-generated verification codes.
+MFA Policy Management: Allow authorised administrators to configure organisational MFA requirements.
+MFA Enforcement: Require MFA where applicable during authentication.
+Recovery Codes: Generate single-use recovery codes for account recovery.
+MFA Reset: Support authorised procedures for resetting MFA enrolment.
+MFA Status: Display whether MFA is enabled, pending or required.
+Security Events: Record MFA enrolment, verification, failure and reset activities.
+Initial MFA Method: Authenticator applications using TOTP are the recommended Sprint 3 implementation.
+MFA Enrolment: Users authenticate using their primary credentials, initiate enrolment, scan a QR code using an authenticator application and submit a generated verification code. Once successfully verified, MFA is activated and recovery codes are generated.
+MFA Verification: During authentication, STOXA evaluates the applicable MFA requirements. Where MFA is required, the user must complete the additional verification challenge before authentication is finalised.
+2. Sessions
+Purpose: Manages authenticated user sessions across STOXA, providing visibility and control over active authentication states.
+Functionalities:
+Session Creation: Automatically create authenticated sessions after successful authentication.
+Active Sessions: Display currently active user sessions.
+Session Details: Display relevant device, browser, network and timestamp information.
+Current Session Identification: Identify the session currently being used by the user.
+Session Revocation: Allow authorised users or administrators to revoke applicable sessions.
+Terminate Other Sessions: Allow users to terminate their other active sessions.
+Session Expiration: Automatically expire sessions according to configured policies.
+Inactive Session Management: Enforce inactivity-based expiration.
+Session Validation: Validate session status during authenticated requests.
+Session History: Maintain relevant session records according to retention policies.
+Security Events: Record session creation, expiration and revocation events.
+Session Information:
+Session identifier.
+User identifier.
+Organisation identifier.
+Device information.
+Browser information.
+IP address, where available.
+Creation timestamp.
+Last activity timestamp.
+Expiration timestamp.
+Session status.
+Current-session indicator.
+Session States: Active, Expired and Revoked.
+b. Order
+The Security Module follows an authentication-dependent operational sequence.
+01. MFA Policy Configuration: Establish the organisation's MFA requirements and applicable enforcement rules.
+02. MFA Enrolment: Users register and verify their authenticator applications according to applicable requirements.
+03. Authentication Verification: Users complete primary authentication and any required MFA challenge.
+04. Session Creation: STOXA automatically creates an authenticated session after successful authentication.
+05. Session Management: Users and authorised administrators view and manage sessions according to their permissions.
+06. Session Termination: Sessions are revoked or expire according to user actions and configured security policies.
+Overall Security Sequence:
+MFA Policy Configuration → MFA Enrolment → Authentication Verification → Session Creation → Session Management → Session Termination.
+Dependency: Session creation depends on successful authentication. MFA verification must be completed before session creation whenever MFA is required.
+Sessions are generated automatically by the authentication system. They are not manually created through an administrator-facing creation wizard.
+c. Operational Flow
+1. MFA — Configuration and Enrolment Flow
+Entry Point: Security Module → MFA → Configure MFA.
+The MFA configuration process establishes the authentication requirements applicable to the organisation.
+Organisation MFA Configuration:
+Step 01 — MFA Configuration: The authorised administrator opens the organisation's MFA settings.
+Step 02 — Policy Selection: The administrator selects whether MFA is optional or mandatory.
+Step 03 — Scope Configuration: The administrator defines the organisational scope to which the policy applies.
+Step 04 — Enforcement Configuration: The administrator establishes when the policy becomes effective and any applicable enrolment requirements.
+Step 05 — Review & Activate: STOXA presents the configured policy for review before activation.
+User MFA Enrolment:
+Step 01 — Security Setup: The user opens their account security settings or completes an applicable onboarding security requirement.
+Step 02 — Method Selection: The user selects authenticator application verification.
+Step 03 — Device Registration: STOXA generates an MFA secret and displays a QR code and manual setup key.
+Step 04 — Verification: The user enters the verification code generated by the authenticator application.
+Step 05 — Recovery Setup: STOXA generates recovery codes and presents them securely to the user.
+Step 06 — Completion: STOXA confirms successful MFA enrolment.
+System Processing:
+Validate the user's authenticated state.
+Check applicable organisation MFA policies.
+Generate a unique MFA secret.
+Encrypt and securely store the secret.
+Generate an enrolment challenge.
+Validate the submitted TOTP.
+Activate MFA after successful verification.
+Generate and securely store hashed recovery codes.
+Record the enrolment event.
+2. MFA — Authentication Verification Flow
+Entry Point: Existing STOXA Authentication Module → Login.
+MFA integrates directly into the existing authentication process rather than operating as an independent login system.
+Step 01 — Primary Authentication: The user submits their login credentials.
+Step 02 — Credential Validation: STOXA validates the supplied credentials.
+Step 03 — MFA Policy Evaluation: The backend determines whether MFA is required for the user.
+Step 04 — MFA Challenge: Where required, STOXA generates a temporary verification challenge.
+Step 05 — Verification: The user submits an authenticator-generated code or an eligible recovery code.
+Step 06 — Authentication Completion: Following successful verification, STOXA completes authentication.
+Step 07 — Session Creation: The Session submodule creates the authenticated session.
+Step 08 — Workspace Access: The user is redirected to their authorised STOXA workspace.
+Failure Handling: Invalid verification codes, expired challenges and excessive verification attempts must be rejected. Authentication must remain incomplete until all applicable security requirements are satisfied.
+3. Sessions — Creation Flow
+Trigger: Successful completion of authentication, including MFA where required.
+Session creation is an automatic backend operation and does not require an administrator-facing creation wizard.
+System Processing:
+Generate a unique session identifier.
+Associate the session with the authenticated user.
+Associate the session with the relevant organisation context.
+Capture available device and browser information.
+Capture available network metadata.
+Establish session creation and expiration timestamps.
+Persist the session record.
+Establish the authenticated session credentials.
+Record the session creation event.
+4. Sessions — Management Flow
+Entry Point: Security Module → Sessions.
+The Sessions interface provides visibility into authenticated sessions and allows authorised session management operations.
+Session Overview: Display active sessions, including device information, browser details, last activity, creation time and current-session identification.
+Session Details: Display the selected session's available information and status.
+Revoke Session: An authorised user or administrator selects a session and initiates revocation. STOXA validates the requester's authority and the session's ownership or organisational scope before invalidating the session.
+Terminate Other Sessions: The user initiates termination of all other active sessions while preserving the current session.
+Session Expiration: STOXA automatically expires sessions according to absolute and inactivity-based expiration policies.
+System Processing:
+Validate the requesting user's authentication.
+Verify session ownership or administrative authority.
+Check organisational scope.
+Update the session status.
+Invalidate associated authentication credentials.
+Reject subsequent requests using revoked or expired sessions.
+Record the operation in the security audit log.
+Revoking a session must invalidate its actual backend authentication credentials rather than merely removing it from the frontend listing.
+d. Frontend Structure
+The Security Module frontend should follow STOXA's modular React architecture and integrate with the existing authentication interfaces.
+Proposed Directory Structure
+frontend/src/modules/security/
+│
+├── pages/
+│ ├── SecurityOverview.jsx
+│ │
+│ ├── mfa/
+│ │ ├── MFAOverviewPage.jsx
+│ │ ├── MFAPolicyPage.jsx
+│ │ ├── MFAEnrollmentPage.jsx
+│ │ └── MFARecoveryPage.jsx
+│ │
+│ └── sessions/
+│ ├── SessionsPage.jsx
+│ └── SessionDetailsPage.jsx
+│
+├── components/
+│ ├── layout/
+│ │ ├── SecurityLayout.jsx
+│ │ ├── SecuritySidebar.jsx
+│ │ └── SecurityHeader.jsx
+│ │
+│ ├── mfa/
+│ │ ├── MFAStatusCard.jsx
+│ │ ├── MFAPolicyCard.jsx
+│ │ ├── AuthenticatorSetup.jsx
+│ │ ├── MFAQRCode.jsx
+│ │ ├── MFAVerificationForm.jsx
+│ │ └── RecoveryCodesDisplay.jsx
+│ │
+│ └── sessions/
+│ ├── SessionTable.jsx
+│ ├── SessionCard.jsx
+│ ├── SessionDetailsDrawer.jsx
+│ ├── DeviceInformation.jsx
+│ └── RevokeSessionDialog.jsx
+│
+├── hooks/
+├── services/
+├── schemas/
+└── utils/
+Frontend Components
+Component
+Responsibility
+SecurityLayout
+Provides the shared Security Module layout.
+SecuritySidebar
+Displays Security Module navigation.
+SecurityHeader
+Displays page title and contextual actions.
+MFAStatusCard
+Displays the user's MFA enrolment and verification status.
+MFAPolicyCard
+Displays applicable organisation MFA requirements.
+AuthenticatorSetup
+Manages the authenticator enrolment interface.
+MFAQRCode
+Displays the QR code and manual setup information.
+MFAVerificationForm
+Collects and submits verification codes.
+RecoveryCodesDisplay
+Presents generated recovery codes securely.
+SessionTable
+Displays session records.
+SessionCard
+Displays individual session information.
+SessionDetailsDrawer
+Displays detailed session information.
+DeviceInformation
+Displays device and browser metadata.
+RevokeSessionDialog
+Confirms session revocation.
+Frontend Hooks
+Hook
+Responsibility
+useMFA
+Retrieves user MFA status.
+useMFAPolicy
+Retrieves applicable organisation MFA policies.
+useMFAEnrollment
+Manages MFA enrolment state and operations.
+useMFAVerification
+Handles MFA verification requests.
+useSessions
+Retrieves session records.
+useSessionManagement
+Handles session revocation and management operations.
+Frontend Services
+Service
+Responsibility
+mfaService
+Handles MFA enrolment, verification and status API requests.
+mfaPolicyService
+Handles organisation MFA policy requests.
+sessionService
+Handles session retrieval, details and revocation requests.
+Frontend Validation Schemas
+Schema
+Responsibility
+mfaSchemas
+Validates MFA enrolment, verification and policy inputs.
+sessionSchemas
+Validates session-management request inputs.
+Frontend Routing
+/workspace/security
+/workspace/security/mfa
+/workspace/security/mfa/policy
+/workspace/security/mfa/enrollment
+/workspace/security/mfa/recovery
+/workspace/security/sessions
+/workspace/security/sessions/:sessionId
+User-facing security settings must also be accessible through the user's account settings, allowing individuals to manage their own MFA enrolment and personal sessions without requiring organisation administration permissions.
+e. Backend Structure
+The Security Module backend should follow STOXA's modular backend architecture and integrate with the existing authentication services.
+Proposed Directory Structure
+backend/src/modules/security/
+│
+├── mfa/
+│ ├── mfa.controller.js
+│ ├── mfa.service.js
+│ ├── mfa.repository.js
+│ ├── mfa.routes.js
+│ ├── mfa.validation.js
+│ └── mfa.crypto.js
+│
+├── sessions/
+│ ├── session.controller.js
+│ ├── session.service.js
+│ ├── session.repository.js
+│ ├── session.routes.js
+│ └── session.validation.js
+│
+├── policies/
+│ ├── securityPolicy.controller.js
+│ ├── securityPolicy.service.js
+│ └── securityPolicy.repository.js
+│
+├── middleware/
+│ ├── requireMFA.js
+│ ├── requireVerifiedMFA.js
+│ ├── validateSession.js
+│ ├── requireActiveSession.js
+│ ├── enforceSessionExpiry.js
+│ └── requireSecurityPermission.js
+│
+├── services/
+│ ├── securityAudit.service.js
+│ ├── mfaChallenge.service.js
+│ └── sessionInvalidation.service.js
+│
+└── utils/
+├── totp.js
+├── recoveryCodes.js
+├── sessionConstants.js
+└── securityConstants.js
+Backend Components and Responsibilities
+Component
+Responsibility
+Controllers
+Receive MFA, policy and session requests and return standardised responses.
+Services
+Implement MFA enrolment, verification, policy enforcement, session creation and management.
+Repositories
+Handle persistent storage and retrieval of security records.
+Routes
+Define security API endpoints and connect them to controllers and middleware.
+Validation
+Validate MFA, policy and session request payloads.
+Middleware
+Enforce authentication, MFA requirements, session validity and security permissions.
+MFA Challenge Service
+Generate, manage and validate temporary MFA challenges.
+Security Audit Service
+Record relevant security events.
+Session Invalidation Service
+Invalidate sessions and associated authentication credentials.
+TOTP Utility
+Generate and validate time-based verification codes.
+Recovery Codes Utility
+Generate and validate single-use recovery codes.
+Backend Middleware
+Middleware
+Functionality
+authenticate
+Verifies primary authentication credentials or establishes the authenticated identity.
+requireMFA
+Determines whether MFA verification is required by applicable security policies.
+requireVerifiedMFA
+Ensures required MFA verification has been completed.
+validateSession
+Validates the supplied authenticated session.
+requireActiveSession
+Rejects revoked or inactive sessions.
+enforceSessionExpiry
+Enforces absolute and inactivity-based expiration.
+requireSecurityPermission
+Restricts administrative security operations to authorised users.
+Suggested Database Entities
+Entity
+Responsibility
+UserMFA
+Stores user MFA configuration and enrolment status.
+MFAVerificationChallenge
+Stores temporary MFA verification challenges.
+MFARecoveryCode
+Stores hashed recovery codes and their usage status.
+OrganisationSecurityPolicy
+Stores organisation-level MFA requirements.
+UserSession
+Stores authenticated session records.
+SecurityAuditEvent
+Records security-related events.
+MFA Security Enforcement
+Secret Protection: TOTP secrets must be encrypted at rest and must never be returned through ordinary API responses after enrolment.
+Challenge Expiration: MFA verification challenges must have a limited validity period.
+Replay Protection: Previously accepted TOTP codes must not be reusable within the applicable verification window.
+Rate Limiting: Verification attempts must be restricted to prevent brute-force attacks.
+Recovery Code Protection: Recovery codes must be stored as hashes and invalidated after successful use.
+MFA Reset Protection: MFA reset operations must require appropriate identity verification and administrative authorisation where applicable.
+Session Security Enforcement
+Secure Session Credentials: Authentication credentials must be protected using appropriate secure cookie or token-storage mechanisms.
+Session Validation: Protected requests must validate the session's current status.
+Session Expiration: Sessions must support absolute and inactivity-based expiration.
+Immediate Revocation: Revoked sessions must become unusable for subsequent protected requests.
+Session Rotation: Applicable session credentials must be rotated after authentication and other security-sensitive events.
+Session Fixation Protection: Authentication must not continue using an untrusted pre-authentication session identifier.
+Auditability: Session creation, expiration and revocation must generate security audit events.
+1.0 ASSOCIATED MODULES — INTEGRATED OPERATIONAL FLOW
+The Access Module and Security Module operate as connected platform capabilities while maintaining separate responsibilities.
+The Access Module establishes organisational identity, module availability and authorisation. The Security Module protects authentication and manages authenticated sessions.
+The integrated user lifecycle follows this sequence:
+01. Organisational Setup: The organisation creates departments and business units.
+02. Module Distribution: The organisation assigns subscribed modules across its organisational structure.
+03. Role Configuration: The organisation creates custom roles.
+04. Permission Configuration: Administrators assign STOXA-defined permissions to the roles.
+05. User Creation: Administrators create users and assign their organisational memberships and roles.
+06. Security Configuration: The organisation establishes its MFA requirements.
+07. User Activation: Invited users complete account activation and applicable MFA enrolment.
+08. Authentication: Users authenticate using their primary credentials and complete MFA verification where required.
+09. Session Creation: STOXA creates an authenticated session following successful authentication.
+10. Access Resolution: The Access Module calculates the user's effective module availability and permissions.
+11. Workspace Access: STOXA displays the modules and functionalities available to the authenticated user.
+12. Session Management: Users and authorised administrators manage applicable active sessions.
+Integrated Access Rule: Authentication establishes the user's identity, security verification establishes whether the authentication requirements have been satisfied, and authorisation determines what the authenticated user can access and perform. All applicable checks must succeed before protected operations are permitted.

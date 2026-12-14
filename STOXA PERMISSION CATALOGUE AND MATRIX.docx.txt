@@ -1,0 +1,1063 @@
+STOXA PERMISSION CATALOGUE AND MATRIX
+1. Standard Permission Actions
+Code
+Action
+Description
+C
+Create
+Create new records
+R
+Read
+View records
+U
+Update
+Modify records
+D
+Delete
+Delete records
+I
+Import
+Import external data
+E
+Export
+Export data
+UP
+Upload
+Upload files
+DN
+Download
+Download files
+SH
+Share
+Share authorised resources
+RP
+Replace
+Replace files or resources
+SB
+Submit
+Submit records or requests
+AP
+Approve
+Approve submissions
+RJ
+Reject
+Reject submissions
+RT
+Return
+Return submissions for correction
+CA
+Cancel
+Cancel operations
+AS
+Assign
+Assign responsibilities or resources
+RA
+Reassign
+Transfer assignments
+AR
+Archive
+Archive records
+RS
+Restore
+Restore archived records
+CF
+Configure
+Configure settings
+MG
+Manage
+Perform defined administrative operations
+EX
+Execute
+Execute authorised operations
+RC
+Reconcile
+Reconcile records or transactions
+AD
+Adjust
+Adjust quantities or values
+RV
+Receive
+Confirm receipt
+DS
+Dispatch
+Dispatch goods or resources
+VF
+Verify
+Verify records or information
+TM
+Terminate
+Terminate sessions or processes
+EN
+Enrol
+Enrol methods or credentials
+RE
+Reset
+Reset authorised settings or credentials
+OV
+Override
+Perform authorised exceptions
+2. Permission Naming Convention
+Format: MODULE.SUBMODULE.RESOURCE.ACTION
+Example:
+FINANCE.INVOICES.RECORD.CREATE
+Component
+Example
+Module
+FINANCE
+Sub-module
+INVOICES
+Resource
+RECORD
+Action
+CREATE
+3. PLATFORM AND FOUNDATION MODULES
+3.1 Organisation
+Sub-module
+Resource
+Permissions
+Organisation Profile
+Organisation Records
+R, U
+Registration
+Registration Records
+C, R, U
+Configuration
+Organisation Settings
+R, U, CF
+Structure
+Organisational Structure
+R, U
+Status
+Organisation Status
+R, U
+3.2 Tenant
+Sub-module
+Resource
+Permissions
+Tenant Management
+Tenant Records
+C, R, U, D
+Tenant Configuration
+Tenant Settings
+R, U, CF
+Tenant Status
+Tenant Status Records
+R, U
+Tenant Assignment
+Tenant Assignments
+C, R, U, D, AS, RA
+3.3 Account
+Sub-module
+Resource
+Permissions
+Account Management
+Account Records
+C, R, U, D
+Account Profile
+Account Details
+R, U
+Account Status
+Account Status Records
+R, U
+Account Recovery
+Recovery Records
+R, U, RE
+3.4 Access
+Sub-module
+Resource
+Permissions
+Users
+User Records
+C, R, U, D
+Users
+User Invitations
+C, R, U, D, AS
+Users
+User Status
+R, U
+Users
+User Details
+R, U
+Departments
+Department Records
+C, R, U, D
+Departments
+Department Status
+R, U
+Business Units
+Business Unit Records
+C, R, U, D
+Business Units
+Business Unit Status
+R, U
+Roles
+Role Records
+C, R, U, D
+Roles
+Role Permissions
+R, U, AS
+Roles
+Role Assignments
+C, R, U, D, AS, RA
+Permissions
+Permission Catalogue
+R
+Permissions
+Permission Assignments
+R, AS
+Permissions
+Scope Configuration
+R, U, CF
+Permissions
+Inheritance Configuration
+R, U, CF
+Module Access
+Module Availability
+R
+Module Access
+Module Assignments
+R, U, AS
+Module Access
+Module Configuration
+R, U, CF
+3.5 Security
+Sub-module
+Resource
+Permissions
+MFA
+MFA Configuration
+R, U, CF
+MFA
+MFA Enrolment
+C, R, U, D, EN
+MFA
+MFA Verification
+R, VF
+MFA
+Recovery Methods
+C, R, U, D
+Sessions
+Session Records
+R
+Sessions
+Session Termination
+R, TM
+Sessions
+Session Policies
+R, U, CF
+Sessions
+Session Monitoring
+R
+Security Policies
+Authentication Policies
+R, U, CF
+Security Policies
+Security Restrictions
+R, U, CF
+Security Audit
+Security Events
+R, E, DN
+3.6 Settings
+Sub-module
+Resource
+Permissions
+General Settings
+General Configuration
+R, U, CF
+Regional Settings
+Locale and Time Settings
+R, U, CF
+Organisation Preferences
+Preference Records
+R, U, CF
+System Preferences
+System Configuration
+R, U, CF
+3.7 Notifications
+Sub-module
+Resource
+Permissions
+Notifications
+Notification Records
+C, R, U, D
+Preferences
+Preference Records
+R, U
+Templates
+Template Records
+C, R, U, D
+Configuration
+Notification Settings
+R, U, CF
+3.8 Storage
+Sub-module
+Resource
+Permissions
+Files and Documents
+File Records
+C, R, U, D
+Files and Documents
+File Uploads
+UP
+Files and Documents
+File Downloads
+DN
+Files and Documents
+File Sharing
+SH
+Files and Documents
+File Replacement
+RP
+Data Management
+Data Import
+I
+Data Management
+Data Export
+E
+Storage Configuration
+Storage Settings
+R, U, CF, MG
+3.9 Workflow
+Sub-module
+Resource
+Permissions
+Definitions
+Workflow Definitions
+C, R, U, D
+Definitions
+Workflow Configuration
+R, U, CF
+Instances
+Workflow Records
+C, R, U, D
+Instances
+Submission
+SB, CA
+Assignments
+Workflow Assignments
+AS, RA
+Approvals
+Approval Records
+R, AP, RJ, RT
+History
+Workflow History
+R
+Settings
+Workflow Settings
+R, U, CF
+3.10 Insights
+Sub-module
+Resource
+Permissions
+Dashboards
+Dashboard Records
+C, R, U, D
+Reports
+Report Records
+C, R, U, D
+Reports
+Report Generation
+R, E
+Analytics
+Analytics Records
+R
+Analytics
+Analytics Export
+E, DN
+Settings
+Insights Configuration
+R, U, CF
+3.11 Space
+Sub-module
+Resource
+Permissions
+Workspace
+Workspace Records
+C, R, U, D
+Applications
+Application Access
+R, AS
+Pinned Applications
+Pinned App Records
+C, R, U, D
+Settings
+Workspace Configuration
+R, U, CF
+4. BUSINESS MODULES
+4.1 Procurement
+Sub-module
+Resource
+Permissions
+Purchase Requests
+Request Records
+C, R, U, D
+Purchase Requests
+Submission
+SB, CA
+Purchase Requests
+Approval
+R, AP, RJ, RT
+Purchase Orders
+Order Records
+C, R, U, D
+Purchase Orders
+Approval
+R, AP, RJ, RT
+Purchase Orders
+Issuance
+SB, CA
+Purchase Orders
+Documents
+R, UP, DN, RP, D
+Quotations
+Quotation Records
+C, R, U, D
+Quotations
+Quotation Documents
+R, UP, DN, RP, D
+Reports
+Procurement Reports
+C, R, U, D
+Reports
+Report Export
+E, DN
+Settings
+Procurement Configuration
+R, U, CF
+4.2 Inventory
+Sub-module
+Resource
+Permissions
+Stock
+Stock Records
+C, R, U, D
+Stock
+Stock Import
+I
+Stock
+Stock Export
+E
+Adjustments
+Adjustment Records
+C, R, U, D
+Adjustments
+Adjustment Approval
+R, AP, RJ
+Adjustments
+Adjustment Execution
+AD
+Transfers
+Transfer Records
+C, R, U, D
+Transfers
+Transfer Approval
+R, AP, RJ
+Transfers
+Transfer Execution
+EX
+Stocktakes
+Stocktake Records
+C, R, U, D
+Stocktakes
+Stocktake Submission
+SB
+Stocktakes
+Stocktake Approval
+R, AP, RJ
+Reports
+Inventory Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Inventory Configuration
+R, U, CF
+4.3 Finance
+Sub-module
+Resource
+Permissions
+Payables
+Payable Records
+C, R, U, D
+Payables
+Payable Approval
+R, AP, RJ, RT
+Receivables
+Receivable Records
+C, R, U, D
+Receivables
+Receivable Approval
+R, AP, RJ, RT
+Invoices
+Invoice Records
+C, R, U, D
+Invoices
+Invoice Documents
+R, UP, DN, RP, D
+Invoices
+Invoice Approval
+R, AP, RJ, RT
+Payments
+Payment Records
+C, R, U
+Payments
+Payment Authorisation
+R, AP, RJ
+Payments
+Payment Execution
+R, EX
+Budgets
+Budget Records
+C, R, U, D
+Budgets
+Budget Approval
+R, AP, RJ
+Reports
+Finance Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Finance Configuration
+R, U, CF
+4.4 Supplier
+Sub-module
+Resource
+Permissions
+Supplier Profiles
+Supplier Records
+C, R, U, D
+Supplier Documents
+Supplier Documents
+R, UP, DN, RP, D
+Evaluations
+Evaluation Records
+C, R, U, D
+Evaluations
+Evaluation Approval
+R, AP, RJ
+Contracts
+Contract Records
+C, R, U, D
+Contracts
+Contract Documents
+R, UP, DN, RP, D
+Reports
+Supplier Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Supplier Configuration
+R, U, CF
+4.5 Product
+Sub-module
+Resource
+Permissions
+Products
+Product Records
+C, R, U, D
+Products
+Product Import
+I
+Products
+Product Export
+E
+Categories
+Category Records
+C, R, U, D
+Variants
+Variant Records
+C, R, U, D
+Media
+Product Media
+R, UP, DN, RP, D
+Settings
+Product Configuration
+R, U, CF
+4.6 Warehouse
+Sub-module
+Resource
+Permissions
+Warehouses
+Warehouse Records
+C, R, U, D
+Locations
+Location Records
+C, R, U, D
+Receiving
+Receiving Records
+C, R, U, D
+Receiving
+Receipt Confirmation
+R, RV, VF
+Dispatch
+Dispatch Records
+C, R, U, D
+Dispatch
+Dispatch Execution
+R, DS
+Reports
+Warehouse Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Warehouse Configuration
+R, U, CF
+4.7 Sales
+Sub-module
+Resource
+Permissions
+Transactions
+Sales Transactions
+C, R, U, D
+Orders
+Sales Orders
+C, R, U, D
+Orders
+Order Approval
+R, AP, RJ
+Quotations
+Quotation Records
+C, R, U, D
+Quotations
+Quotation Documents
+R, UP, DN, RP, D
+Returns
+Return Records
+C, R, U, D
+Returns
+Return Approval
+R, AP, RJ
+Reports
+Sales Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Sales Configuration
+R, U, CF
+4.8 Customer
+Sub-module
+Resource
+Permissions
+Customer Profiles
+Customer Records
+C, R, U, D
+Customer Profiles
+Customer Import
+I
+Customer Profiles
+Customer Export
+E
+Interactions
+Interaction Records
+C, R, U, D
+Documents
+Customer Documents
+R, UP, DN, RP, D
+Reports
+Customer Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Customer Configuration
+R, U, CF
+4.9 Retail POS
+Sub-module
+Resource
+Permissions
+Registers
+Register Records
+C, R, U, D
+Sales
+POS Transactions
+C, R, U
+Sales
+Transaction Cancellation
+CA
+Refunds
+Refund Records
+C, R, U
+Refunds
+Refund Approval
+R, AP, RJ
+Cash Management
+Cash Records
+C, R, U
+Cash Management
+Cash Reconciliation
+C, R, U, RC
+Reports
+POS Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+POS Configuration
+R, U, CF
+4.10 Logistics
+Sub-module
+Resource
+Permissions
+Shipments
+Shipment Records
+C, R, U, D
+Shipments
+Shipment Assignment
+AS, RA
+Deliveries
+Delivery Records
+C, R, U, D
+Deliveries
+Delivery Confirmation
+R, SB, VF
+Fleet
+Fleet Records
+C, R, U, D
+Fleet
+Fleet Assignment
+AS, RA
+Reports
+Logistics Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Logistics Configuration
+R, U, CF
+4.11 Human Capital
+Sub-module
+Resource
+Permissions
+Employees
+Employee Records
+C, R, U, D
+Employees
+Employee Documents
+R, UP, DN, RP, D
+Leave
+Leave Requests
+C, R, U, D, SB
+Leave
+Leave Approval
+R, AP, RJ, RT
+Attendance
+Attendance Records
+C, R, U, D
+Attendance
+Attendance Import
+I
+Payroll
+Payroll Records
+C, R, U
+Payroll
+Payroll Approval
+R, AP, RJ
+Payroll
+Payroll Execution
+R, EX
+Reports
+HR Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+HR Configuration
+R, U, CF
+4.12 Project
+Sub-module
+Resource
+Permissions
+Projects
+Project Records
+C, R, U, D
+Projects
+Project Assignment
+AS, RA
+Tasks
+Task Records
+C, R, U, D
+Tasks
+Task Assignment
+AS, RA
+Milestones
+Milestone Records
+C, R, U, D
+Documents
+Project Documents
+R, UP, DN, RP, D
+Reports
+Project Reports
+R
+Reports
+Report Export
+E, DN
+Settings
+Project Configuration
+R, U, CF
+5. SCOPE MATRIX
+Scope
+Description
+Applicable Access
+Platform
+STOXA-wide administration
+Platform permissions only
+Organisation
+Entire organisation
+Organisation-wide permissions
+Department
+Specific department
+Department-level permissions
+Business Unit
+Specific business unit
+Unit-level permissions
+5.1 Scope Compatibility
+Permission Area
+Platform
+Organisation
+Department
+Business Unit
+Platform Administration
+Yes
+No
+No
+No
+Organisation Configuration
+No
+Yes
+No
+No
+User Management
+Restricted
+Yes
+Configurable
+Configurable
+Department Management
+No
+Yes
+No
+No
+Business Unit Management
+No
+Yes
+Configurable
+No
+Role Management
+Restricted
+Yes
+Configurable
+Configurable
+Permission Assignment
+Restricted
+Yes
+Configurable
+Configurable
+Finance Records
+No
+Yes
+Yes
+Yes
+Inventory Records
+No
+Yes
+Yes
+Yes
+Security Management
+Restricted
+Yes
+Configurable
+Configurable
+6. INHERITANCE MATRIX
+Inheritance Mode
+Behaviour
+None
+Permission applies only to the assigned scope.
+Descendants
+Permission applies to eligible lower-level scopes.
+Selected Descendants
+Permission applies only to explicitly selected descendant scopes.
+7. DATA ACCESS MATRIX
+Data Boundary
+Access
+Own
+Records owned or created by the user
+Assigned
+Records explicitly assigned to the user
+Business Unit
+Records within the authorised business unit
+Department
+Records within the authorised department
+Organisation
+Records within the authorised organisation
+8. ROLE PERMISSION MATRIX
+Permission Category
+Organisation Admin
+Department Manager
+Unit Manager
+Officer
+Viewer
+Organisation Configuration
+Full
+None
+None
+None
+None
+User Management
+Full
+Scoped
+Scoped
+None
+None
+Department Management
+Full
+Scoped
+None
+None
+None
+Business Unit Management
+Full
+Scoped
+Scoped
+None
+None
+Role Management
+Full
+Scoped
+Scoped
+None
+None
+Permission Assignment
+Full
+Scoped
+Scoped
+None
+None
+Module Configuration
+Full
+Scoped
+Scoped
+None
+None
+Business Records
+Full
+Department
+Unit
+Assigned
+Read
+Approvals
+Configurable
+Department
+Unit
+Assigned
+None
+Reports
+Organisation
+Department
+Unit
+Assigned
+Read
+Data Export
+Configurable
+Scoped
+Scoped
+Restricted
+None
+Delete Records
+Restricted
+Restricted
+Restricted
+Restricted
+None
+Security Configuration
+Full
+Restricted
+Restricted
+None
+None
+9. PLATFORM ROLE MATRIX
+Platform Role
+Platform Administration
+Organisation Access
+Billing
+Support
+Security
+Super Admin
+Full
+Controlled
+Full
+Full
+Full
+Platform Admin
+Full
+Restricted
+Restricted
+Restricted
+Restricted
+Finance Admin
+None
+None
+Full
+None
+None
+Support Admin
+Restricted
+Approved support access
+None
+Full
+Restricted
+10. PERMISSION EVALUATION MATRIX
+Evaluation Stage
+Check
+1
+Authentication status
+2
+Organisation and tenant context
+3
+Subscription and module entitlement
+4
+Assigned role permissions
+5
+Scope compatibility
+6
+Inheritance rules
+7
+Requested action permission
+8
+Data boundary restrictions
+9
+Record and field-level restrictions
+10
+Approval and security constraints
+11
+Allow or deny decision
+11. SPECIAL PERMISSION RESTRICTIONS
+Restriction
+Requirement
+Approval Separation
+Users may be prevented from approving their own transactions.
+Transaction Thresholds
+Approval permissions may be limited by amount or value.
+Sensitive Fields
+Access to payroll, financial, identity and confidential fields may be restricted.
+Permission Changes
+Permission and role modifications must be audited.
+Module Entitlements
+Permissions cannot grant access to modules unavailable under the subscription.
+Scope Boundaries
+Inherited permissions cannot exceed the original grant's authority.
+Platform Isolation
+Platform roles do not automatically receive unrestricted customer data access.
+Overrides
+Overrides require explicit permissions and audit trails.

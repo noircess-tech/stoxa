@@ -1,6 +1,8 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { isOnboardingPreview } from '../onboarding-preview/previewConfig.js'
 import SessionsPage from '../sessions/pages/SessionsPage.jsx'
+import AccessRoutes from '../access/access.routes.jsx'
+import SecurityRoutes from '../security/security.routes.jsx'
 import PageHeader from './components/PageHeader.jsx'
 import ComingSoon from './components/ComingSoon.jsx'
 import { accountSessions } from './config/navigation.config.js'
@@ -46,6 +48,16 @@ function OrganisationPreferencesPage() {
     spaceAvailable={demo || workspace.access?.resources?.spaces === true} demo={Boolean(demo)} />
 }
 
+function WorkspaceAccess() {
+  const path = useWorkspaceNavigation()
+  return <AccessRoutes basePath={path('access')} />
+}
+
+function WorkspaceSecurity() {
+  const path = useWorkspaceNavigation()
+  return <SecurityRoutes basePath={path('security')} />
+}
+
 export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
   return (
     <Routes>
@@ -78,6 +90,8 @@ export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
           <Route path="organisation" element={<SystemApplication id="organisation"><OrganisationPage /></SystemApplication>} />
           <Route path="subscription" element={<SystemApplication id="subscription"><WorkspaceSubscriptionPage /></SystemApplication>} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="access/*" element={<WorkspaceAccess />} />
+          <Route path="security/*" element={<WorkspaceSecurity />} />
           <Route path="*" element={<WorkspaceNotFound />} />
         </Route>
       </Route>
