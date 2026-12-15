@@ -50,12 +50,12 @@ function OrganisationPreferencesPage() {
 
 function WorkspaceAccess() {
   const path = useWorkspaceNavigation()
-  return <AccessRoutes basePath={path('access')} />
+  return <SystemApplication id="access"><AccessRoutes basePath={path('access')} /></SystemApplication>
 }
 
 function WorkspaceSecurity() {
   const path = useWorkspaceNavigation()
-  return <SecurityRoutes basePath={path('security')} />
+  return <SystemApplication id="security"><SecurityRoutes basePath={path('security')} /></SystemApplication>
 }
 
 export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {

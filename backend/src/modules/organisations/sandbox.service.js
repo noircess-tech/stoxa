@@ -24,6 +24,8 @@ export const SANDBOX_MODULE_CODES = Object.freeze([
 export const SANDBOX_APPLICATION_IDS = Object.freeze([
   'account',
   'organisation',
+  'access',
+  'security',
   'settings',
   'procurement',
   'inventory',
