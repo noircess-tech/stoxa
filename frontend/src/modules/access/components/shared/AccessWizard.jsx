@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check } from 'lucide-react'
 import Button from '../../../../components/ui/Button.jsx'
 
 export default function AccessWizard({ title, description, steps, step, onStepChange, children, onBack, backLabel = 'Back', canContinue = true, onContinue, continueLabel = 'Continue', busy = false, final = false }) {
@@ -56,12 +56,12 @@ export default function AccessWizard({ title, description, steps, step, onStepCh
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-accent/10 pt-5">
             <Button type="button" variant="outline" onClick={onBack} disabled={busy}>
-              <ChevronLeft size={16} /> {backLabel}
+              {backLabel}
             </Button>
             <div className="flex items-center gap-3">
               {!final && <p className="hidden text-xs text-body sm:block">You can review everything before saving.</p>}
               <Button type="button" onClick={onContinue} disabled={busy || !canContinue}>
-                {busy ? 'Saving...' : continueLabel} {!busy && !final && <ChevronRight size={16} />}
+                {busy ? 'Saving...' : continueLabel}
               </Button>
             </div>
           </div>

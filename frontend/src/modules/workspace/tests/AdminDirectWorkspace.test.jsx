@@ -47,7 +47,6 @@ const SANDBOX_APPLICATION_IDS = [
 
 const SANDBOX_APPLICATION_NAMES = [
   'Access',
-  'Security',
   'Procurement',
   'Inventory',
   'Finance',
