@@ -14,7 +14,8 @@ export function useApplicationAccess() {
     .filter(app => !(isAdminPreview && app.id === 'subscription'))
     .map(app => {
       const personal = app.id === 'account' || app.id === 'settings'
-      const allowed = !scope || personal || allowedIds.has(app.id)
+      const isSystem = app.type === 'system'
+      const allowed = !scope || personal || isSystem || allowedIds.has(app.id)
       const access = allowed ? applicationAccess(app, moduleCodes, subscriptionActive, { adminPreview: isAdminPreview }) : 'restricted'
       return { ...app, access, canOpen: access === 'available' || access === 'included' }
     })
