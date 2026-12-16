@@ -21,6 +21,7 @@ import AdministratorsPage from './account/administrators/AdministratorsPage.jsx'
 import InviteAdministratorPage from './account/administrators/InviteAdministratorPage.jsx'
 import AdministratorDetailsPage from './account/administrators/AdministratorDetailsPage.jsx'
 import OrganisationAccessPage from './pages/OrganisationAccessPage.jsx'
+import AdminAccessPage from './pages/AdminAccessPage.jsx'
 
 function AdminNotFound() {
   return <PageHeader title="Page unavailable" description="This Admin Portal page does not exist. Use the dock to return Home or Account." />
@@ -56,6 +57,7 @@ function AdminPortalRoutes() {
           <Route path="preferences" element={<PreferencesPage accountPath={adminPaths.account} />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="organisations/:organisationId/access" element={<OrganisationAccessPage />} />
+          <Route path="access/*" element={<AdminAccessPage />} />
           <Route element={<PlatformAdminRoute requiredRoles={[adminRoles.SUPER_ADMIN]} />}>
             <Route path="account/administrators" element={<AdministratorsPage />} />
             <Route path="account/administrators/invite" element={<InviteAdministratorPage />} />

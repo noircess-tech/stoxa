@@ -20,6 +20,14 @@
   --color-accent-strong: #A98EE8;
   --color-on-accent: #08080D;
 
+  /* Access module premium enterprise palette */
+  --color-stoxa-navy: #0F172A;
+  --color-stoxa-navy-light: #1E293B;
+  --color-stoxa-blue: #2563EB;
+  --color-stoxa-blue-light: #DBEAFE;
+  --color-stoxa-blue-strong: #1D4ED8;
+  --color-stoxa-slate-soft: #64748B;
+
   --radius-control: 0.75rem;
   --radius-card: 1rem;
   --radius-panel: 1.5rem;
@@ -302,4 +310,543 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
   .stoxa-slider::-moz-range-thumb {
     transition: none;
   }
+}
+
+/* ============================================================================
+   Access Module — Premium Enterprise SaaS Design System
+   White/light-grey surfaces, deep navy accents, blue primary actions,
+   subtle borders, restrained shadows, rounded cards, clear typography.
+   ============================================================================ */
+
+/* Access surface tokens (light theme) */
+.access-theme {
+  --color-access-canvas: #FFFFFF;
+  --color-access-surface: #F8F9FC;
+  --color-access-panel: #FFFFFF;
+  --color-access-raised: #F1F3F8;
+  --color-access-border: #E2E4EA;
+  --color-access-heading: #0F172A;
+  --color-access-body: #475569;
+  --color-access-muted: #94A3B8;
+  --color-access-navy: var(--color-stoxa-navy);
+  --color-access-navy-light: var(--color-stoxa-navy-light);
+  --color-access-blue: var(--color-stoxa-blue);
+  --color-access-blue-light: var(--color-stoxa-blue-light);
+  --color-access-blue-strong: var(--color-stoxa-blue-strong);
+  --color-access-on-blue: #FFFFFF;
+  --color-access-success: #15803D;
+  --color-access-warning: #B45309;
+  --color-access-danger: #DC2626;
+  --color-access-radius-sm: 0.5rem;
+  --color-access-radius-md: 0.75rem;
+  --color-access-radius-lg: 1rem;
+  --color-access-shadow-sm: 0 1px 2px 0 color-mix(in srgb, #000 8%, transparent);
+  --color-access-shadow-md: 0 4px 6px -1px color-mix(in srgb, #000 6%, transparent), 0 2px 4px -2px color-mix(in srgb, #000 4%, transparent);
+  --color-access-shadow-lg: 0 10px 15px -3px color-mix(in srgb, #000 5%, transparent), 0 4px 6px -4px color-mix(in srgb, #000 4%, transparent);
+}
+
+/* Access app tile — consistent icon container for the 7 applications */
+.access-app-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 88px;
+  min-width: 88px;
+  border-radius: var(--color-access-radius-lg);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  color: var(--color-access-body);
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  transition: all 0.15s ease;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.access-app-tile:hover {
+  border-color: var(--color-access-blue);
+  background: var(--color-access-blue-light);
+  color: var(--color-access-blue-strong);
+  transform: translateY(-2px);
+  box-shadow: var(--color-access-shadow-md);
+}
+
+.access-app-tile.is-active {
+  border-color: var(--color-access-blue-strong);
+  background: var(--color-access-blue);
+  color: var(--color-access-on-blue);
+  box-shadow: var(--color-access-shadow-lg);
+}
+
+.access-app-tile.is-active:hover {
+  background: var(--color-access-blue-strong);
+}
+
+.access-app-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+
+/* Access section card */
+.access-section {
+  border-radius: var(--color-access-radius-lg);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+}
+
+.access-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-access-border);
+}
+
+.access-section-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--color-access-heading);
+}
+
+.access-section-description {
+  font-size: 0.8125rem;
+  color: var(--color-access-body);
+}
+
+.access-section-body {
+  padding: 1.25rem;
+}
+
+/* Access summary stat card */
+.access-stat-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--color-access-radius-lg);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+}
+
+.access-stat-value {
+  font-size: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-access-heading);
+}
+
+.access-stat-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-access-heading);
+}
+
+.access-stat-description {
+  font-size: 0.75rem;
+  color: var(--color-access-muted);
+  margin-top: 0.125rem;
+}
+
+.access-stat-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--color-access-radius-md);
+  background: var(--color-access-blue-light);
+  color: var(--color-access-blue);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Access table */
+.access-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.access-table th {
+  padding: 0.875rem 1rem;
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  color: var(--color-access-muted);
+  border-bottom: 1px solid var(--color-access-border);
+}
+
+.access-table td {
+  padding: 1rem;
+  border-bottom: 1px solid var(--color-access-border);
+  font-size: 0.875rem;
+  color: var(--color-access-body);
+  vertical-align: middle;
+}
+
+.access-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.access-table tbody tr:hover td {
+  background: var(--color-access-surface);
+}
+
+/* Access mobile user card */
+.access-user-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--color-access-radius-lg);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  margin-bottom: 0.75rem;
+}
+
+.access-user-avatar {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--color-access-radius-lg);
+  background: var(--color-access-blue-light);
+  color: var(--color-access-blue);
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.access-user-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.access-user-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-access-heading);
+}
+
+.access-user-email {
+  font-size: 0.8125rem;
+  color: var(--color-access-body);
+  margin-top: 0.125rem;
+}
+
+.access-user-meta {
+  font-size: 0.75rem;
+  color: var(--color-access-muted);
+  margin-top: 0.25rem;
+}
+
+/* Access action button (text/icon, compact) */
+.access-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0 0.875rem;
+  border-radius: var(--color-access-radius-md);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  color: var(--color-access-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.access-action-btn:hover {
+  border-color: var(--color-access-blue);
+  background: var(--color-access-blue-light);
+  color: var(--color-access-blue-strong);
+}
+
+.access-action-btn.is-primary {
+  border-color: var(--color-access-blue);
+  background: var(--color-access-blue);
+  color: var(--color-access-on-blue);
+}
+
+.access-action-btn.is-primary:hover {
+  background: var(--color-access-blue-strong);
+}
+
+.access-action-btn.is-danger {
+  border-color: #FEE2E2;
+  background: #FEF2F2;
+  color: var(--color-access-danger);
+}
+
+.access-action-btn.is-danger:hover {
+  border-color: var(--color-access-danger);
+  background: #FECACA;
+}
+
+/* Access empty state */
+.access-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 3rem 1.5rem;
+  border-radius: var(--color-access-radius-lg);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  text-align: center;
+}
+
+.access-empty-icon {
+  width: 3rem;
+  height: 3rem;
+  color: var(--color-access-muted);
+}
+
+.access-empty-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-access-heading);
+}
+
+.access-empty-description {
+  font-size: 0.875rem;
+  color: var(--color-access-body);
+}
+
+/* Access badge */
+.access-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.access-badge-active {
+  background: #DCFCE7;
+  color: #15803D;
+  border: 1px solid #86EFAC;
+}
+
+.access-badge-inactive {
+  background: #F1F5F9;
+  color: #64748B;
+  border: 1px solid #E2E8F0;
+}
+
+.access-badge-suspended {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FCA5A5;
+}
+
+.access-badge-invited {
+  background: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #FCD34D;
+}
+
+/* Mobile navigation drawer overlay */
+.access-mobile-nav-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: color-mix(in srgb, #000 45%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.access-mobile-nav-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-w: 280px;
+  z-index: 51;
+  border-right: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+}
+
+.access-mobile-nav-drawer.is-open {
+  transform: translateX(0);
+}
+
+.access-mobile-nav-drawer-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-access-border);
+}
+
+.access-mobile-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--color-access-border);
+  color: var(--color-access-body);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.access-mobile-nav-item:hover {
+  background: var(--color-access-surface);
+  color: var(--color-access-heading);
+}
+
+.access-mobile-nav-item.is-active {
+  background: var(--color-access-blue-light);
+  color: var(--color-access-blue-strong);
+  border-left: 3px solid var(--color-access-blue);
+}
+
+/* Access form field */
+.access-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.access-field-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-access-heading);
+}
+
+.access-field-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  border-radius: var(--color-access-radius-md);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  color: var(--color-access-heading);
+  font-size: 0.9375rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.access-field-input:focus {
+  outline: none;
+  border-color: var(--color-access-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, #2563EB 20%, transparent);
+}
+
+.access-field-input::placeholder {
+  color: var(--color-access-muted);
+}
+
+.access-field-hint {
+  font-size: 0.75rem;
+  color: var(--color-access-muted);
+}
+
+.access-field-error {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-access-danger);
+}
+
+/* Session item */
+.access-session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--color-access-radius-lg);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  margin-bottom: 0.75rem;
+}
+
+.access-session-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.access-session-device {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-access-heading);
+}
+
+.access-session-meta {
+  font-size: 0.8125rem;
+  color: var(--color-access-body);
+  margin-top: 0.125rem;
+}
+
+.access-session-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+/* Permission group (mobile expandable) */
+.access-permission-group {
+  border-radius: var(--color-access-radius-lg);
+  border: 1px solid var(--color-access-border);
+  background: var(--color-access-panel);
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+}
+
+.access-permission-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  background: var(--color-access-surface);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.access-permission-group-header:hover {
+  background: var(--color-access-raised);
+}
+
+.access-permission-group-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-access-heading);
+}
+
+.access-permission-group-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-access-muted);
+}
+
+.access-permission-group-body {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--color-access-border);
+}
+
+/* Desktop-only utilities */
+@media (min-width: 1024px) {
+  .access-desktop-only { display: block; }
+  .access-mobile-only { display: none !important; }
+}
+
+@media (max-width: 1023px) {
+  .access-desktop-only { display: none !important; }
+  .access-mobile-only { display: block; }
 }
