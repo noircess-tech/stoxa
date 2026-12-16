@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Users, ShieldCheck, Wallet, Boxes, ClipboardList, Truck, TrendingUp, LayoutGrid, Settings2 } from 'lucide-react'
-import WorkspaceIcon from '../../../../components/WorkspaceIcon.jsx'
+import WorkspaceIcon from '../../../components/WorkspaceIcon.jsx'
 import { useWorkspace } from '../../../hooks/useWorkspace.js'
 import { useWorkspaceMembership } from '../../../hooks/useWorkspaceMembership.js'
 import { useWorkspaceNavigation } from '../../../hooks/useWorkspaceNavigation.js'
