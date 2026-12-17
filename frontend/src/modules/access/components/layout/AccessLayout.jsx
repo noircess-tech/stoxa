@@ -5,7 +5,7 @@ import AccessMobileNav from './AccessMobileNav.jsx'
 
 export default function AccessLayout({ basePath }) {
   const location = useLocation()
-  const [mobileNavOpen, setMobileNavOpen] = React.useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   return (
     <div className="access-theme min-h-dvh bg-[var(--color-access-canvas)] text-[var(--color-access-body)]">

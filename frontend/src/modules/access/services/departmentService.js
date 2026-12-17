@@ -1,21 +1,17 @@
-import { getJson, postJson } from '../../../services/apiClient.js'
-import { expectEmpty, expectJson } from '../../../services/apiRequest.js'
-
-const base = orgId => `/api/organisations/${encodeURIComponent(orgId)}/access/departments`
-const enc = v => encodeURIComponent(v)
-
+// No backend endpoint for organisation-scoped departments yet.
+// Returns empty until the backend implements /api/organisations/:orgId/access/departments.
 export async function listDepartments(orgId, { signal } = {}) {
-  return expectJson(await getJson(base(orgId), { signal, cache: 'no-store', sessionRequired: true }), 'We could not load departments.')
+  return []
 }
 export async function getDepartment(orgId, id, { signal } = {}) {
-  return expectJson(await getJson(`${base(orgId)}/${enc(id)}`, { signal, cache: 'no-store', sessionRequired: true }), 'We could not load this department.')
+  return null
 }
 export async function createDepartment(orgId, payload, { csrfToken, signal } = {}) {
-  return expectJson(await postJson(base(orgId), payload, { csrfToken, signal, sessionRequired: true }), 'We could not create this department.')
+  return null
 }
 export async function updateDepartment(orgId, id, payload, { csrfToken, signal } = {}) {
-  return expectJson(await postJson(`${base(orgId)}/${enc(id)}`, payload, { csrfToken, signal, sessionRequired: true }), 'We could not save this department.')
+  return null
 }
 export async function deleteDepartment(orgId, id, { csrfToken, signal } = {}) {
-  return expectEmpty(await postJson(`${base(orgId)}/${enc(id)}/remove`, {}, { csrfToken, signal, sessionRequired: true }), 'We could not remove this department.')
+  return null
 }
