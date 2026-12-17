@@ -701,6 +701,39 @@ export async function listMemberships(accountId) {
 /**
  * Updates organisation account profile information.
  */
+export async function changePassword(session, { currentPassword, password }) {
+  const account = await repository.findAccountByEmail(session.account.email)
+
+  if (!account || !account.passwordHash) {
+    throw new AppError(
+      'INVALID_CREDENTIALS',
+      'Check your current password and try again.',
+      401
+    )
+  }
+
+  const currentMatches = await verifyPassword(currentPassword, account.passwordHash)
+  if (!currentMatches) {
+    throw new AppError(
+      'CURRENT_PASSWORD_INVALID',
+      'The current password is incorrect.',
+      401
+    )
+  }
+
+  const newHash = await hashPassword(password)
+  await repository.changeAccountPassword(account.id, newHash)
+
+  await recordAuditEvent({
+    portal: 'ORGANISATION',
+    action: 'ACCOUNT_PASSWORD_CHANGED',
+    actorAccountId: account.id,
+    details: { reason: 'USER_INITIATED' },
+  }).catch(() => {})
+
+  return { account: { id: account.id, email: account.email } }
+}
+
 export async function updateProfile(session, input) {
   if (
     !session.account.emailVerifiedAt ||

@@ -11,6 +11,7 @@ import { useWorkspace } from './hooks/useWorkspace.js'
 import PreferencesPage from './features/personalisation/PreferencesPage.jsx'
 import WorkspaceLayout from './layouts/WorkspaceLayout.jsx'
 import AccountPage from './pages/account/AccountPage.jsx'
+import ChangePasswordPage from './pages/account/ChangePasswordPage.jsx'
 import ApplicationPage from './pages/apps/ApplicationPage.jsx'
 import AppsPage from './pages/apps/AppsPage.jsx'
 import HomePage from './pages/home/HomePage.jsx'
@@ -73,9 +74,9 @@ export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
           <Route path="account/information/:field" element={<AccountPage />} />
           <Route path="account/memberships" element={<AccountPage />} />
           <Route path="account/memberships/:membershipId" element={<AccountPage />} />
-          {/* Redirect account security routes to Access module */}
+          {/* Account security pages stay in the workspace; only sessions go to Access module */}
           <Route path="account/security" element={<Navigate to="access/security" replace />} />
-          <Route path="account/security/password" element={<Navigate to="access/security/sessions" replace />} />
+          <Route path="account/security/password" element={<ChangePasswordPage />} />
           <Route path="account/security/sessions" element={<Navigate to="access/security/sessions" replace />} />
           <Route path="account/preferences" element={<OrganisationPreferencesPage />} />
           <Route path="account/settings" element={<SettingsPage />} />
