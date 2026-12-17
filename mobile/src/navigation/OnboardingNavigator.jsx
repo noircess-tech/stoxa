@@ -24,7 +24,7 @@ function backStep(step) {
   return registrationSteps[index - 1]?.id ?? 'landing'
 }
 
-export default function RegistrationNavigator() {
+export default function RegistrationNavigator({ onComplete }) {
   const [step, setStep] = useState('landing')
   const [state, setState] = useState(initialRegistration)
   const stepIndex = registrationSteps.findIndex(item => item.id === step)
@@ -49,6 +49,7 @@ export default function RegistrationNavigator() {
   const choose = code => {
     if (state.organisation && state.emailVerified && previewPlans.some(plan => plan.code === code)) {
       setState({ ...state, selectedPlan: code })
+      if (onComplete) onComplete()
     }
   }
 

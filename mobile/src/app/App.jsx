@@ -1,11 +1,13 @@
-import { useCallback, useState } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
-import RegistrationNavigator from '../navigation/OnboardingNavigator.jsx'
-import SplashScreen from '../features/welcome/screens/SplashScreen.jsx'
+import { AuthProvider } from '../context/AuthContext.jsx'
+import RootNavigator from '../navigation/RootNavigator.jsx'
+
 export default function App() {
-  const [launching, setLaunching] = useState(true)
-  const finishLaunch = useCallback(() => setLaunching(false), [])
-  return <SafeAreaProvider>
-    {launching ? <SplashScreen onReady={finishLaunch} /> : <RegistrationNavigator />}
-  </SafeAreaProvider>
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
+    </SafeAreaProvider>
+  )
 }
