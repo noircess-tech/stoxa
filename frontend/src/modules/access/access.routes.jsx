@@ -18,34 +18,50 @@ import BusinessUnitDetailsPage from './pages/business-units/BusinessUnitDetailsP
 import CreateBusinessUnitPage from './pages/business-units/CreateBusinessUnitPage.jsx'
 import ModulesPage from './pages/modules/ModulesPage.jsx'
 import AssignModulePage from './pages/modules/AssignModulePage.jsx'
+import AuditLogsPage from './pages/audit-logs/AuditLogsPage.jsx'
+import SecurityOverview from './pages/security/SecurityOverview.jsx'
+import SessionsPage from './pages/security/sessions/SessionsPage.jsx'
+import SessionDetailsPage from './pages/security/sessions/SessionDetailsPage.jsx'
+import MFAOverviewPage from './pages/security/mfa/MFAOverviewPage.jsx'
+import MFAEnrollmentPage from './pages/security/mfa/MFAEnrollmentPage.jsx'
+import MFARecoveryPage from './pages/security/mfa/MFARecoveryPage.jsx'
+import MFAPolicyPage from './pages/security/mfa/MFAPolicyPage.jsx'
 
 export default function AccessRoutes({ basePath }) {
   return (
     <Routes>
       <Route element={<AccessLayout basePath={basePath} />}>
-        <Route index element={<AccessOverview />} />
-        <Route path="users" element={<UsersPage />} />
-        <Route path="users/add" element={<AddUserPage />} />
-        <Route path="users/new" element={<AddUserPage />} />
-        <Route path="users/:userId" element={<UserDetailsPage />} />
-        <Route path="roles" element={<RolesPage />} />
-        <Route path="roles/create" element={<CreateRolePage />} />
-        <Route path="roles/new" element={<CreateRolePage />} />
-        <Route path="roles/:roleId" element={<RoleDetailsPage />} />
-        <Route path="permissions" element={<PermissionsPage />} />
-        <Route path="permissions/assign" element={<AssignPermissionsPage />} />
-        <Route path="permissions/effective" element={<EffectivePermissionsPage />} />
-        <Route path="departments" element={<DepartmentsPage />} />
-        <Route path="departments/create" element={<CreateDepartmentPage />} />
-        <Route path="departments/new" element={<CreateDepartmentPage />} />
-        <Route path="departments/:departmentId" element={<DepartmentDetailsPage />} />
-        <Route path="business-units" element={<BusinessUnitsPage />} />
-        <Route path="business-units/create" element={<CreateBusinessUnitPage />} />
-        <Route path="business-units/new" element={<CreateBusinessUnitPage />} />
-        <Route path="business-units/:businessUnitId" element={<BusinessUnitDetailsPage />} />
-        <Route path="modules" element={<ModulesPage />} />
-        <Route path="modules/assign" element={<AssignModulePage />} />
-        <Route path="modules/new" element={<AssignModulePage />} />
+        <Route index element={<AccessOverview basePath={basePath} />} />
+        <Route path="users" element={<UsersPage basePath={basePath} />} />
+        <Route path="users/add" element={<AddUserPage basePath={basePath} />} />
+        <Route path="users/new" element={<AddUserPage basePath={basePath} />} />
+        <Route path="users/:userId" element={<UserDetailsPage basePath={basePath} />} />
+        <Route path="roles" element={<RolesPage basePath={basePath} />} />
+        <Route path="roles/create" element={<CreateRolePage basePath={basePath} />} />
+        <Route path="roles/new" element={<CreateRolePage basePath={basePath} />} />
+        <Route path="roles/:roleId" element={<RoleDetailsPage basePath={basePath} />} />
+        <Route path="permissions" element={<PermissionsPage basePath={basePath} />} />
+        <Route path="permissions/assign" element={<AssignPermissionsPage basePath={basePath} />} />
+        <Route path="permissions/effective" element={<EffectivePermissionsPage basePath={basePath} />} />
+        <Route path="departments" element={<DepartmentsPage basePath={basePath} />} />
+        <Route path="departments/create" element={<CreateDepartmentPage basePath={basePath} />} />
+        <Route path="departments/new" element={<CreateDepartmentPage basePath={basePath} />} />
+        <Route path="departments/:departmentId" element={<DepartmentDetailsPage basePath={basePath} />} />
+        <Route path="business-units" element={<BusinessUnitsPage basePath={basePath} />} />
+        <Route path="business-units/create" element={<CreateBusinessUnitPage basePath={basePath} />} />
+        <Route path="business-units/new" element={<CreateBusinessUnitPage basePath={basePath} />} />
+        <Route path="business-units/:businessUnitId" element={<BusinessUnitDetailsPage basePath={basePath} />} />
+        <Route path="modules" element={<ModulesPage basePath={basePath} />} />
+        <Route path="modules/assign" element={<AssignModulePage basePath={basePath} />} />
+        <Route path="modules/new" element={<AssignModulePage basePath={basePath} />} />
+        <Route path="audit-logs" element={<AuditLogsPage basePath={basePath} />} />
+        <Route path="security" element={<SecurityOverview basePath={basePath} />} />
+        <Route path="security/sessions" element={<SessionsPage basePath={basePath} />} />
+        <Route path="security/sessions/:sessionId" element={<SessionDetailsPage basePath={basePath} />} />
+        <Route path="security/mfa" element={<MFAOverviewPage basePath={basePath} />} />
+        <Route path="security/mfa/enroll" element={<MFAEnrollmentPage basePath={basePath} />} />
+        <Route path="security/mfa/recovery" element={<MFARecoveryPage basePath={basePath} />} />
+        <Route path="security/mfa/policy" element={<MFAPolicyPage basePath={basePath} />} />
         <Route path="*" element={<Navigate to={basePath} replace />} />
       </Route>
     </Routes>

@@ -1,99 +1,84 @@
 import { Link } from 'react-router-dom'
-import { Users, ShieldCheck, KeyRound } from 'lucide-react'
+import { LayoutGrid, Users, Building2, Store, Boxes, ShieldCheck, KeyRound, ShieldAlert, Shield } from 'lucide-react'
 import AccessHeader from '../components/layout/AccessHeader.jsx'
-import AccessSummaryCard from '../components/shared/AccessSummaryCard.jsx'
-import AccessPageState from '../components/shared/AccessPageState.jsx'
+import ApplicationsGrid from '../components/shared/ApplicationsGrid.jsx'
+import UserDirectory from '../components/shared/UserDirectory.jsx'
 import { useUsers } from '../hooks/useUsers.js'
-import { useRoles } from '../hooks/useRoles.js'
-import { useDepartments } from '../hooks/useDepartments.js'
-import { useBusinessUnits } from '../hooks/useBusinessUnits.js'
-import { useModuleAssignments } from '../hooks/useModuleAssignments.js'
 
-export default function AccessOverview() {
+const statCards = [
+  { label: 'Users', value: '--', description: 'People with organisation access', icon: Users, to: 'users' },
+  { label: 'Roles', value: '--', description: 'Reusable permission sets', icon: ShieldCheck, to: 'roles' },
+  { label: 'Departments', value: '--', description: 'Teams and reporting groups', icon: Building2, to: 'departments' },
+  { label: 'Modules', value: '--', description: 'Assigned across organisation', icon: Boxes, to: 'modules' },
+]
+
+export default function AccessOverview({ basePath = '' }) {
   const users = useUsers()
-  const roles = useRoles()
-  const departments = useDepartments()
-  const units = useBusinessUnits()
-  const modules = useModuleAssignments()
-  const loading = [users, roles, departments, units, modules].some(r => r.loading)
-  const error = [users, roles, departments, units, modules].find(r => r.error)?.error
-  const retry = () => [users, roles, departments, units, modules].forEach(r => r.refresh())
+  const loading = users.loading && !users.data
+  const error = !users.data && users.error
+  const retry = () => users.refresh()
 
-  const shortcuts = [
-    { to: 'users', label: 'Users', icon: Users },
-    { to: 'roles', label: 'Roles', icon: ShieldCheck },
-    { to: 'permissions', label: 'Permissions', icon: KeyRound },
-  ]
+  const userCount = loading ? '--' : users.items?.length ?? 0
+  const roleCount = '--'
+  const deptCount = '--'
+  const moduleCount = '--'
 
   return (
     <div className="space-y-6">
-      <AccessHeader title="Access overview" description="Manage who can access your organisation, what they can do, and where they can work." />
-      <AccessPageState loading={loading && !users.data} error={!users.data && error} onRetry={retry} />
+      <AccessHeader
+        title="Access overview"
+        description="Manage who can access your organisation, what they can do, and where they can work."
+      />
 
-      <section className="workspace-frame rounded-panel p-4">
-        <h2 className="text-sm font-semibold text-heading">Quick actions</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Link to="users/add" className="rounded-control border border-accent/10 bg-surface/40 px-3 py-3 text-sm font-medium text-heading hover:bg-panel/40">Add user</Link>
-          <Link to="roles/create" className="rounded-control border border-accent/10 bg-surface/40 px-3 py-3 text-sm font-medium text-heading hover:bg-panel/40">Create role</Link>
-          <Link to="permissions/assign" className="rounded-control border border-accent/10 bg-surface/40 px-3 py-3 text-sm font-medium text-heading hover:bg-panel/40">Assign permissions</Link>
-          <Link to="modules/assign" className="rounded-control border border-accent/10 bg-surface/40 px-3 py-3 text-sm font-medium text-heading hover:bg-panel/40">Assign module</Link>
+      {loading && !users.data ? (
+        <div className="access-empty-state">
+          <Shield size={40} className="access-empty-icon" aria-hidden="true" />
+          <h3 className="access-empty-title">Loading access data</h3>
+          <p className="access-empty-description">Please wait while we load your organisation's access information.</p>
+          <button onClick={retry} className="access-action-btn access-action-btn is-primary">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4v6a4 4 0 0 0 4 4h6M23 20v-6a4 4 0 0 0-4-4h-6" /></svg>
+            <span>Refresh</span>
+          </button>
         </div>
-      </section>
-
-      <div className="grid grid-cols-3 gap-3 md:hidden">
-        {shortcuts.map(({ to, label, icon: Icon }) => (
-          <Link key={to} to={to} className="workspace-frame flex min-h-24 flex-col items-center justify-center gap-2 rounded-panel px-3 py-4 text-center">
-            <span className="grid size-11 place-items-center rounded-2xl bg-surface text-heading"><Icon size={20} /></span>
-            <span className="text-xs font-medium text-heading">{label}</span>
-          </Link>
-        ))}
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <AccessSummaryCard title="Users" value={loading ? '?' : users.items.length} description="People with organisation access." to="users" />
-        <AccessSummaryCard title="Roles" value={loading ? '?' : roles.items.length} description="Reusable permission sets." to="roles" />
-        <AccessSummaryCard title="Departments" value={loading ? '?' : departments.items.length} description="Teams and reporting groups." to="departments" />
-        <AccessSummaryCard title="Business units" value={loading ? '?' : units.items.length} description="Branches or operating units." to="business-units" />
-        <AccessSummaryCard title="Module assignments" value={loading ? '?' : modules.items.length} description="Modules assigned across the organisation." to="modules" />
-      </div>
-
-      <section className="workspace-frame rounded-panel p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-heading">Role summaries</h2>
-            <p className="mt-1 text-sm text-body">A quick view of roles and how many permissions they have.</p>
-          </div>
-          <Link to="roles" className="text-sm font-medium text-heading">View all</Link>
-        </div>
-        {loading && !roles.data ? <p className="mt-4 text-sm text-body">Loading roles...</p> : roles.items.length === 0 ? (
-          <p className="mt-4 text-sm text-body">No roles created yet. When roles are created, their summaries will appear here.</p>
-        ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {roles.items.slice(0, 4).map(role => {
-              const id = role.id || role.roleId
-              const count = Array.isArray(role.permissions) ? role.permissions.length : role.permissionCount
+      ) : (
+        <>
+          {/* Summary statistic cards */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {statCards.map((stat, i) => {
+              const value = i === 0 ? userCount : i === 1 ? roleCount : i === 2 ? deptCount : moduleCount
               return (
-                <Link key={id || role.name} to={id ? `roles/${encodeURIComponent(id)}` : 'roles'} className="rounded-control border border-accent/10 bg-surface/40 p-4 hover:bg-panel/40">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-heading truncate">{role.name || 'Role'}</p>
-                      <p className="mt-1 text-xs text-body line-clamp-2">{role.description || 'No description'}</p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-body">{count ?? '?'} perms</span>
+                <Link key={stat.label} to={`${basePath}/${stat.to}`} className="access-stat-card group">
+                  <div className="access-stat-icon">
+                    <stat.icon size={20} />
                   </div>
-                  <p className="mt-3 text-xs text-body">Scope: {role.scopeType || 'Not set'}</p>
+                  <div>
+                    <p className="access-stat-label">{stat.label}</p>
+                    <p className="access-stat-value">{value}</p>
+                    <p className="access-stat-description">{stat.description}</p>
+                  </div>
                 </Link>
               )
             })}
           </div>
-        )}
-      </section>
 
-      {!loading && !error && [users, roles, departments, units, modules].every(r => r.items.length === 0) && (
-        <div className="workspace-frame rounded-panel p-5">
-          <h2 className="text-base font-semibold text-heading">No access records yet</h2>
-          <p className="mt-2 text-sm text-body">When you create users, roles, departments, business units, or module assignments, they will appear here.</p>
-        </div>
+          {/* Applications grid - replaces Quick Actions */}
+          <ApplicationsGrid basePath={basePath} />
+
+          {/* User directory */}
+          <UserDirectory users={loading ? [] : users.items} basePath={basePath} />
+
+          {!loading && !error && users.items.length === 0 && (
+            <div className="access-empty-state">
+              <Users size={40} className="access-empty-icon" aria-hidden="true" />
+              <h3 className="access-empty-title">No users yet</h3>
+              <p className="access-empty-description">When you invite users, they will appear in the directory above.</p>
+              <Link to={`${basePath}/users/add`} className="access-action-btn access-action-btn is-primary">
+                <Users size={16} aria-hidden="true" />
+                <span>Invite first user</span>
+              </Link>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

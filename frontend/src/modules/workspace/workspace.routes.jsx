@@ -2,7 +2,6 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { isOnboardingPreview } from '../onboarding-preview/previewConfig.js'
 import SessionsPage from '../sessions/pages/SessionsPage.jsx'
 import AccessRoutes from '../access/access.routes.jsx'
-import SecurityRoutes from '../security/security.routes.jsx'
 import PageHeader from './components/PageHeader.jsx'
 import ComingSoon from './components/ComingSoon.jsx'
 import { accountSessions } from './config/navigation.config.js'
@@ -12,6 +11,7 @@ import { useWorkspace } from './hooks/useWorkspace.js'
 import PreferencesPage from './features/personalisation/PreferencesPage.jsx'
 import WorkspaceLayout from './layouts/WorkspaceLayout.jsx'
 import AccountPage from './pages/account/AccountPage.jsx'
+import ChangePasswordPage from './pages/account/ChangePasswordPage.jsx'
 import ApplicationPage from './pages/apps/ApplicationPage.jsx'
 import AppsPage from './pages/apps/AppsPage.jsx'
 import HomePage from './pages/home/HomePage.jsx'
@@ -50,12 +50,7 @@ function OrganisationPreferencesPage() {
 
 function WorkspaceAccess() {
   const path = useWorkspaceNavigation()
-  return <AccessRoutes basePath={path('access')} />
-}
-
-function WorkspaceSecurity() {
-  const path = useWorkspaceNavigation()
-  return <SecurityRoutes basePath={path('security')} />
+  return <SystemApplication id="access"><AccessRoutes basePath={path('access')} /></SystemApplication>
 }
 
 export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
@@ -79,19 +74,22 @@ export default function OrganisationWorkspace({ demo = false, toolbar } = {}) {
           <Route path="account/information/:field" element={<AccountPage />} />
           <Route path="account/memberships" element={<AccountPage />} />
           <Route path="account/memberships/:membershipId" element={<AccountPage />} />
-          <Route path="account/security" element={<AccountPage />} />
-          <Route path="account/security/password" element={<AccountPage />} />
+          {/* Account security pages stay in the workspace; only sessions go to Access module */}
+          <Route path="account/security" element={<Navigate to="access/security" replace />} />
+          <Route path="account/security/password" element={<ChangePasswordPage />} />
+          <Route path="account/security/sessions" element={<Navigate to="access/security/sessions" replace />} />
           <Route path="account/preferences" element={<OrganisationPreferencesPage />} />
           <Route path="account/settings" element={<SettingsPage />} />
-          {!demo && !isOnboardingPreview && <Route path="account/security/sessions" element={<SessionsPage />} />}
           <Route path="account/identity/:identity" element={<AccountPage />} />
           <Route path="preferences" element={<OrganisationPreferencesPage />} />
           {!demo && !isOnboardingPreview && <Route path={accountSessions} element={<SessionsPage />} />}
           <Route path="organisation" element={<SystemApplication id="organisation"><OrganisationPage /></SystemApplication>} />
           <Route path="subscription" element={<SystemApplication id="subscription"><WorkspaceSubscriptionPage /></SystemApplication>} />
           <Route path="settings" element={<SettingsPage />} />
+          {/* Access module now includes security (MFA, sessions) and audit logs */}
           <Route path="access/*" element={<WorkspaceAccess />} />
-          <Route path="security/*" element={<WorkspaceSecurity />} />
+          {/* Redirect legacy security paths to Access */}
+          <Route path="security/*" element={<Navigate to="access/security" replace />} />
           <Route path="*" element={<WorkspaceNotFound />} />
         </Route>
       </Route>

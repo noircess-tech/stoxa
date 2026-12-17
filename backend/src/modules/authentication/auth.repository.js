@@ -349,6 +349,14 @@ export function findAccountByUsername(username) {
   return prisma.account.findUnique({ where: { username }, select: { id: true } })
 }
 
+export function changeAccountPassword(accountId, passwordHash) {
+  return prisma.account.update({
+    where: { id: accountId },
+    data: { passwordHash, updatedAt: new Date() },
+    select: { id: true, email: true },
+  })
+}
+
 export function updateAccountProfile(accountId, profile) {
   return prisma.account.update({
     where: { id: accountId },

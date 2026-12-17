@@ -120,6 +120,19 @@ export function parseSignIn(body) {
   return { ok: true, value: { [field]: identifier, password } }
 }
 
+export function parseChangePassword(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return typeCheckFailed()
+  const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : ''
+  const password = typeof body.password === 'string' ? body.password : ''
+  const fields = {}
+  if (!currentPassword) fields.currentPassword = 'Enter your current password.'
+  if (!isPasswordAcceptable(password)) {
+    fields.password = 'Your password must include both letter cases, a number, and a symbol.'
+  }
+  if (Object.keys(fields).length) return { ok: false, fields }
+  return { ok: true, value: { currentPassword, password } }
+}
+
 export function parseProfile(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return typeCheckFailed()
   const value = { firstName: text(body.firstName), lastName: text(body.lastName), phoneNumber: text(body.phoneNumber) }

@@ -7,6 +7,7 @@ import {
   parseVerification,
   parseSignIn,
   parseProfile,
+  parseChangePassword,
 } from './auth.validation.js'
 import * as service from './auth.service.js'
 import { findAccountForSignIn } from './auth.repository.js'
@@ -179,5 +180,23 @@ export const updateProfile = asyncHandler(
     )
 
     response.status(200).json(result)
+  }
+)
+
+/**
+ * Change the authenticated account's password.
+ */
+export const changePassword = asyncHandler(
+  async (request, response) => {
+    const input = parseOrThrow(
+      parseChangePassword(request.body)
+    )
+
+    await service.changePassword(
+      request.session,
+      input
+    )
+
+    response.status(200).json({ ok: true })
   }
 )

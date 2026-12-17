@@ -64,3 +64,17 @@ test('the workspace refreshes scoped app access and hides work from other apps',
   await page.goto(workspacePath + '/apps/inventory')
   await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible()
 })
+
+test('system app routes enforce the workspace application scope', async ({ page }) => {
+  await workspaceSession(page)
+  await page.route('**' + workspaceEndpoint, route => route.fulfill({ json: {
+    organisation: { id: 'test-organisation', name: 'Test organisation' }, subscription,
+    access: { applicationIds: ['inventory'] },
+  } }))
+
+  await page.goto(workspacePath + '/access')
+  await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible()
+
+  await page.goto(workspacePath + '/security/mfa/policy')
+  await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible()
+})

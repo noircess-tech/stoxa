@@ -10,7 +10,7 @@ export const adminModuleCatalog = [
   { id: 'PM-02', name: 'Organisation', description: 'Registered organisations and their status.', icon: Building2, releaseSprint: 4, placement: 'grid' },
   { id: 'PM-03', name: 'Account', description: 'Your administrator profile, security and preferences.', icon: UsersRound, releaseSprint: 2, placement: 'dock', path: 'account' },
   { id: 'PM-04', name: 'Identity', description: 'Identity verification and account security.', icon: Fingerprint, releaseSprint: 3, placement: 'grid' },
-  { id: 'PM-05', name: 'Access', description: 'Roles and access policies.', icon: KeyRound, releaseSprint: 3, placement: 'grid' },
+  { id: 'PM-05', name: 'Access', description: 'Roles and access policies.', icon: KeyRound, releaseSprint: 3, placement: 'grid', path: 'access' },
   { id: 'PM-06', name: 'Space', description: 'Shared administrative workspaces.', icon: Layers3, releaseSprint: 10, placement: 'dock', path: 'space' },
   { id: 'PM-07', name: 'Work Flow', description: 'Platform workflows and automation.', icon: GitBranch, releaseSprint: 11, placement: 'grid' },
   { id: 'PM-08', name: 'Insights', description: 'Platform performance and usage insights.', icon: ChartNoAxesCombined, releaseSprint: 12, placement: 'grid' },

@@ -65,6 +65,8 @@ router.get('/organisation/session', authenticate, controller.session)
 router.get('/organisation/memberships', authenticate, requireSessionKind('AUTHENTICATED'), controller.memberships)
 router.post('/organisation/profile', authenticate, csrfProtection, controller.updateProfile)
 
+router.post('/organisation/change-password', authenticate, csrfProtection, controller.changePassword)
+
 const profilePhotoLimiter = createRateLimiter({
   scope: 'authentication:profile-photo', windowMs: 60000, max: 12,
   key: request => request.account.id,

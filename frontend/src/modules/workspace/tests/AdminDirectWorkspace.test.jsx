@@ -25,6 +25,8 @@ const SANDBOX_MODULE_CODES = [
 const SANDBOX_APPLICATION_IDS = [
   'account',
   'organisation',
+  'access',
+  'security',
   'settings',
   'procurement',
   'inventory',
@@ -44,6 +46,7 @@ const SANDBOX_APPLICATION_IDS = [
 ]
 
 const SANDBOX_APPLICATION_NAMES = [
+  'Access',
   'Procurement',
   'Inventory',
   'Finance',
@@ -459,6 +462,14 @@ test(
         })
       ).toBeVisible()
     }
+
+    await appsRegion.getByRole('link', { name: 'Open Access', exact: true }).click()
+    await expect(page).toHaveURL('/workspace/access')
+    await expect(page.getByRole('heading', { name: 'Access overview' })).toBeVisible()
+
+    await page.goto('/workspace/security/mfa/policy')
+    await expect(page.getByRole('heading', { name: 'MFA policy' })).toBeVisible()
+    await expect(page.getByText('This security feature will be available when it is enabled for your environment.')).toBeVisible()
 
     // Subscription management is not available
     // to sandbox administrators.
