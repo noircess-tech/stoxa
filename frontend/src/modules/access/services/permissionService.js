@@ -1,5 +1,5 @@
 import { getJson, postJson } from '../../../services/apiClient.js'
-import { expectJson } from '../../../services/apiRequest.js'
+import { expectEmpty, expectJson } from '../../../services/apiRequest.js'
 
 const base = orgId => `/api/organisations/${encodeURIComponent(orgId)}/access/permissions`
 const enc = v => encodeURIComponent(v)
