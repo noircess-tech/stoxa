@@ -6,7 +6,7 @@ import { app } from '../../src/app.js'
 import { prisma } from '../../src/config/database.js'
 import { hashPassword } from '../../src/utils/password.js'
 import { csrfTokenFor } from '../../src/middleware/csrf.js'
-import {  ORGANISATION_WORKSPACE_BYPASS } from '../../src/modules/platform/platform-access.js'
+import { ORGANISATION_WORKSPACE_BYPASS } from '../../src/modules/platform/platform-access.js'
 import {
   SANDBOX_APPLICATION_IDS,
   SANDBOX_MODULE_CODES,

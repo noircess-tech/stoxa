@@ -28,7 +28,10 @@ function WorkspaceRedirect({ destination }) {
 }
 
 function SystemApplication({ id, children }) {
-  const available = useApplicationAccess().some(app => app.id === id && app.canOpen)
+  const { workspace } = useWorkspace()
+  const apps = useApplicationAccess()
+  const isAdminPreview = workspace?.accessMode === 'ADMIN_PREVIEW' || workspace?.organisation?.subscriptionExempt === true
+  const available = (id === 'subscription' && isAdminPreview) || apps.some(app => app.id === id && app.canOpen)
   return available ? children : <PageHeader title="Application unavailable" description="Open an application assigned to your account from Home." />
 }
 
