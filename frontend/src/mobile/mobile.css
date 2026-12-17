@@ -1,0 +1,174 @@
+html { min-height: 100%; }
+body.stoxa-native { overscroll-behavior-y: none; }
+body.stoxa-native #root { min-height: 100dvh; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.stoxa-device-offline { bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem); }
+.stoxa-adaptive-touch { min-height: 44px; }
+
+/* Use native dialog semantics with an adaptive, keyboard-safe sheet. */
+dialog.stoxa-adaptive-dialog[data-presentation="sheet"] {
+  inset: auto 0 0; margin: 0 auto; width: min(100%, 42rem); max-width: none;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 1rem);
+  border-radius: 1.25rem 1.25rem 0 0;
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 767px) {
+  dialog.stoxa-adaptive-dialog {
+    inset: auto 0 0; margin: 0; width: 100%; max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 1rem);
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  }
+  dialog.stoxa-adaptive-dialog :is(input, select, textarea) { font-size: 16px; }
+}
+
+.stoxa-update-notice { top: calc(env(safe-area-inset-top, 0px) + 0.5rem); }
+body.stoxa-native :is(input, select, textarea) { font-size: max(16px, 1em); }
+body.stoxa-native .workspace-main { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+html[data-stoxa-keyboard-open] .stoxa-device-offline { bottom: env(safe-area-inset-bottom, 0px); }
+html[data-stoxa-keyboard-open] dialog.stoxa-adaptive-dialog { max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px))); }
+
+/* App-entry styling is deliberately scoped; organisation workspace and public web remain unchanged. */
+.stoxa-mobile-entry {
+  --color-canvas:#100a22; --color-surface:#211736; --color-panel:#261a3e;
+  --color-raised:#322447; --color-heading:#faf8ff; --color-body:#d0c5e1;
+  --color-accent:#c2a6ff; --color-accent-strong:#9967f5; --color-on-accent:#180c30;
+  --muted:#c7b9da; --line:#ffffff20;
+  min-height:100dvh; color:#faf8ff; color-scheme:dark;
+  background:radial-gradient(ellipse at 82% 10%,#6332b53b,transparent 52%),radial-gradient(ellipse at 8% 65%,#6d28d928,transparent 50%),#120a24;
+  font-family:inherit; isolation:isolate;
+}
+body.stoxa-native .stoxa-mobile-entry { min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)); }
+.stoxa-mobile-entry :where(a,button):focus-visible { outline:2px solid #e5d5ff; outline-offset:4px; }
+.stoxa-mobile-brand { display:flex; align-items:center; gap:12px; flex-shrink:0; }
+.stoxa-mobile-brand img { width:48px;height:48px;border-radius:13px; }
+.stoxa-mobile-brand span { font-weight:800;letter-spacing:.12em;font-size:22px;line-height:1; }
+.stoxa-mobile-brand.is-compact img { width:38px;height:38px;border-radius:10px; }
+.stoxa-mobile-brand.is-compact span { font-size:18px; }
+.stoxa-welcome { display:flex; justify-content:center; }
+.stoxa-welcome-inner { width:min(100%,480px); display:flex; flex-direction:column; min-height:inherit; padding:clamp(18px,4vw,28px) clamp(18px,6vw,30px) 18px; gap:12px; }
+.stoxa-welcome-header { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; }
+.stoxa-entry-quiet { min-height:44px; padding:0 16px; border-radius:999px; background:#ffffff0c; border:1px solid #ffffff18; color:#ede2ff; font-size:14px; }
+.stoxa-welcome-slide { flex:1; display:flex; flex-direction:column; justify-content:center; gap:12px; min-width:0; touch-action:pan-y; }
+.stoxa-welcome-art { position:relative; display:grid; place-items:center; height:clamp(174px,32dvh,290px); overflow:hidden; isolation:isolate; }
+.stoxa-welcome-orbit { position:absolute; border:1px solid #bc92ff24; border-radius:50%; width:84%; aspect-ratio:1; z-index:-1; }
+.orbit-two { width:68%; border-style:dashed; transform:rotate(-20deg); background:radial-gradient(circle,#9561ff34,transparent 65%); }
+.stoxa-welcome-dashboard { width:70%; max-width:268px; padding:14px; border:1px solid #cba9ff65; border-radius:22px; transform:rotate(-6deg); background:linear-gradient(145deg,#59408f,#2b1c50 70%); box-shadow:0 24px 45px #07021180,inset 0 1px 0 #ffffff55; }
+.stoxa-welcome-dashboard-top { display:flex;align-items:center;gap:7px;color:#f4ebff;font-size:11px;font-weight:700;margin-bottom:12px; }
+.stoxa-art-dot { margin-left:auto;width:7px;height:7px;background:#d2b8ff;border-radius:50%;box-shadow:0 0 13px #c0a1ff; }
+.stoxa-welcome-dashboard-body { padding:9px; border-radius:13px; background:#13092380; }
+.stoxa-art-bars { height:clamp(47px,10dvh,86px); display:flex;align-items:flex-end;gap:6px; }
+.stoxa-art-bars i { flex:1; min-width:0; border-radius:5px 5px 2px 2px; background:linear-gradient(#e2caff,#8960e9); }
+.stoxa-art-lines { display:flex;gap:4px;margin-top:10px; }
+.stoxa-art-lines i,.stoxa-art-mini-grid i,.stoxa-art-document i { display:block;height:5px;border-radius:999px;background:#d4baff55; }
+.stoxa-art-lines i { width:25%; }
+.stoxa-art-mini-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px; }
+.stoxa-art-mini-grid div { display:flex;align-items:center;gap:8px;padding:9px;background:#ffffff13;border-radius:10px; }
+.stoxa-art-mini-grid i { width:45%; }
+.stoxa-art-float { position:absolute;display:grid;place-items:center;width:50px;height:50px;color:white;border:1px solid #dbbfff80;background:linear-gradient(135deg,#b489ff,#7040d6);border-radius:16px;box-shadow:0 8px 18px #08031665; }
+.art-float-top { top:9%;right:8%;transform:rotate(8deg); }
+.art-float-bottom { bottom:9%;left:10%;transform:rotate(-9deg); }
+.stoxa-art-document { width:42%;max-width:160px;height:74%;border:1px solid #ded0ff99;border-radius:20px;padding:27px 20px;background:linear-gradient(150deg,#bca6ee,#594080);transform:rotate(9deg) translateX(25px);box-shadow:0 22px 35px #08031666; }
+.stoxa-art-document i { margin-bottom:14px;height:8px;background:#f1e8ff88; }
+.stoxa-art-document i:last-child { width:60%; }
+.stoxa-art-shield { position:absolute;display:grid;place-items:center;width:126px;height:126px;border-radius:30px;background:linear-gradient(145deg,#9c69ff,#5130bc);border:1px solid #e4cfff99;transform:translate(-34px,24px) rotate(-8deg);box-shadow:0 18px 35px #08031675;color:#fff; }
+.stoxa-art-app-grid { width:72%;max-width:256px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;transform:rotate(-5deg); }
+.stoxa-art-app-grid div { display:grid;justify-items:center;gap:8px;min-height:78px;padding:14px 5px;background:linear-gradient(145deg,#7851c8,#332054);border:1px solid #d9bfff60;border-radius:19px;color:#f4ebff;box-shadow:0 12px 22px #08031660;font-size:10px;font-weight:650; }
+.stoxa-welcome-copy { animation:stoxa-entry-reveal .25s ease-out; }
+.stoxa-entry-eyebrow { color:#c7abff;letter-spacing:.13em;font-weight:750;font-size:10px;margin-bottom:9px; }
+.stoxa-welcome-copy h1 { font-weight:750;letter-spacing:-.045em;line-height:1.08;font-size:clamp(28px,7.5vw,42px);color:#faf8ff; }
+.stoxa-welcome-copy>p:last-child { margin-top:12px;color:#d0c5e1;font-size:15px;line-height:1.55; }
+.stoxa-welcome-actions { display:grid;gap:9px; margin-top:auto; }
+.stoxa-welcome-dots { display:flex;align-items:center;justify-content:center;gap:3px; }
+.stoxa-welcome-dots button { min-height:44px;min-width:44px;display:grid;place-items:center; }
+.stoxa-welcome-dots span { width:7px;height:7px;border-radius:999px;background:#ffffff45;transition:width .2s; }
+.stoxa-welcome-dots button[aria-current] span { width:25px;background:#c3a0ff; }
+.stoxa-welcome-main-action { display:flex; gap:10px; }
+.stoxa-entry-primary,.stoxa-entry-secondary,.stoxa-entry-back { display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:16px;font-weight:700;font-size:15px; }
+.stoxa-entry-primary { flex:1; color:#fff; background:linear-gradient(105deg,#8144e9,#6128cc); border:1px solid #ba91ff77; padding:12px 16px;box-shadow:0 8px 25px #6d28d93b; }
+.stoxa-entry-primary:active { filter:brightness(.9); }
+.stoxa-entry-secondary { color:#f0e9ff;background:#ffffff09;border:1px solid #bba0ed40; padding:12px 16px; }
+.stoxa-entry-back { width:52px; flex-shrink:0; background:#ffffff0c;border:1px solid #ffffff24;color:#f0e9ff; }
+.stoxa-entry-text { display:grid;place-items:center;min-height:44px;color:#d6c0ff;font-size:14px;font-weight:600; }
+.stoxa-entry-credit { text-align:center;color:#a99bbd;font-size:10px;letter-spacing:.12em;margin:8px 0 0; }
+.stoxa-session-splash { display:flex;flex-direction:column;justify-content:center;align-items:center;gap:24px;padding:24px; }
+.stoxa-session-center { margin:auto 0;display:grid;justify-items:center;text-align:center;gap:15px;width:min(100%,360px); }
+.stoxa-session-mark { display:grid;place-items:center;width:118px;height:118px;border-radius:34px;background:#ffffff08;border:1px solid #c3a0ff33;box-shadow:0 0 80px #8f00ff30; }
+.stoxa-session-mark img { width:92px;height:92px;border-radius:22px; }
+.stoxa-session-wordmark { font-size:21px;letter-spacing:.22em;font-weight:800; }
+.stoxa-session-copy { display:grid;justify-items:center;gap:9px;margin-top:10px; }
+.stoxa-session-copy h1 { font-size:26px;font-weight:700;letter-spacing:-.035em; }
+.stoxa-session-copy p { font-size:14px;line-height:1.5;color:#d0c5e1; }
+.stoxa-session-loader { height:4px;width:112px;margin-top:12px;background:#ffffff18;border-radius:99px;overflow:hidden; }
+.stoxa-session-loader i { display:block;height:100%;width:42%;background:#c3a0ff;border-radius:99px;animation:stoxa-session-loading 1.15s ease-in-out infinite; }
+.stoxa-session-buttons { display:grid;gap:10px;width:100%; }
+.stoxa-mobile-auth,.stoxa-mobile-onboarding { display:flex;flex-direction:column;align-items:center;padding:18px 18px 24px;gap:20px; }
+.stoxa-mobile-form-header { width:min(100%,680px);display:flex;align-items:center;gap:12px;justify-content:space-between;min-height:52px; }
+.stoxa-mobile-auth .stoxa-mobile-form-header { justify-content:flex-start; }
+.stoxa-mobile-form-content,.stoxa-mobile-onboarding-main { width:min(100%,680px);min-width:0;flex:1; }
+.stoxa-mobile-form-content>div>section,.stoxa-mobile-form-content section[aria-labelledby="sign-in-title"] { --color-heading:#faf8ff;--color-body:#d0c5e1;--color-surface:#211736;--color-accent:#c2a6ff;--color-on-accent:#180c30; max-width:none; }
+.stoxa-mobile-form-content section[aria-labelledby="sign-in-title"],.stoxa-mobile-registration-panel { border:1px solid #ffffff19;border-radius:24px;padding:clamp(18px,5vw,28px);background:#211633cc;box-shadow:0 20px 48px #07021240; }
+.stoxa-mobile-entry :is(.stoxa-input,.registration-field input):not([type="checkbox"]):not([type="radio"]) { min-height:52px;font-size:16px;background:#150d29;border:1px solid #af98d54d;color:#faf8ff;border-radius:13px;padding-inline:14px; }
+.stoxa-mobile-entry .registration-field .registration-password { padding-inline-end:4rem; }
+.stoxa-mobile-entry :is(.stoxa-input,.registration-field input):focus { border-color:#c2a6ff; }
+.stoxa-mobile-entry :is(.stoxa-input,.registration-field input)[aria-invalid="true"] { border-color:#fca5a5; }
+.stoxa-mobile-entry .primary-action:not(:disabled),.stoxa-mobile-entry .public-action-primary:not(:disabled) { min-height:52px;background:#7135d8;color:#fff;border-radius:14px; }
+.stoxa-mobile-entry :is(.primary-action,.secondary-action,.text-action) { min-height:44px; }
+.stoxa-mobile-entry .registration-fields { grid-template-columns:minmax(0,1fr);gap:15px; }
+.stoxa-mobile-entry .registration-panel h1,.stoxa-mobile-entry #sign-in-title { font-size:clamp(26px,7vw,35px);letter-spacing:-.04em;line-height:1.12; }
+.stoxa-mobile-entry .registration-actions>* { max-width:100%; }
+.stoxa-mobile-onboarding-main { display:grid;gap:16px;align-content:start; }
+.stoxa-mobile-stepper { display:grid;gap:10px;padding:15px;border:1px solid #ffffff1b;border-radius:20px;background:#211633cc; }
+.stoxa-mobile-stepper-heading { display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;color:#c5b3e1;font-size:12px; }
+.stoxa-mobile-stepper-heading strong { color:#fff; }
+.stoxa-mobile-stepper-details summary { min-height:44px;display:flex;align-items:center;cursor:pointer;color:#dccaff;font-size:13px; }
+.stoxa-mobile-stepper-details ol { display:grid;gap:8px; }
+.stoxa-mobile-stepper-details li { display:flex;align-items:center;gap:9px;font-size:12px; }
+.stoxa-mobile-stepper-details .step-number { min-width:44px;min-height:44px; }
+@keyframes stoxa-entry-reveal { from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:none} }
+@keyframes stoxa-session-loading { from{transform:translateX(-100%)}to{transform:translateX(300%)} }
+@media(max-height:690px) { .stoxa-welcome-inner { gap:5px;padding-top:10px; } .stoxa-welcome-art { height:174px; } .stoxa-welcome-copy h1 { font-size:28px; } .stoxa-welcome-actions { gap:6px; } }
+@media(prefers-reduced-motion:reduce) { .stoxa-welcome-copy,.stoxa-session-loader i { animation:none; } .stoxa-welcome-dots span { transition:none; } .stoxa-session-loader i { width:100%;opacity:.65; } }
+
+
+/* Violet launch experience: isolated from the authenticated workspace. */
+.stoxa-violet-welcome,.stoxa-session-splash { background:radial-gradient(ellipse at 52% 34%,#4b156d50,transparent 48%),radial-gradient(ellipse at 82% 92%,#7626a640,transparent 46%),#0b0717; position:relative; overflow:hidden; }
+.stoxa-violet-welcome::before,.stoxa-session-splash::before { content:""; position:absolute; pointer-events:none; z-index:-1; width:160%;height:28%;left:-30%;bottom:-8%;border:2px solid #b54eff70;border-radius:50%;transform:rotate(-19deg);box-shadow:0 0 25px #b54eff80,inset 0 0 25px #8e2fdc55; }
+.stoxa-violet-welcome .stoxa-welcome-inner { gap:8px; padding-bottom:24px; }
+.stoxa-violet-welcome .stoxa-entry-quiet { background:transparent;border:0; }
+.stoxa-violet-welcome .stoxa-welcome-copy h1 { font-size:clamp(28px,7.8vw,39px);font-weight:800;line-height:1.12; }
+.stoxa-violet-welcome .stoxa-welcome-copy h1 span { color:#d48dff; }
+.stoxa-violet-welcome .stoxa-welcome-copy>p { color:#d7cce1; }
+.stoxa-violet-art { height:clamp(185px,34dvh,294px);width:100%;max-width:340px;align-self:center;overflow:visible; }
+.stoxa-violet-orbit { position:absolute;z-index:-1;width:96%;height:43%;border:1px solid #bf55ff;border-radius:50%;transform:rotate(-24deg);box-shadow:0 0 13px #b545fa99,inset 0 0 14px #a338ef77; }
+.stoxa-violet-orbit.second { transform:rotate(25deg);width:80%;height:54%;opacity:.46; }
+.stoxa-violet-tile { position:absolute;display:grid;place-items:center;width:27%;aspect-ratio:1;border:1px solid #d398ffba;border-radius:19%;background:linear-gradient(145deg,#9f4fe14d,#35164b 66%,#190c2a);color:#f0dbff;box-shadow:0 0 20px #ad4dfb50,inset 0 1px 0 #fff6; }
+.stoxa-violet-tile.one { top:8%;left:7%;transform:rotate(-12deg); }
+.stoxa-violet-tile.two { top:10%;right:7%;transform:rotate(10deg); }
+.stoxa-violet-tile.three { bottom:8%;left:6%;transform:rotate(-8deg); }
+.stoxa-violet-tile.four { bottom:7%;right:7%;transform:rotate(10deg); }
+.stoxa-violet-tile.center { width:35%;z-index:1;transform:rotate(5deg);background:linear-gradient(145deg,#a846ed,#411863);box-shadow:0 0 30px #b54effa0,inset 0 1px 0 #fff8; }
+.stoxa-violet-tile img { width:72%;height:72%;object-fit:contain;border-radius:20%; }
+.stoxa-violet-stack { width:80%;height:88%;position:relative; }
+.stoxa-violet-stack>div { display:flex;align-items:center;gap:12px;position:absolute;top:calc(var(--i)*22%);left:calc(var(--i)*3px);right:calc(var(--i)*-3px);height:29%;padding:10px 17px;border-radius:15px;border:1px solid #d19aff;background:linear-gradient(125deg,#7847a8,#2c143d 68%);box-shadow:0 0 20px #a94dfb55,inset 0 1px 0 #fff5;transform:rotate(calc(7deg - var(--i)*4deg));font-size:14px;font-weight:650; }
+.stoxa-violet-stack svg,.stoxa-violet-features svg { color:#dfadff;flex-shrink:0; }
+.stoxa-violet-insights { width:87%;padding:17px;border:1px solid #d18aff;border-radius:19px;background:linear-gradient(145deg,#492064,#190d2c 66%);box-shadow:0 0 25px #a93afc77,inset 0 1px 0 #fff5; }
+.stoxa-violet-chart-title { display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700; }
+.stoxa-violet-bars { display:flex;align-items:flex-end;gap:7px;height:clamp(76px,14dvh,122px);margin:15px 0;background:repeating-linear-gradient(to top,#b87bff27 0 1px,transparent 1px 25%); }
+.stoxa-violet-bars i { flex:1;background:linear-gradient(#d995ff,#7727c0);border-radius:4px 4px 0 0; }
+.stoxa-violet-chart-line { height:7px;background:#9c53db44;border-radius:10px;margin-top:10px; }
+.stoxa-violet-chart-line.short { width:66%; }
+.stoxa-violet-features { display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px; }
+.stoxa-violet-features>div { min-width:0;flex:1;display:grid;justify-items:center;gap:5px;color:#e7d8f4;text-align:center;font-size:11px;line-height:1.25; }
+.stoxa-violet-features.chips>div { display:flex;justify-content:center;flex:0 1 auto;gap:4px;border:1px solid #b077d977;border-radius:22px;background:#291436;padding:7px 9px; }
+.stoxa-violet-welcome :is(.stoxa-entry-primary,.stoxa-entry-secondary,.stoxa-entry-back) { border-radius:999px; }
+.stoxa-violet-welcome .stoxa-entry-primary,.stoxa-session-splash .stoxa-entry-primary { background:linear-gradient(180deg,#c15cf6,#9028d6 54%,#741ab8);border:1px solid #e6a5ff;box-shadow:0 0 18px #aa37e64d,inset 0 1px 0 #fff6; }
+.stoxa-violet-welcome .stoxa-entry-secondary { background:#170e28;border:1px solid #b47bdf; }
+.stoxa-violet-welcome .stoxa-entry-back { width:auto;padding:0 16px; }
+.stoxa-violet-welcome .stoxa-welcome-dots button[aria-current] span { width:9px;background:white;box-shadow:0 0 9px #d17bff; }
+.stoxa-session-splash::after { content:"";position:absolute;pointer-events:none;z-index:-1;left:-30%;top:9%;width:160%;height:24%;border:2px solid #a94dff88;border-radius:50%;transform:rotate(18deg);box-shadow:0 0 26px #a94dff66; }
+.stoxa-session-splash .stoxa-session-mark { background:transparent;border:0;box-shadow:0 0 55px #ad40ed55; }
+.stoxa-session-splash .stoxa-session-wordmark { font-size:clamp(36px,10vw,52px);letter-spacing:.14em; }
+.stoxa-session-splash .stoxa-entry-credit { font-size:12px;letter-spacing:.12em;color:#e8d8f6;margin:0; }
+.stoxa-session-splash .stoxa-session-loader { width:min(200px,60vw);height:5px; }
+.stoxa-session-splash .stoxa-session-loader i { background:linear-gradient(90deg,#8939d6,#e29aff); }
+@media(max-height:690px) { .stoxa-violet-art { height:180px; } .stoxa-violet-welcome .stoxa-welcome-inner { padding-top:10px;padding-bottom:12px; } .stoxa-violet-welcome .stoxa-welcome-copy h1 {font-size:28px;} }

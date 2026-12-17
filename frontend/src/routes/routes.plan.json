@@ -8,8 +8,16 @@
         "page": "modules/landing/pages/LandingPage.jsx"
       },
       {
+        "path": "/product",
+        "page": "modules/landing/pages/ProductPage.jsx"
+      },
+      {
+        "path": "/industries",
+        "page": "modules/landing/pages/IndustriesPage.jsx"
+      },
+      {
         "path": "/features",
-        "page": "modules/landing/pages/FeaturesPage.jsx"
+        "redirect": "/product#modules"
       },
       {
         "path": "/pricing",
@@ -18,6 +26,26 @@
       {
         "path": "/about",
         "page": "modules/landing/pages/AboutPage.jsx"
+      },
+      {
+        "path": "/contact",
+        "page": "modules/landing/pages/ContactPage.jsx"
+      },
+      {
+        "path": "/demo/*",
+        "page": "modules/interactive-demo/InteractiveDemo.jsx"
+      },
+      {
+        "path": "/legal/terms",
+        "page": "modules/legal/pages/LegalDocumentPage.jsx"
+      },
+      {
+        "path": "/legal/privacy",
+        "page": "modules/legal/pages/LegalDocumentPage.jsx"
+      },
+      {
+        "path": "/legal/data-processing-agreement",
+        "page": "modules/legal/pages/LegalDocumentPage.jsx"
       }
     ],
     "authentication": [
@@ -44,6 +72,10 @@
       {
         "path": "/auth/reset-password",
         "page": "modules/authentication/pages/ResetPasswordPage.jsx"
+      },
+      {
+        "path": "/auth/password-reset-success",
+        "page": "modules/authentication/pages/PasswordResetSuccessPage.jsx"
       }
     ],
     "onboarding": [
@@ -56,6 +88,10 @@
         "page": "modules/organisation-onboarding/pages/OrganisationReviewPage.jsx"
       },
       {
+        "path": "/onboarding/organisation/success",
+        "page": "modules/organisation-onboarding/pages/OrganisationRegistrationSuccessPage.jsx"
+      },
+      {
         "path": "/onboarding/subscription",
         "page": "modules/subscriptions/pages/SubscriptionSelectionPage.jsx"
       },
@@ -64,28 +100,24 @@
         "page": "modules/subscriptions/pages/SubscriptionReviewPage.jsx"
       },
       {
+        "path": "/onboarding/subscription/billing",
+        "page": "modules/subscriptions/pages/BillingCycleSelection.jsx"
+      },
+      {
         "path": "/onboarding/checkout",
         "page": "modules/payments/pages/CheckoutPage.jsx"
       },
       {
-        "path": "/onboarding/payment/processing",
+        "path": "/onboarding/payment/:organisationId/:paymentId",
         "page": "modules/payments/pages/PaymentProcessingPage.jsx"
       },
       {
-        "path": "/onboarding/payment/success",
-        "page": "modules/payments/pages/PaymentSuccessPage.jsx"
-      },
-      {
-        "path": "/onboarding/payment/failed",
-        "page": "modules/payments/pages/PaymentFailedPage.jsx"
-      },
-      {
-        "path": "/onboarding/payment/pending",
-        "page": "modules/payments/pages/PaymentPendingPage.jsx"
-      },
-      {
-        "path": "/onboarding/status",
+        "path": "/onboarding/status/:organisationId/:paymentId",
         "page": "modules/activation/pages/OnboardingStatusPage.jsx"
+      },
+      {
+        "path": "/organisations/:organisationId/dashboard",
+        "page": "modules/workspace/pages/home/HomePage.jsx"
       }
     ],
     "account": [

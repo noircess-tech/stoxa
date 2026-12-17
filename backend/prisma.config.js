@@ -1,11 +1,13 @@
+import { config } from 'dotenv'
 import { defineConfig } from 'prisma/config'
-import { env } from './src/config/env.js'
+
+config({ quiet: true })
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: { path: 'prisma/migrations' },
   datasource: {
-    url: env.databaseUrl,
-    shadowDatabaseUrl: env.shadowDatabaseUrl,
+    ...(process.env.DATABASE_URL ? { url: process.env.DATABASE_URL } : {}),
+    ...(process.env.SHADOW_DATABASE_URL ? { shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL } : {}),
   },
 })

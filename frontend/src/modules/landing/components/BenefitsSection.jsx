@@ -1,4 +1,5 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
+import Button from '../../../components/ui/Button.jsx'
 
 const benefits = [
   {
@@ -32,19 +33,17 @@ export default function BenefitsSection() {
 
   return (
     <section id="benefits" aria-labelledby="benefits-title"
-      className="mt-[clamp(2.5rem,7vw,5rem)] rounded-[clamp(1.25rem,3vw,2rem)] border border-white/90
-        bg-linear-to-br from-white/90 to-[#eee9ff]/60 p-[clamp(1.125rem,4.5vw,3.25rem)]
-        shadow-[0_24px_62px_-45px_#4e217971] backdrop-blur-lg">
+      className="public-glass section-spacing rounded-card sm:rounded-panel
+        p-[clamp(1.125rem,4.5vw,3.25rem)]">
       <header className="grid items-end gap-4 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
         <div>
-          <p className="text-xs font-bold tracking-[0.14em] text-[#60278f] uppercase">Why STOXA</p>
-          <h2 id="benefits-title" className="mt-3 text-[clamp(1.9rem,4.25vw,3.5rem)] leading-[1.04]
-            font-[750] tracking-[-0.05em] text-pretty">
+          <p className="text-xs font-bold tracking-[0.14em] text-body/90 uppercase">Why STOXA</p>
+          <h2 id="benefits-title" className="section-heading mt-3">
             Less Time Managing Operations.{' '}
-            <span className="block text-[#6926a4]">More Time Growing Your Business.</span>
+            <span className="block text-accent">More Time Growing Your Business.</span>
           </h2>
         </div>
-        <p className="max-w-[55ch] text-[clamp(1rem,1.35vw,1.125rem)] leading-relaxed text-[#51445e]">
+        <p className="max-w-[55ch] text-[clamp(1rem,1.35vw,1.125rem)] leading-relaxed text-body/90">
           Your business has enough challenges. Managing daily operations shouldn't be one of them. From chasing updates
           and switching between systems to dealing with repetitive tasks and scattered information, small inefficiencies
           can quickly become costly. STOXA is designed to bring order to the complexity, helping your teams work smarter,
@@ -55,7 +54,7 @@ export default function BenefitsSection() {
       <LazyMotion features={domAnimation}>
         <m.ul
           aria-label="Key benefits"
-          className="mt-7 grid gap-px overflow-hidden rounded-2xl border border-[#e5d8ef] bg-[#e5d8ef]
+          className="mt-7 grid gap-px overflow-hidden rounded-card border border-accent/30 bg-accent/25
             sm:mt-9 sm:grid-cols-2 lg:grid-cols-3"
           initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -63,17 +62,17 @@ export default function BenefitsSection() {
           transition={{ duration: reduceMotion ? 0 : 0.3, ease: 'easeOut' }}
         >
           {benefits.map(({ title, description }) => (
-            <li key={title} className="bg-[#fbfaff] p-5 sm:p-6">
-              <h3 className="max-w-[28ch] text-lg leading-snug font-bold text-[#481474]">{title}</h3>
-              <p className="mt-2.5 text-sm leading-relaxed text-[#51445e]">{description}</p>
+            <li key={title} className="bg-panel p-5 sm:p-6">
+              <h3 className="max-w-[28ch] text-lg leading-snug font-bold text-heading">{title}</h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-body/90">{description}</p>
             </li>
           ))}
         </m.ul>
       </LazyMotion>
 
       <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:flex-wrap">
-        <a className="public-action public-action-primary" href="#modules">Discover What STOXA Can Do</a>
-        <a className="public-action public-action-secondary" href="#product">Explore Solutions</a>
+        <Button href="#modules">Discover What STOXA Can Do</Button>
+        <Button variant="secondary" href="#product">Explore Solutions</Button>
       </div>
     </section>
   )

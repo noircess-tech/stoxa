@@ -1,68 +1,82 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import FormError from '../forms/FormError.jsx'
+import FormField from '../forms/FormField.jsx'
+import StepNavigation from '../navigation/StepNavigation.jsx'
+import Button from './Button.jsx'
+import Input from './Input.jsx'
 
-export default function RegistrationForm({ fields, initialValues = {}, terms, backTo, submitLabel, onSubmit }) {
+export default function RegistrationForm({ fields, initialValues = {}, terms: Terms, renderFields, backTo, submitLabel, submitClassName,
+  pendingLabel = 'Submitting…', validate, onSubmit }) {
   const [values, setValues] = useState(initialValues)
-  const [errors, setErrors] = useState({})
+  const [submitErrors, setSubmitErrors] = useState({})
+  const [touched, setTouched] = useState({})
+  const [submitted, setSubmitted] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const pending = useRef(false)
+  const fieldErrors = validate?.(values) ?? {}
+
+  function errorFor(name) {
+    return ((submitted || touched[name]) && fieldErrors[name]) || submitErrors[name]
+  }
 
   function change(name, value) {
     setValues(previous => ({ ...previous, [name]: value }))
-    setErrors(previous => ({ ...previous, [name]: undefined, form: undefined }))
+    if (validate) setTouched(previous => ({ ...previous, [name]: true }))
+    setSubmitErrors(previous => ({ ...previous, [name]: undefined, form: undefined }))
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
-    const nextErrors = onSubmit(values)
-    setErrors(nextErrors)
-    const firstField = Object.keys(nextErrors).find(name => name !== 'form')
-    if (firstField) event.currentTarget.elements.namedItem(firstField)?.focus()
+    if (pending.current) return
+
+    const form = event.currentTarget
+    setSubmitted(true)
+    const firstInvalidField = Object.keys(fieldErrors)[0]
+    if (firstInvalidField) {
+      setSubmitErrors({})
+      form.elements.namedItem(firstInvalidField)?.focus()
+      return
+    }
+
+    pending.current = true
+    setSubmitting(true)
+    setSubmitErrors({})
+    try {
+      const nextErrors = await onSubmit(values)
+      setSubmitErrors(nextErrors)
+      const firstField = Object.keys(nextErrors).find(name => name !== 'form')
+      if (firstField) form.elements.namedItem(firstField)?.focus()
+    } finally {
+      pending.current = false
+      setSubmitting(false)
+    }
+  }
+
+  function renderField(field) {
+    const Control = field.inputComponent ?? Input
+    return (
+      <FormField key={field.name} label={field.label} optional={field.optional} hint={field.hint} error={errorFor(field.name)}>
+        {controlProps => (
+          <Control {...field.inputProps} {...controlProps} name={field.name} type={field.type}
+            value={values[field.name] ?? ''} placeholder={field.placeholder} autoComplete={field.autoComplete}
+            maxLength={field.maxLength} readOnly={submitting || field.readOnly} required={!field.optional && !field.readOnly}
+            onChange={event => change(field.name, event.target.value)} />
+        )}
+      </FormField>
+    )
   }
 
   return (
-    <form className="registration-form" onSubmit={submit} noValidate>
-      <div className="registration-fields">
-        {fields.map(field => {
-          const id = 'field-' + field.name
-          return (
-            <div className="registration-field" key={field.name}>
-              <label htmlFor={id}>
-                {field.label}
-                {field.optional && <span className="field-option">Optional</span>}
-              </label>
-              <input
-                id={id}
-                name={field.name}
-                type={field.type ?? 'text'}
-                value={values[field.name] ?? ''}
-                placeholder={field.placeholder}
-                autoComplete={field.autoComplete}
-                maxLength={field.maxLength}
-                required={!field.optional}
-                aria-invalid={Boolean(errors[field.name])}
-                aria-describedby={errors[field.name] ? id + '-error' : undefined}
-                onChange={event => change(field.name, event.target.value)}
-              />
-              {errors[field.name] && <p className="field-error" id={id + '-error'} role="alert">{errors[field.name]}</p>}
-            </div>
-          )
-        })}
-      </div>
-      {terms && (
-        <div className="terms-field">
-          <label>
-            <input type="checkbox" name="termsAccepted" checked={Boolean(values.termsAccepted)}
-              aria-describedby={errors.termsAccepted ? 'terms-error' : undefined}
-              onChange={event => change('termsAccepted', event.target.checked)} />
-            <span>Confirm terms acceptance for this preview</span>
-          </label>
-          {errors.termsAccepted && <p className="field-error" id="terms-error" role="alert">{errors.termsAccepted}</p>}
-        </div>
-      )}
-      {errors.form && <p className="field-error" role="alert">{errors.form}</p>}
-      <div className="registration-actions">
-        <Link className="secondary-action" to={backTo}>Back</Link>
-        <button className="primary-action" type="submit">{submitLabel}</button>
-      </div>
+    <form className="registration-form" onSubmit={submit} noValidate aria-busy={submitting}>
+      {renderFields ? renderFields(renderField) : <div className="registration-fields">{fields.map(renderField)}</div>}
+      {Terms && <Terms checked={Boolean(values.termsAccepted)} pending={submitting} error={errorFor('termsAccepted')}
+        onChange={checked => change('termsAccepted', checked)} />}
+      <FormError>{submitErrors.form}</FormError>
+      <StepNavigation backTo={backTo}>
+        <Button type="submit" disabled={submitting} className={submitClassName}>
+          {submitting ? pendingLabel : submitLabel}
+        </Button>
+      </StepNavigation>
     </form>
   )
 }

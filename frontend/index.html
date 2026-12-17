@@ -2,10 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="%BASE_URL%favicon.ico" sizes="16x16 32x32 48x48" />
     <title>STOXA</title>
-  </head>
+    <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0B0717" />
+  <style>
+    /* No separate preloader. Match the mandatory OS launch window until React paints. */
+    @media (display-mode: standalone), (display-mode: fullscreen) {
+      html:has(#root:empty), html:has(#root:empty) body { background: #0B0717; }
+    }
+    html[data-stoxa-native-starting], html[data-stoxa-native-starting] body { background: #0B0717; }
+  </style>
+  <script>
+    if (window.Capacitor?.isNativePlatform?.()) document.documentElement.setAttribute('data-stoxa-native-starting','');
+  </script>
+</head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>

@@ -1,0 +1,53 @@
+name: STOXA Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [mobile]
+    paths:
+      - '.github/workflows/android-apk.yml'
+      - 'frontend/**'
+      - 'shared/**'
+      - 'mobile/assets/**'
+permissions:
+  contents: read
+concurrency:
+  group: stoxa-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  VITE_API_URL: https://stoxa.vercel.app
+  STOXA_MOBILE_VERSION: '0.1.0'
+  STOXA_MOBILE_BUILD: ${{ github.run_number }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --prefix frontend
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK
+        uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - run: npm run mobile:prepare:android --prefix frontend
+      - name: Verify Android vault registration and manifest
+        working-directory: frontend/android
+        run: |
+          grep -q 'registerPlugin(StoxaSessionVaultPlugin.class)' app/src/main/java/com/noircess/stoxa/MainActivity.java
+          grep -q 'android:allowBackup="false"' app/src/main/AndroidManifest.xml
+          grep -q 'android:usesCleartextTraffic="false"' app/src/main/AndroidManifest.xml
+          bash gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stoxa-android-debug
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -10,24 +10,49 @@
     "db:setup": "prisma migrate deploy && prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:start": "prisma dev --name stoxa --port 51213 --db-port 51214 --shadow-db-port 51215 --detach",
-    "db:stop": "prisma dev stop stoxa"
+    "db:stop": "prisma dev stop stoxa",
+    "test": "node --test --test-concurrency=1 tests/integration/auth-registration.test.js tests/integration/organisation-registration.test.js tests/integration/email-delivery.test.js tests/integration/subscription-plans.test.js tests/integration/public-forms.test.js tests/integration/organisation-subscription.test.js tests/integration/organisation-login.test.js tests/integration/payments.test.js tests/integration/sessions-recovery.test.js tests/integration/onboarding-resume.test.js tests/integration/session-refresh.test.js tests/integration/payment-retry.test.js tests/integration/mpesa-charge.test.js tests/integration/provider-contract.test.js tests/integration/billing-lifecycle.test.js tests/integration/billing-history.test.js tests/integration/account-profile.test.js tests/integration/configuration-quote.test.js tests/integration/shared-rate-limit.test.js tests/integration/subscription-access.test.js tests/integration/payment-abandoned.test.js tests/integration/payment-decline.test.js tests/integration/trial-catalogue.test.js tests/integration/trial-eligibility.test.js tests/integration/trial-activation.test.js tests/security/auth-hardening.test.js tests/deployment/deploy-config.test.js tests/deployment/boot-env.test.js tests/deployment/prisma-config.test.js tests/integration/backend-identifiers.test.js tests/integration/platform-auth.test.js tests/integration/platform-lifecycle.test.js tests/deployment/platform-bootstrap.test.js tests/integration/linked-platform.test.js tests/deployment/email-template.test.js tests/security/storage-scope.test.js",
+    "db:generate:offline": "node scripts/generate-client.mjs",
+    "test:isolated": "node scripts/generate-client.mjs && node scripts/test-isolated.mjs",
+    "test:postgres": "node scripts/generate-client.mjs && node scripts/test-postgres.mjs",
+    "platform:bootstrap": "node scripts/bootstrap-platform-admin.mjs",
+    "test:storage": "node --test tests/security/storage-scope.test.js"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
-    "@prisma/adapter-pg": "7.10.1",
-    "pg": "^8.16.3"
+    "multer": "^2.5.0",
+    "pg": "^8.16.3",
+    "prisma": "7.10.1",
+    "sharp": "^0.35.6",
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@aws-sdk/s3-request-presigner": "^3.900.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-socket": "0.3.1",
     "@eslint/js": "^10.0.1",
+    "@prisma/client-generator-ts": "7.10.1",
+    "@prisma/internals": "7.10.1",
     "eslint": "^10.0.1",
     "globals": "^17.14.0",
-    "prisma": "7.10.1"
+    "supertest": "^7.3.2"
   },
   "engines": {
-    "node": ">=24.3.0"
+    "node": ">=24.3.0 <25"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "minimatch@^11.0.0": "^11.0.10",
+    "effect": "^3.22.1"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true
   }
 }

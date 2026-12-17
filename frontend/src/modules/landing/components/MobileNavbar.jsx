@@ -1,13 +1,16 @@
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
+import { Menu, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { getStartedLink, publicNavigationLinks } from '../data/navigation.js'
+import { NavLink } from 'react-router-dom'
+import Button from '../../../components/ui/Button.jsx'
+import { getStartedLink, publicNavigationLinks, signInLink } from '../data/navigation.js'
 
 export default function MobileNavbar() {
   const [isOpen, setIsOpen] = useState(false)
   const menuId = useId()
   const menuToggle = useRef(null)
   const reduceMotion = useReducedMotion()
+  const MenuIcon = isOpen ? X : Menu
 
   function closeMenu() {
     setIsOpen(false)
@@ -28,18 +31,18 @@ export default function MobileNavbar() {
   }
 
   return (
-    <div className="md:hidden" onKeyDown={handleKeyDown} onBlur={handleBlur}>
-      <button
-        type="button"
+    <div className="lg:hidden" onKeyDown={handleKeyDown} onBlur={handleBlur}>
+      <Button
+        variant="secondary"
         ref={menuToggle}
         aria-expanded={isOpen}
         aria-controls={menuId}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#d8c9e6]
-          bg-white/75 px-4 text-sm font-semibold text-[#481474] hover:bg-white"
+        aria-label={isOpen ? 'Close menu' : 'Open menu'}
+        className="size-12 p-0!"
         onClick={() => setIsOpen(open => !open)}
       >
-        {isOpen ? 'Close menu' : 'Menu'}
-      </button>
+        <MenuIcon aria-hidden="true" size={20} strokeWidth={1.7} />
+      </Button>
 
       <LazyMotion features={domAnimation}>
         <m.nav
@@ -52,21 +55,22 @@ export default function MobileNavbar() {
           transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
           className="absolute inset-x-0 top-full overflow-hidden"
         >
-          <div className="mt-2 grid gap-2 rounded-2xl border border-[#e5d8ef] bg-[#fbfaff]/95
-            p-3 shadow-[0_12px_32px_-22px_#4e21796b] backdrop-blur-lg">
+          <div className="stoxa-nav-glass mt-2 grid max-h-[calc(100dvh-6rem)] gap-2 overflow-y-auto p-3">
             <ul className="grid gap-1">
               {publicNavigationLinks.map(({ label, to }) => (
                 <li key={to}>
-                  <Link className="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold
-                    text-[#481474] hover:bg-[#eee9ff]" to={to} onClick={closeMenu}>
+                  <NavLink end className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium
+                    text-body hover:bg-raised hover:text-heading aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent"
+                    to={to} onClick={closeMenu}>
                     {label}
-                  </Link>
+                  </NavLink>
                 </li>
               ))}
             </ul>
-            <Link className="public-action public-action-primary" to={getStartedLink.to} onClick={closeMenu}>
-              {getStartedLink.label}
-            </Link>
+            <div className="grid grid-cols-2 gap-2 border-t border-accent/15 pt-3">
+              <Button variant="secondary" className="px-2!" to={signInLink.to} onClick={closeMenu}>{signInLink.label}</Button>
+              <Button className="px-2!" to={getStartedLink.to} onClick={closeMenu}>{getStartedLink.label}</Button>
+            </div>
           </div>
         </m.nav>
       </LazyMotion>

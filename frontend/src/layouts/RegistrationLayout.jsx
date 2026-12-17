@@ -1,23 +1,13 @@
-import { useEffect } from 'react'
-import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
-import { registrationPaths } from '../constants/routePaths.js'
+import { useLocation } from 'react-router-dom'
+import { registrationPaths, registrationStepFor } from '../constants/routePaths.js'
 import RegistrationStepper from '../modules/organisation-onboarding/components/OnboardingStepper.jsx'
+import OnboardingLayout from './OnboardingLayout.jsx'
 
 export default function RegistrationLayout() {
   const { pathname } = useLocation()
-  const navigationType = useNavigationType()
-  const activeStep = Object.keys(registrationPaths).find(step => registrationPaths[step] === pathname)
+  const routePath = pathname.toLowerCase().replace(/\/+$/, '')
+  const activePage = Object.keys(registrationPaths).find(page => registrationPaths[page] === routePath)
 
-  useEffect(() => {
-    if (navigationType !== 'POP') window.scrollTo(0, 0)
-  }, [navigationType, pathname])
-
-  return (
-    <main className="registration-layout">
-      <RegistrationStepper activeStep={activeStep} />
-      <section className="registration-panel">
-        <Outlet />
-      </section>
-    </main>
-  )
+  return <OnboardingLayout wide={activePage === 'plan' || activePage === 'configuration'}
+    progress={<RegistrationStepper activeStep={registrationStepFor(activePage)} />} />
 }

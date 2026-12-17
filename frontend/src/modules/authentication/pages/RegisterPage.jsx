@@ -1,25 +1,54 @@
-import { useNavigate } from 'react-router-dom'
-import { accountFields } from '../../../../../shared/onboarding/registration.mjs'
-import RegistrationForm from '../../../components/ui/RegistrationForm.jsx'
-import { registrationPaths } from '../../../constants/routePaths.js'
-import { useRegistration } from '../../organisation-onboarding/hooks/useOrganisationRegistration.js'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import Button from '../../../components/ui/Button.jsx'
+import { useAuth } from '../../../context/AuthContext.jsx'
+import { publicPaths, registrationPaths, withPreferredPlan } from '../../../constants/routePaths.js'
+import { isOnboardingPreview, previewHubPath } from '../../onboarding-preview/previewConfig.js'
+import AccountDetailsPanel from '../components/AccountDetailsPanel.jsx'
+import RegisterForm from '../components/RegisterForm.jsx'
+import { useRegister } from '../hooks/useRegister.js'
 
-export default function CreateAccount() {
-  const { state, createAccount } = useRegistration()
-  const navigate = useNavigate()
+export default function CreateAccount({ preferredPlan }) {
+  const registration = useRegister(preferredPlan)
+  const { state: { account, challenge, emailVerified } } = useAuth()
 
-  function submit(values) {
-    const errors = createAccount(values)
-    if (!Object.keys(errors).length) navigate(registrationPaths.verify)
-    return errors
+  const [editingEmail, setEditingEmail] = useState(false)
+
+  if (account && (emailVerified || (challenge && !editingEmail))) {
+    return (
+      <>
+        <h1 tabIndex={-1}>Account details</h1>
+        <p className="page-intro">{emailVerified ? 'Your account is created and your email is verified.' : 'Your account is awaiting email verification.'}</p>
+        <AccountDetailsPanel onUseDifferentEmail={() => setEditingEmail(true)} />
+        <div className="registration-actions justify-end">
+          <Button to={withPreferredPlan(registrationPaths.verify, preferredPlan?.code)}>
+            {emailVerified ? 'Review email verification' : 'Continue to verification'}
+          </Button>
+        </div>
+      </>
+    )
   }
 
   return (
     <>
-      <h1>Create your account</h1>
+      <h1 tabIndex={-1}>Create your account</h1>
       <p className="page-intro">Enter your details to start registering your organisation.</p>
-      <RegistrationForm fields={accountFields} initialValues={state.account ?? {}}
-        backTo="/" submitLabel="Continue to verification" terms onSubmit={submit} />
+      {preferredPlan && (
+        <p className="page-intro">You selected <strong>{preferredPlan.name}</strong>. You can confirm or change your plan after registering your organisation.</p>
+      )}
+      <RegisterForm {...registration} />
+      {editingEmail && <div className="mt-4">
+        <Button variant="text" onClick={() => setEditingEmail(false)}>Continue with the original email</Button>
+      </div>}
+      {!isOnboardingPreview && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm leading-relaxed text-body/90">
+          <p>
+            Already have an account?{' '}
+            <Link to={publicPaths.signIn} className="underline underline-offset-2">Sign in</Link>
+          </p>
+          {import.meta.env.DEV && <a href={previewHubPath} className="text-action">Open web preview</a>}
+        </div>
+      )}
     </>
   )
 }
