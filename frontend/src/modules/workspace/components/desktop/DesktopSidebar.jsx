@@ -11,7 +11,7 @@ import { adminPhotoSource } from '../../../administration/account/adminPhotoSour
 import { useApplicationAccess } from '../../hooks/useApplicationAccess.js'
 
 // Platform applications that remain accessible from every application context.
-export const globalApplicationIds = Object.freeze(['flow', 'spaces', 'insight'])
+export const globalApplicationIds = Object.freeze(['flow', 'spaces', 'insight', 'access'])
 
 function SidebarItem({ label, detail, icon: Icon, avatar, to, end, onClick, expanded, control = false, current }) {
   const content = <>
