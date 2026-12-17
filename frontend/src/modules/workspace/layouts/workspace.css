@@ -308,3 +308,142 @@
     background: var(--color-raised);
   }
 }
+
+/* ============================================================================
+   Organisation Workspace Wizard — Colour adaptation of Create Account wizard
+   Preserves .registration-layout structure, sizing, typography, and step
+   tracker mechanics while matching the Organisation workspace palette.
+   ============================================================================ */
+
+.workspace-shell .workspace-wizard .registration-layout {
+  padding: 0;
+  margin-inline: 0;
+}
+
+.workspace-shell .workspace-wizard .step-trigger {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-shell .workspace-wizard .step-trigger:hover .step-label {
+  color: var(--color-heading);
+  text-decoration: underline;
+  text-underline-offset: .2rem;
+}
+
+.workspace-shell .workspace-wizard .step-trigger:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.workspace-shell .workspace-wizard .registration-progress li[aria-current="step"] {
+  color: var(--color-heading);
+}
+
+.workspace-shell .workspace-wizard .registration-progress li[aria-current="step"] .step-number {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border: 1px solid var(--color-accent);
+}
+
+.workspace-shell .workspace-wizard .registration-progress li[data-complete="true"] {
+  color: var(--color-heading);
+}
+
+.workspace-shell .workspace-wizard .registration-progress li[data-complete="true"] .step-number {
+  background: rgba(22, 163, 74, .18);
+  border: 1.5px solid #22c55e;
+  color: #4ade80;
+  font-weight: 700;
+}
+
+.workspace-shell[data-theme="light"] .workspace-wizard .registration-progress li[data-complete="true"] .step-number {
+  background: #dcfce7;
+  border: 1.5px solid #16a34a;
+  color: #15803d;
+}
+
+.workspace-shell .workspace-wizard .registration-progress li:not([aria-current="step"]):not([data-complete="true"]) .step-number {
+  border: 1px solid var(--workspace-line);
+}
+
+.workspace-shell .workspace-wizard .registration-field label,
+.workspace-shell .workspace-wizard .terms-control {
+  color: var(--color-heading);
+}
+
+.workspace-shell .workspace-wizard .stoxa-input,
+.workspace-shell .workspace-wizard .registration-field input {
+  background: var(--color-surface);
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell[data-theme="light"] .workspace-wizard .stoxa-input,
+.workspace-shell[data-theme="light"] .workspace-wizard .registration-field input {
+  background: var(--color-raised);
+}
+
+.workspace-shell .workspace-wizard .stoxa-input::placeholder,
+.workspace-shell .workspace-wizard .registration-field input::placeholder {
+  color: var(--muted);
+}
+
+.workspace-shell .workspace-wizard .stoxa-input[aria-invalid="true"],
+.workspace-shell .workspace-wizard .registration-field input[aria-invalid="true"] {
+  border-color: var(--desktop-danger, #ef4444);
+  box-shadow: inset 0 0 0 1px var(--desktop-danger, #ef4444);
+}
+
+.workspace-shell .workspace-wizard .field-error {
+  color: var(--desktop-danger, #f87171);
+}
+
+.workspace-shell[data-theme="light"] .workspace-wizard .field-error {
+  color: var(--desktop-danger, #a72424);
+}
+
+.workspace-shell .workspace-wizard .public-inset {
+  background: var(--color-surface);
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell .workspace-wizard .public-raised {
+  background: var(--color-panel);
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell .workspace-wizard .public-action-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 84%, var(--color-canvas));
+  border-color: var(--color-accent);
+}
+
+.workspace-shell .workspace-wizard .public-action-outline {
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell .workspace-wizard .public-action-outline:hover:not(:disabled) {
+  background: var(--workspace-hover);
+  border-color: var(--color-heading);
+}
+
+@media (max-width: 760px) {
+  .workspace-shell .workspace-wizard .step-trigger {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .35rem;
+  }
+}

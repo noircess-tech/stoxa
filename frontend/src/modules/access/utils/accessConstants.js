@@ -10,15 +10,28 @@
   { id: 'security', label: 'Security', path: 'security', description: 'Sessions, MFA, and sign-in protection.' },
 ]
 
-export const accessApplications = [
-  { id: 'users', label: 'Users', icon: 'Users', path: 'users', description: 'Invite users and manage organisation access.' },
-  { id: 'departments', label: 'Departments', icon: 'Building2', path: 'departments', description: 'Organise teams and reporting structure.' },
-  { id: 'business-units', label: 'Business Units', icon: 'Store', path: 'business-units', description: 'Manage branches or operating units.' },
-  { id: 'modules', label: 'Modules', icon: 'Boxes', path: 'modules', description: 'Control module availability and assignments.' },
-  { id: 'roles', label: 'Roles', icon: 'ShieldCheck', path: 'roles', description: 'Define reusable access roles and scope.' },
-  { id: 'permissions', label: 'Permissions', icon: 'KeyRound', path: 'permissions', description: 'Review and assign permission sets.' },
-  { id: 'audit-logs', label: 'Audit Logs', icon: 'ShieldAlert', path: 'audit-logs', description: 'Review access and security events.' },
+export const accessApplicationGroups = [
+  {
+    id: 'organisational-structure',
+    label: 'Organisational Structure',
+    applications: [
+      { id: 'departments', label: 'Departments', icon: 'Building2', path: 'departments' },
+      { id: 'business-units', label: 'Business Units', icon: 'Store', path: 'business-units' },
+      { id: 'modules', label: 'Modules', icon: 'Boxes', path: 'modules' },
+    ],
+  },
+  {
+    id: 'access-control',
+    label: 'Access Control',
+    applications: [
+      { id: 'users', label: 'Users', icon: 'Users', path: 'users' },
+      { id: 'roles', label: 'Roles', icon: 'ShieldCheck', path: 'roles' },
+      { id: 'permissions', label: 'Permissions', icon: 'KeyRound', path: 'permissions' },
+    ],
+  },
 ]
+
+export const accessApplications = accessApplicationGroups.flatMap(group => group.applications)
 
 // Contextual sub-navigation for each application.
 // When a user is inside an application, these sub-items appear in the sidebar.
