@@ -1,5 +1,5 @@
-import PageHeader from '../../../workspace/components/PageHeader.jsx'
-import Button from '../../../../components/ui/Button.jsx'
+import PageHeader from '../../workspace/components/PageHeader.jsx'
+import Button from '../../../components/ui/Button.jsx'
 import ApplicationsGrid from '../components/shared/ApplicationsGrid.jsx'
 import { useUsers } from '../hooks/useUsers.js'
 import { useDepartments } from '../hooks/useDepartments.js'
