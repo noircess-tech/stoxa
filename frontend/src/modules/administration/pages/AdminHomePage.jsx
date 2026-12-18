@@ -38,7 +38,8 @@ function PlannedApplication({ module, iconSize }) {
 
 export default function AdminHomePage() {
   const { state } = useAdminAuth()
-  const { preferences: { layout, iconSize } } = usePersonalisation()
+  const { preferences: { layout, menuLayouts, iconSize } } = usePersonalisation()
+  const activeLayout = menuLayouts?.homeLauncher ?? layout
   const desktop = useDesktopWorkspace()
   if (desktop) return <DesktopLauncher applications={getAdminDesktopApplications(state)} />
   const explicitModuleIds = Array.isArray(state.permissions)
@@ -78,7 +79,7 @@ export default function AdminHomePage() {
           </p>
         </div>
         {modules.length ? (
-          <ul data-layout={layout} className={layout === 'list'
+          <ul data-layout={activeLayout} data-menu-id="homeLauncher" className={activeLayout === 'list'
             ? 'grid gap-3'
             : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-4'}>
             {modules.map(module => <PlannedApplication key={module.id} module={module} iconSize={iconSize} />)}

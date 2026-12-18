@@ -25,9 +25,12 @@ export default function DemoControls({ perspective, onChange, onReset, notice })
     <aside aria-label="Interactive Demo controls" className="border-b border-(--workspace-divider)">
       <div className="mx-auto max-w-[1440px] px-4 py-2 sm:px-8 lg:px-12 xl:px-16">
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
-          <p ref={title} tabIndex={-1} className="text-sm font-semibold text-heading outline-none">
-            Interactive Demo
-            <span className="ml-2 hidden font-normal text-body sm:inline">
+          <p ref={title} tabIndex={-1} className="flex flex-wrap items-center gap-2 text-sm font-semibold text-heading outline-none">
+            <span>Interactive Demo</span>
+            <span className="rounded-full border border-(--workspace-line) bg-surface px-2 py-0.5 text-[11px] font-medium text-accent">
+              Demo Mode
+            </span>
+            <span className="hidden font-normal text-body sm:inline">
               {demoIndustries.find(item => item.id === perspective.industry).label} · {demoCatalogue.plans.find(plan => plan.code === perspective.plan).name}
             </span>
           </p>

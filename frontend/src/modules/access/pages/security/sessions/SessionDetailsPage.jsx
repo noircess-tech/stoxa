@@ -1,110 +1,122 @@
+import { Smartphone } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Smartphone, LogOut, ShieldAlert, Clock } from 'lucide-react'
-import AccessHeader from '../../../components/layout/AccessHeader.jsx'
+import { useNavigate, useParams } from 'react-router-dom'
+import ErrorMessage from '../../../../../components/feedback/ErrorMessage.jsx'
 import Button from '../../../../../components/ui/Button.jsx'
+import { useAuth } from '../../../../../context/AuthContext.jsx'
+import { getSession, revokeSession } from '../../../../security/services/sessionService.js'
+import AccessHeader from '../../../components/layout/AccessHeader.jsx'
+import AccessPageState from '../../../components/shared/AccessPageState.jsx'
+import AccessSectionCard from '../../../components/shared/AccessSectionCard.jsx'
+import { useAccessResource } from '../../../hooks/useAccessResource.js'
+import { formatDateTime } from '../../../utils/accessFormatters.js'
 
 export default function SessionDetailsPage({ basePath = '' }) {
+  const { sessionId } = useParams()
+  const navigate = useNavigate()
+  const { state } = useAuth()
   const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState('')
 
-  const session = {
-    id: 'sess_001',
-    deviceName: 'Chrome on Windows',
-    browser: 'Chrome 120',
-    os: 'Windows 11',
-    ipAddress: '192.168.1.45',
-    location: 'Nairobi, Kenya',
-    createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-    lastSeenAt: new Date(Date.now() - 3600000).toISOString(),
-    expiresAt: new Date(Date.now() + 86400000 * 2).toISOString(),
-    current: true,
-  }
+  const { data, loading, error, refresh } = useAccessResource(
+    ({ signal }) => getSession(sessionId, { signal }),
+    [sessionId]
+  )
+  const session = data?.session || data
+
+  const securityPath = basePath ? `${basePath}/security` : '../..'
+  const sessionsPath = basePath ? `${basePath}/security/sessions` : '..'
 
   async function onRevoke() {
+    if (!session || session.current || !state?.csrfToken) return
     setBusy(true)
-    // Simulate API call
-    await new Promise(r => setTimeout(r, 800))
-    setBusy(false)
+    setActionError('')
+    try {
+      await revokeSession(session.id, { csrfToken: state.csrfToken })
+      navigate(sessionsPath)
+    } catch (err) {
+      setActionError(err.message || 'We could not end that session.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <div className="space-y-6">
       <AccessHeader
+        breadcrumbs={[
+          { label: 'Access', to: basePath || '../../..' },
+          { label: 'Security', to: securityPath },
+          { label: 'Sessions', to: sessionsPath },
+          { label: session?.deviceName || 'Session details' },
+        ]}
         title="Session details"
-        description="Review information about this signed-in session."
+        description="Review device metadata, timestamps, and revocation controls for this signed-in session."
         action={
-          <Link to={`${basePath}/security/sessions`} className="access-action-btn access-action-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-            <span>Back to sessions</span>
-          </Link>
+          <Button variant="outline" to={sessionsPath}>
+            All sessions
+          </Button>
         }
       />
 
-      <section className="access-section space-y-4">
-        <div className="access-section-header">
-          <div>
-            <h2 className="access-section-title">{session.deviceName}</h2>
-            <p className="access-section-description">{session.browser} on {session.os}</p>
-          </div>
-          <div className="flex items-end gap-2">
-            {session.current && (
-              <span className="access-badge access-badge-active">
-                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /></svg>
-                This device
+      <AccessPageState
+        loading={loading}
+        error={error}
+        onRetry={refresh}
+        empty={!loading && !error && !session}
+        emptyTitle="Session not found"
+        emptyDescription="This session record is no longer available."
+      />
+      <ErrorMessage>{actionError}</ErrorMessage>
+
+      {session && (
+        <AccessSectionCard
+          title={session.deviceName || session.userAgent || 'Signed-in device'}
+          description={session.browser && session.os ? `${session.browser} on ${session.os}` : 'Authenticated browser or mobile device.'}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`access-badge ${session.revokedAt && !session.current ? 'access-badge-inactive' : 'access-badge-active'}`}>
+                {session.current ? 'This device' : session.revokedAt ? 'Ended' : 'Active'}
               </span>
-            )}
-          </div>
-        </div>
-
-        <div className="access-section-body">
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <dt className="text-xs font-medium text-[var(--color-access-muted)] uppercase tracking-[0.1em]">Created</dt>
-              <dd className="text-sm text-[var(--color-access-heading)]">{new Date(session.createdAt).toLocaleString()}</dd>
+              {!session.current && !session.revokedAt && (
+                <Button variant="outline" onClick={onRevoke} disabled={busy || !state?.csrfToken}>
+                  {busy ? 'Ending session...' : 'End this session'}
+                </Button>
+              )}
             </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-xs font-medium text-[var(--color-access-muted)] uppercase tracking-[0.1em]">Last active</dt>
-              <dd className="text-sm text-[var(--color-access-heading)]">{new Date(session.lastSeenAt).toLocaleString()}</dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-xs font-medium text-[var(--color-access-muted)] uppercase tracking-[0.1em]">Expires</dt>
-              <dd className="text-sm text-[var(--color-access-heading)]">{new Date(session.expiresAt).toLocaleString()}</dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-xs font-medium text-[var(--color-access-muted)] uppercase tracking-[0.1em]">IP address</dt>
-              <dd className="text-sm text-[var(--color-access-heading)]">{session.ipAddress}</dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-xs font-medium text-[var(--color-access-muted)] uppercase tracking-[0.1em]">Location</dt>
-              <dd className="text-sm text-[var(--color-access-heading)]">{session.location}</dd>
-            </div>
-          </dl>
-
-          <div className="mt-4 pt-4 border-t border-[var(--color-access-border)]">
-            <div className="flex flex-col gap-1">
-              <dt className="text-xs font-medium text-[var(--color-access-muted)] uppercase tracking-[0.1em]">Device information</dt>
-              <dd className="text-sm text-[var(--color-access-body)]">
-                <div className="flex items-center gap-2">
-                  <Smartphone size={18} aria-hidden="true" />
-                  <span>{session.deviceName}</span>
-                </div>
+          }
+        >
+          <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <dt className="text-xs text-body">Device</dt>
+              <dd className="mt-1 flex items-center gap-2 text-sm font-medium text-heading">
+                <Smartphone size={16} aria-hidden="true" />
+                <span>{session.deviceName || 'Unknown device'}</span>
               </dd>
             </div>
-          </div>
-        </div>
-
-        {!session.current && (
-          <div className="access-section-body">
-            <button
-              onClick={onRevoke}
-              disabled={busy}
-              className="access-action-btn is-danger w-full"
-            >
-              {busy ? 'Ending session...' : 'End this session'}
-            </button>
-          </div>
-        )}
-      </section>
+            <div>
+              <dt className="text-xs text-body">Created</dt>
+              <dd className="mt-1 text-sm font-medium text-heading">{formatDateTime(session.createdAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-body">Last active</dt>
+              <dd className="mt-1 text-sm font-medium text-heading">{formatDateTime(session.lastSeenAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-body">Expires</dt>
+              <dd className="mt-1 text-sm font-medium text-heading">{formatDateTime(session.expiresAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-body">IP address</dt>
+              <dd className="mt-1 text-sm font-medium text-heading">{session.ipAddress || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-body">Location</dt>
+              <dd className="mt-1 text-sm font-medium text-heading">{session.location || '—'}</dd>
+            </div>
+          </dl>
+        </AccessSectionCard>
+      )}
     </div>
   )
 }

@@ -6,25 +6,26 @@ import { availability } from '../../utils/applicationAccess.js'
 import WorkspaceIcon from '../WorkspaceIcon.jsx'
 import ApplicationIcon from './ApplicationIcon.jsx'
 
-export default function ApplicationShortcut({ app, pinned }) {
+export default function ApplicationShortcut({ app, pinned, layoutMode = 'grid' }) {
   const path = useWorkspaceNavigation()
   const { preferences, toggleFavourite, moveFavourite } = usePersonalisation()
   const favourite = preferences.favourites.includes(app.id)
   const state = availability[app.access]
-  const iconSize = preferences.iconSize === 'regular' && pinned ? 'pinned' : preferences.iconSize
+  const isList = layoutMode === 'list'
+  const iconSize = isList ? 'small' : preferences.iconSize === 'regular' && pinned ? 'pinned' : preferences.iconSize
   const content = (
     <>
       <ApplicationIcon app={app} size={iconSize} />
       <div className="min-w-0">
-        <h3 className={`leading-snug font-medium wrap-anywhere text-heading ${pinned ? 'text-[1.05rem]' : 'text-[.95rem]'}`}>{app.name}</h3>
+        <h3 className={`leading-snug font-medium wrap-anywhere text-heading ${pinned && !isList ? 'text-[1.05rem]' : 'text-[.95rem]'}`}>{app.name}</h3>
         {!app.canOpen && <p className="mt-1 inline-flex items-center gap-1 text-xs">
           <WorkspaceIcon name="lock" className="size-3 shrink-0" />{state.label}
         </p>}
       </div>
     </>
   )
-  const slot = 'flex h-full min-w-0 items-center gap-3 rounded-card px-3 py-3 pr-12 focus-visible:outline-2 focus-visible:outline-accent ' +
-    (pinned ? 'min-h-25' : 'min-h-21')
+  const slot = 'flex h-full min-w-0 items-center gap-3 rounded-card pr-12 focus-visible:outline-2 focus-visible:outline-accent ' +
+    (isList ? 'min-h-16 px-3.5 py-2.5' : pinned ? 'min-h-25 px-3 py-3' : 'min-h-21 px-3 py-3')
   return (
     <article className="workspace-app-card relative h-full min-w-0 rounded-card" draggable={pinned}
       onDragStart={pinned ? event => {

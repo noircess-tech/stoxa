@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { publicPaths } from '../../constants/routePaths.js'
+import { AuthContext } from '../../context/AuthContext.jsx'
 import { WorkspaceProvider } from '../workspace/context/WorkspaceContext.jsx'
 import OrganisationWorkspace from '../workspace/workspace.routes.jsx'
+import { resetDemoDb } from './demoAccessStore.js'
 import DemoControls from './DemoControls.jsx'
+import { DEMO_SESSION_STORAGE_KEY } from './demoMode.js'
 import { defaultPerspective, demoCatalogue, demoPerspective, initialRecords } from './demoData.js'
 
 const idleDuration = 20 * 60 * 1000
@@ -13,6 +16,31 @@ function initialSession() {
   return { perspective: { ...defaultPerspective }, changes: {} }
 }
 
+function loadDemoSession() {
+  if (typeof sessionStorage === 'undefined') return initialSession()
+  try {
+    const raw = sessionStorage.getItem(DEMO_SESSION_STORAGE_KEY)
+    if (!raw) return initialSession()
+    const parsed = JSON.parse(raw)
+    if (!parsed?.perspective) return initialSession()
+    return {
+      perspective: { ...defaultPerspective, ...parsed.perspective },
+      changes: parsed.changes && typeof parsed.changes === 'object' ? parsed.changes : {},
+    }
+  } catch {
+    return initialSession()
+  }
+}
+
+function saveDemoSession(session) {
+  if (typeof sessionStorage === 'undefined') return
+  try {
+    sessionStorage.setItem(DEMO_SESSION_STORAGE_KEY, JSON.stringify(session))
+  } catch {
+    // Ignore quota errors in constrained environments.
+  }
+}
+
 function sessionRecords(session) {
   const industry = session.perspective.industry
   return session.changes[industry] ?? initialRecords(industry)
@@ -20,18 +48,25 @@ function sessionRecords(session) {
 
 export default function InteractiveDemo() {
   const navigate = useNavigate()
-  const [session, setSession] = useState(initialSession)
+  const [session, setSession] = useState(loadDemoSession)
   const [version, setVersion] = useState(0)
   const [notice, setNotice] = useState('')
   const records = sessionRecords(session)
   const view = demoPerspective(session.perspective, records)
 
   useEffect(() => {
+    saveDemoSession(session)
+  }, [session])
+
+  useEffect(() => {
     let timeout
     function touch() {
       clearTimeout(timeout)
       timeout = setTimeout(() => {
-        setSession(initialSession())
+        const fresh = initialSession()
+        saveDemoSession(fresh)
+        resetDemoDb()
+        setSession(fresh)
         setVersion(current => current + 1)
         setNotice('Demo reset after inactivity.')
         navigate(publicPaths.demo, { replace: true })
@@ -55,11 +90,47 @@ export default function InteractiveDemo() {
   }
 
   function reset() {
-    setSession(initialSession())
+    const fresh = initialSession()
+    saveDemoSession(fresh)
+    resetDemoDb()
+    setSession(fresh)
     setVersion(current => current + 1)
     setNotice('Demo restored.')
     navigate(publicPaths.demo, { replace: true })
   }
+
+  const demoAuthValue = useMemo(
+    () => ({
+      state: {
+        account: {
+          ...view.account,
+          email: `${view.account.firstName.toLowerCase()}.${view.account.lastName.toLowerCase()}@mwangaza-demo.stoxa.app`,
+          username: `${view.account.firstName.toLowerCase()}.${view.account.lastName.toLowerCase()}`,
+        },
+        accountKey: view.account,
+        challenge: null,
+        emailVerified: true,
+        csrfToken: 'demo-csrf-token',
+        signInSession: { accessMode: 'DEMO' },
+        sessionExpiresAt: Date.now() + idleDuration,
+        resumePending: false,
+        signedOut: false,
+        signedOutReason: null,
+      },
+      signOut: async () => ({}),
+      createAccount: async () => ({}),
+      signIn: async () => ({}),
+      verifyEmail: async () => ({}),
+      updateAccountDetails: async () => ({}),
+      changeProfilePhoto: async () => ({}),
+      removeProfilePhoto: async () => ({}),
+      restoreSignIn: () => {},
+      finishResume: () => {},
+      clearSignIn: () => true,
+      updateSession: () => true,
+    }),
+    [view.account]
+  )
 
   function updateRecords(operation) {
     setSession(current => {
@@ -108,10 +179,12 @@ export default function InteractiveDemo() {
   }
 
   return (
-    <WorkspaceProvider key={version} workspace={view.workspace} account={view.account} demo={demo}>
-      <OrganisationWorkspace demo toolbar={
-        <DemoControls perspective={session.perspective} onChange={changePerspective} onReset={reset} notice={notice} />
-      } />
-    </WorkspaceProvider>
+    <AuthContext.Provider value={demoAuthValue}>
+      <WorkspaceProvider key={version} workspace={view.workspace} account={view.account} demo={demo}>
+        <OrganisationWorkspace demo toolbar={
+          <DemoControls perspective={session.perspective} onChange={changePerspective} onReset={reset} notice={notice} />
+        } />
+      </WorkspaceProvider>
+    </AuthContext.Provider>
   )
 }

@@ -1,6 +1,26 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { applicationRegistry } from '../../applications/application.registry.js'
-import { defaultPersonalisation, iconSizes, layouts, themes } from '../../config/workspace.config.js'
+import {
+  applicationMenus,
+  defaultMenuLayouts,
+  defaultPersonalisation,
+  iconSizes,
+  layouts,
+  themes,
+} from '../../config/workspace.config.js'
+
+const layoutValues = layouts.map(option => option.value)
+const knownMenuIds = applicationMenus.map(menu => menu.id)
+
+function normalizeMenuLayouts(savedMenuLayouts, fallbackHomeLayout = defaultPersonalisation.layout) {
+  const source = savedMenuLayouts && typeof savedMenuLayouts === 'object' ? savedMenuLayouts : {}
+  const next = {}
+  for (const menuId of knownMenuIds) {
+    const fallback = menuId === 'homeLauncher' ? fallbackHomeLayout : defaultMenuLayouts[menuId]
+    next[menuId] = oneOf(source[menuId], layoutValues, fallback)
+  }
+  return next
+}
 import { resolveWorkspaceTheme } from './useResolvedWorkspaceTheme.js'
 
 export const PersonalisationContext = createContext(null)
@@ -14,13 +34,16 @@ function oneOf(value, choices, fallback) {
 }
 
 function readPreferences(key, knownIds = new Set(applicationRegistry.map(app => app.id))) {
-  if (!key) return { ...defaultPersonalisation }
+  if (!key) return { ...defaultPersonalisation, menuLayouts: { ...defaultMenuLayouts } }
   try {
     const saved = JSON.parse(localStorage.getItem(key))
-    if (!saved || typeof saved !== 'object') return { ...defaultPersonalisation }
+    if (!saved || typeof saved !== 'object') {
+      return { ...defaultPersonalisation, menuLayouts: { ...defaultMenuLayouts } }
+    }
+    const resolvedLayout = oneOf(saved.layout, layoutValues, defaultPersonalisation.layout)
     return {
       ...defaultPersonalisation,
-      layout: oneOf(saved.layout, layouts.map(option => option.value), defaultPersonalisation.layout),
+      layout: resolvedLayout,
       iconSize: oneOf(saved.iconSize, iconSizes.map(option => option.value), defaultPersonalisation.iconSize),
       theme: oneOf(saved.theme, themes.map(option => option.value),
         saved.theme === 'system' ? resolveWorkspaceTheme('system') : defaultPersonalisation.theme),
@@ -38,9 +61,10 @@ function readPreferences(key, knownIds = new Set(applicationRegistry.map(app => 
       notificationSounds: saved.notificationSounds !== false,
       highContrast: saved.highContrast === true,
       favourites: Array.isArray(saved.favourites) ? [...new Set(saved.favourites.filter(id => knownIds.has(id)))] : [],
+      menuLayouts: normalizeMenuLayouts(saved.menuLayouts, resolvedLayout),
     }
   } catch {
-    return { ...defaultPersonalisation }
+    return { ...defaultPersonalisation, menuLayouts: { ...defaultMenuLayouts } }
   }
 }
 
@@ -98,7 +122,55 @@ export function usePersonalisationState(key, availableIds, knownIds) {
 
   function setPreference(name, value) {
     if (!(name in defaultPersonalisation)) return false
+    if (name === 'layout') {
+      const validLayout = oneOf(value, layoutValues, defaultPersonalisation.layout)
+      return commit({
+        ...current.current,
+        layout: validLayout,
+        menuLayouts: {
+          ...normalizeMenuLayouts(current.current.menuLayouts, validLayout),
+          homeLauncher: validLayout,
+        },
+      })
+    }
     return commit({ ...current.current, [name]: value })
+  }
+
+  function setMenuLayout(menuId, value) {
+    if (!knownMenuIds.includes(menuId)) return false
+    const validLayout = oneOf(value, layoutValues, defaultMenuLayouts[menuId])
+    const menuLayouts = {
+      ...normalizeMenuLayouts(current.current.menuLayouts, current.current.layout),
+      [menuId]: validLayout,
+    }
+    const next = { ...current.current, menuLayouts }
+    if (menuId === 'homeLauncher') next.layout = validLayout
+    return commit(next)
+  }
+
+  function setMenuLayouts(updates) {
+    if (!updates || typeof updates !== 'object') return false
+    const merged = {
+      ...normalizeMenuLayouts(current.current.menuLayouts, current.current.layout),
+    }
+    for (const [menuId, value] of Object.entries(updates)) {
+      if (knownMenuIds.includes(menuId)) {
+        merged[menuId] = oneOf(value, layoutValues, merged[menuId])
+      }
+    }
+    return commit({
+      ...current.current,
+      layout: merged.homeLauncher ?? current.current.layout,
+      menuLayouts: merged,
+    })
+  }
+
+  function resetMenuLayouts() {
+    return commit({
+      ...current.current,
+      layout: defaultPersonalisation.layout,
+      menuLayouts: { ...defaultMenuLayouts },
+    })
   }
 
   function toggleFavourite(id) {
@@ -125,14 +197,25 @@ export function usePersonalisationState(key, availableIds, knownIds) {
   function resetAppearance() {
     commit({ ...current.current, layout: 'grid', iconSize: 'regular', theme: 'dark',
       reduceMotion: false, raisedGlass: true, transparency: true, displayDensity: 'comfortable',
-      highContrast: false })
+      highContrast: false, menuLayouts: { ...defaultMenuLayouts } })
   }
 
   function resetPreferences() {
-    commit({ ...defaultPersonalisation })
+    commit({ ...defaultPersonalisation, menuLayouts: { ...defaultMenuLayouts } })
   }
 
-  return { preferences, setPreference, toggleFavourite, moveFavourite, resetAppearance, resetPreferences, saveError }
+  return {
+    preferences,
+    setPreference,
+    setMenuLayout,
+    setMenuLayouts,
+    resetMenuLayouts,
+    toggleFavourite,
+    moveFavourite,
+    resetAppearance,
+    resetPreferences,
+    saveError,
+  }
 }
 
 export function usePersonalisation() {

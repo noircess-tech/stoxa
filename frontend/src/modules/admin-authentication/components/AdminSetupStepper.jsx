@@ -1,13 +1,23 @@
+import StoxaStepper from '../../../components/wizard/StoxaStepper.jsx'
+
+const ADMIN_SETUP_STEPS = [
+  { id: 'verify', label: 'Verify invitation' },
+  { id: 'account', label: 'Create account' },
+]
+
 export default function AdminSetupStepper({ step = 1 }) {
+  const currentIndex = Math.max(0, Math.min(step - 1, ADMIN_SETUP_STEPS.length - 1))
+  const completedSteps = currentIndex > 0 ? [0] : []
+
   return (
-    <ol className="mb-6 flex flex-wrap gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-body" aria-label="Administrator setup progress">
-      {['Verify invitation', 'Create account'].map((label, index) => (
-        <li key={label} className={`flex items-center gap-2 ${step === index + 1 ? 'text-accent' : ''}`}
-          aria-current={step === index + 1 ? 'step' : undefined}>
-          <span className="grid size-7 place-items-center rounded-full border border-accent/35 bg-panel/65 tabular-nums">{index + 1}</span>
-          <span>{label}</span>
-        </li>
-      ))}
-    </ol>
+    <div className="mb-6">
+      <StoxaStepper
+        steps={ADMIN_SETUP_STEPS}
+        currentStep={currentIndex}
+        completedSteps={completedSteps}
+        maxUnlockedStep={currentIndex}
+        ariaLabel="Administrator setup progress"
+      />
+    </div>
   )
 }

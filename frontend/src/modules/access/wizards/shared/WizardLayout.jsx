@@ -1,1 +1,1 @@
-export default function WizardLayout() { return null }
+export { default } from '../../../../components/wizard/StoxaWizard.jsx'

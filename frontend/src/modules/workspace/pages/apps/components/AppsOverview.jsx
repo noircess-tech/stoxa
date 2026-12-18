@@ -38,7 +38,7 @@ export default function AppsOverview() {
         </label>
       </div>
       <p className="sr-only" role="status">{results.length} applications found</p>
-      {results.length ? <ApplicationGrid applications={results} /> : (
+      {results.length ? <ApplicationGrid applications={results} menuId="appsCatalogue" /> : (
         <WorkspaceEmptyState icon="search" title="No matching applications" description="Try another search or change the filter." />
       )}
     </section>

@@ -1,96 +1,191 @@
-import { Link } from 'react-router-dom'
-import { ShieldAlert, Clock, User, Building2 } from 'lucide-react'
-import AccessHeader from '../../components/layout/AccessHeader.jsx'
+import { useMemo, useState } from 'react'
 import Button from '../../../../components/ui/Button.jsx'
-
-const MOCK_LOGS = [
-  { id: '1', actor: 'admin@stoxa.com', action: 'User invited', target: 'sarah@acme.com', module: 'Users', at: new Date(Date.now() - 3600000).toISOString(), status: 'success' },
-  { id: '2', actor: 'admin@stoxa.com', action: 'Role created', target: 'Finance Manager', module: 'Roles', at: new Date(Date.now() - 7200000).toISOString(), status: 'success' },
-  { id: '3', actor: 'manager@stoxa.com', action: 'Permission assigned', target: 'FINANCE.INVOICES.RECORD.CREATE', module: 'Permissions', at: new Date(Date.now() - 10800000).toISOString(), status: 'success' },
-  { id: '4', actor: 'admin@stoxa.com', action: 'Department deactivated', target: 'Warehouse', module: 'Departments', at: new Date(Date.now() - 86400000).toISOString(), status: 'warning' },
-  { id: '5', actor: 'user@stoxa.com', action: 'Failed sign-in', target: 'admin@stoxa.com', module: 'Security', at: new Date(Date.now() - 172800000).toISOString(), status: 'danger' },
-]
+import AdaptiveTable from '../../../../components/adaptive/AdaptiveTable.jsx'
+import { useWorkspace } from '../../../workspace/hooks/useWorkspace.js'
+import AccessHeader from '../../components/layout/AccessHeader.jsx'
+import AccessFilters from '../../components/shared/AccessFilters.jsx'
+import AccessOverviewCard from '../../components/shared/AccessOverviewCard.jsx'
+import AccessPageState from '../../components/shared/AccessPageState.jsx'
+import AccessPagination from '../../components/shared/AccessPagination.jsx'
+import AccessSectionCard from '../../components/shared/AccessSectionCard.jsx'
+import { useAccessResource } from '../../hooks/useAccessResource.js'
+import { usePagination } from '../../hooks/usePagination.js'
+import { listAuditLogs } from '../../services/auditLogService.js'
+import { formatDateTime } from '../../utils/accessFormatters.js'
 
 export default function AuditLogsPage({ basePath = '' }) {
+  const { workspace } = useWorkspace()
+  const orgId = workspace?.organisation?.id
+  const { data, loading, error, refresh } = useAccessResource(
+    ({ signal }) => (orgId ? listAuditLogs(orgId, { signal }) : Promise.resolve({ items: [] })),
+    [orgId]
+  )
+  const logs = useMemo(() => (Array.isArray(data) ? data : data?.items || data?.logs || []), [data])
+
+  const [query, setQuery] = useState('')
+  const [moduleFilter, setModuleFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+
+  const modules = useMemo(() => [...new Set(logs.map(l => l.module).filter(Boolean))], [logs])
+
+  const stats = useMemo(() => {
+    const successCount = logs.filter(l => l.status === 'success').length
+    const warningCount = logs.filter(l => l.status === 'warning').length
+    const dangerCount = logs.filter(l => l.status === 'danger').length
+    return [
+      { label: 'Total events', value: logs.length },
+      { label: 'Succeeded', value: successCount },
+      { label: 'Warnings', value: warningCount },
+      { label: 'Failed / Alerts', value: dangerCount },
+    ]
+  }, [logs])
+
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return logs.filter(log => {
+      if (moduleFilter && log.module !== moduleFilter) return false
+      if (statusFilter && log.status !== statusFilter) return false
+      if (!q) return true
+      return [log.actor, log.action, log.module, log.target].some(v =>
+        String(v || '').toLowerCase().includes(q)
+      )
+    })
+  }, [logs, query, moduleFilter, statusFilter])
+
+  const { page, pageSize, totalItems, totalPages, pageItems, setPage, setPageSize, resetPage } = usePagination(filteredRows, 10)
+
+  const handleReset = () => {
+    setQuery('')
+    setModuleFilter('')
+    setStatusFilter('')
+    resetPage()
+  }
+
   return (
     <div className="space-y-6">
       <AccessHeader
+        breadcrumbs={[
+          { label: 'Access', to: basePath || '..' },
+          { label: 'Audit Logs' },
+        ]}
         title="Audit Logs"
-        description="Review access and security events across your organisation."
+        description="Review access control changes, administrative events, and security activity across your organisation."
+        action={
+          <Button variant="outline" onClick={refresh} disabled={loading}>
+            Refresh
+          </Button>
+        }
       />
 
-      <section className="access-section space-y-0">
-        <div className="access-section-header">
-          <div>
-            <h2 className="access-section-title">Recent activity</h2>
-            <p className="access-section-description">Access and security events recorded for your organisation.</p>
-          </div>
-        </div>
-        <div className="access-section-body">
-          <div className="access-desktop-only">
-            <table className="access-table">
-              <thead>
-                <tr>
-                  <th className="w-40">Time</th>
-                  <th>Actor</th>
-                  <th className="w-48">Action</th>
-                  <th className="w-32">Module</th>
-                  <th className="w-32">Target</th>
-                  <th className="w-24">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOCK_LOGS.map(log => (
-                  <tr key={log.id}>
-                    <td>
-                      <p className="text-sm text-[var(--color-access-heading)]">{new Date(log.at).toLocaleDateString()}</p>
-                      <p className="text-xs text-[var(--color-access-body)]">{new Date(log.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <div className="size-6 rounded-full bg-[var(--color-access-blue-light)] text-[var(--color-access-blue)] grid place-items-center text-xs font-bold">
-                          {(log.actor || 'A')[0].toUpperCase()}
-                        </div>
-                        <p className="text-sm text-[var(--color-access-heading)] truncate">{log.actor}</p>
-                      </div>
-                    </td>
-                    <td>
-                      <p className="text-sm text-[var(--color-access-heading)]">{log.action}</p>
-                    </td>
-                    <td>
-                      <p className="text-sm text-[var(--color-access-heading)] truncate">{log.module}</p>
-                    </td>
-                    <td>
-                      <p className="text-sm text-[var(--color-access-heading)] truncate">{log.target}</p>
-                    </td>
-                    <td>
-                      <span className={`access-badge ${log.status === 'success' ? 'access-badge-active' : log.status === 'warning' ? 'access-badge-inactive' : 'access-badge-danger'}`}>
-                        {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      {!loading && !error && (
+        <AccessOverviewCard title="Activity summary" metrics={stats} />
+      )}
 
-          <div className="access-mobile-only space-y-2">
-            {MOCK_LOGS.map(log => (
-              <div key={log.id} className="access-session-item">
-                <div className="min-w-0 flex-1">
-                  <p className="access-session-device">{log.action}</p>
-                  <p className="access-session-meta">
-                    {log.actor} • {log.module} • {new Date(log.at).toLocaleDateString()}
-                  </p>
-                </div>
-                <span className={`access-badge ${log.status === 'success' ? 'access-badge-active' : log.status === 'warning' ? 'access-badge-inactive' : 'access-badge-danger'}`}>
-                  {log.status.charAt(0).toUpperCase() + log.status.slice(1)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <AccessSectionCard
+        title="Recent activity"
+        description="Chronological access and security audit events."
+        footer={
+          !loading && !error && filteredRows.length > 0 ? (
+            <AccessPagination
+              page={page}
+              pageSize={pageSize}
+              totalItems={totalItems}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          ) : null
+        }
+      >
+        <AccessFilters
+          query={query}
+          onQueryChange={value => { setQuery(value); resetPage() }}
+          searchLabel="Search audit logs"
+          totalCount={logs.length}
+          filteredCount={filteredRows.length}
+          onReset={handleReset}
+          filters={[
+            {
+              id: 'audit-module',
+              label: 'Filter by module',
+              value: moduleFilter,
+              onChange: value => { setModuleFilter(value); resetPage() },
+              options: [
+                { value: '', label: 'All modules' },
+                ...modules.map(m => ({ value: m, label: m })),
+              ],
+            },
+            {
+              id: 'audit-status',
+              label: 'Filter by status',
+              value: statusFilter,
+              onChange: value => { setStatusFilter(value); resetPage() },
+              options: [
+                { value: '', label: 'All statuses' },
+                { value: 'success', label: 'Success' },
+                { value: 'warning', label: 'Warning' },
+                { value: 'danger', label: 'Alert / Failed' },
+              ],
+            },
+          ]}
+        />
+
+        <AccessPageState
+          loading={loading}
+          error={error}
+          onRetry={refresh}
+          empty={!loading && !error && filteredRows.length === 0}
+          emptyTitle="No audit events"
+          emptyDescription={logs.length ? 'Try adjusting your search or filter selections.' : 'Audit events will appear here when recorded by your organisation.'}
+        />
+
+        {!loading && !error && pageItems.length > 0 && (
+          <AdaptiveTable
+            label="Audit logs"
+            records={pageItems}
+            getKey={log => log.id}
+            columns={[
+              {
+                key: 'at',
+                label: 'Time',
+                render: log => <span className="text-heading">{formatDateTime(log.at)}</span>,
+              },
+              {
+                key: 'actor',
+                label: 'Actor',
+                render: log => (
+                  <div className="flex items-center gap-2">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--color-access-blue-light)] text-xs font-bold text-[var(--color-access-blue)]">
+                      {(log.actor || 'A')[0].toUpperCase()}
+                    </span>
+                    <span className="truncate text-heading">{log.actor}</span>
+                  </div>
+                ),
+              },
+              { key: 'action', label: 'Action', render: log => <span className="font-medium text-heading">{log.action}</span> },
+              { key: 'module', label: 'Module', render: log => log.module || '—' },
+              { key: 'target', label: 'Target', render: log => log.target || '—' },
+              {
+                key: 'status',
+                label: 'Status',
+                render: log => (
+                  <span
+                    className={`access-badge ${
+                      log.status === 'success'
+                        ? 'access-badge-active'
+                        : log.status === 'warning'
+                          ? 'access-badge-invited'
+                          : 'access-badge-danger'
+                    }`}
+                  >
+                    {log.status ? log.status.charAt(0).toUpperCase() + log.status.slice(1) : 'Recorded'}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </AccessSectionCard>
     </div>
   )
 }

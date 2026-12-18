@@ -46,9 +46,21 @@ function WorkspaceNotFound() {
 
 function OrganisationPreferencesPage() {
   const { workspace, demo } = useWorkspace()
+  const apps = useApplicationAccess()
   const path = useWorkspaceNavigation()
+  const canOpenAccess = apps.some(app => app.id === 'access' && app.canOpen)
+  const availableMenuIds = [
+    'homeLauncher',
+    'pinnedApps',
+    'appsCatalogue',
+    ...(canOpenAccess ? ['accessApplications'] : []),
+  ]
+  const canModifyMenuLayouts = workspace?.access?.resources?.preferences !== false
   return <PreferencesPage accountPath={path('account')}
-    spaceAvailable={demo || workspace.access?.resources?.spaces === true} demo={Boolean(demo)} />
+    spaceAvailable={demo || workspace.access?.resources?.spaces === true}
+    availableMenuIds={availableMenuIds}
+    canModifyMenuLayouts={canModifyMenuLayouts}
+    demo={Boolean(demo)} />
 }
 
 function WorkspaceAccess() {
