@@ -1,4 +1,4 @@
-import { KeyRound, MonitorSmartphone, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { KeyRound, LayoutGrid, MonitorSmartphone, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../../components/PageHeader.jsx'
 import { useWorkspaceNavigation } from '../../hooks/useWorkspaceNavigation.js'
@@ -43,6 +43,12 @@ export default function SettingsPage() {
             label="Preferences"
             description="Personalise your workspace appearance, layout, and behaviour."
             to={path('preferences')}
+          />
+          <SettingsCard
+            icon={LayoutGrid}
+            label="Application menu layouts"
+            description="Choose Grid View or List View for each application menu."
+            to={path('preferences') + '#application-layouts'}
           />
         </SettingsSection>
 

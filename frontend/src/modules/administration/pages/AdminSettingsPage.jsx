@@ -1,4 +1,4 @@
-import { ChevronRight, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ChevronRight, LayoutGrid, SlidersHorizontal, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { adminPaths } from '../../../constants/routePaths.js'
 
@@ -12,6 +12,11 @@ export default function AdminSettingsPage() {
       <Link to={adminPaths.preferences} className="flex min-h-16 items-center gap-4 border-b border-(--workspace-divider) py-3 text-heading hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
         <SlidersHorizontal className="size-5" strokeWidth={1.6} aria-hidden="true" />
         <span className="flex-1 text-sm font-medium">Preferences</span>
+        <ChevronRight className="size-4 text-body" aria-hidden="true" />
+      </Link>
+      <Link to={adminPaths.preferences + '#application-layouts'} className="flex min-h-16 items-center gap-4 border-b border-(--workspace-divider) py-3 text-heading hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
+        <LayoutGrid className="size-5" strokeWidth={1.6} aria-hidden="true" />
+        <span className="flex-1 text-sm font-medium">Application menu layouts</span>
         <ChevronRight className="size-4 text-body" aria-hidden="true" />
       </Link>
       <Link to={adminPaths.account} className="flex min-h-16 items-center gap-4 py-3 text-heading hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">

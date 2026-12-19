@@ -1,13 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
-import ErrorMessage from '../../../../components/feedback/ErrorMessage.jsx'
 import SuccessMessage from '../../../../components/feedback/SuccessMessage.jsx'
 import FormActions from '../../../../components/forms/FormActions.jsx'
-import StepIndicator from '../../../../components/navigation/StepIndicator.jsx'
-import StepProgressBar from '../../../../components/navigation/StepProgressBar.jsx'
 import Button from '../../../../components/ui/Button.jsx'
 import Card from '../../../../components/ui/Card.jsx'
+import StoxaWizard from '../../../../components/wizard/StoxaWizard.jsx'
 import { useAuth } from '../../../../context/AuthContext.jsx'
 import { useWorkspace } from '../../../workspace/hooks/useWorkspace.js'
+import AccessBreadcrumbs from '../../components/layout/AccessBreadcrumbs.jsx'
 import { useBusinessUnits } from '../../hooks/useBusinessUnits.js'
 import { useDepartments } from '../../hooks/useDepartments.js'
 import { useModuleAssignments } from '../../hooks/useModuleAssignments.js'
@@ -30,12 +29,12 @@ import ReviewStep from './steps/ReviewStep.jsx'
 import RoleAssignmentStep from './steps/RoleAssignmentStep.jsx'
 
 const STEPS = [
-  { id: 'personal', label: 'Personal details', intro: 'Enter the user’s personal information to begin onboarding.' },
-  { id: 'account', label: 'Account setup', intro: 'Configure the account invitation and onboarding method.' },
-  { id: 'organisation', label: 'Organisational assignment', intro: 'Assign the user to applicable departments and business units.' },
-  { id: 'roles', label: 'Role assignment', intro: 'Assign one or multiple eligible organisational roles.' },
-  { id: 'modules', label: 'Module access', intro: 'Review the user’s resulting module availability.' },
-  { id: 'review', label: 'Review & create', intro: 'Review all details and confirm to create the user and issue an invitation.' },
+  { id: 'personal', label: 'Personal details', description: 'Enter the user’s personal information to begin onboarding.' },
+  { id: 'account', label: 'Account setup', description: 'Configure the account invitation and onboarding method.' },
+  { id: 'organisation', label: 'Organisational assignment', description: 'Assign the user to applicable departments and business units.' },
+  { id: 'roles', label: 'Role assignment', description: 'Assign one or multiple eligible organisational roles.' },
+  { id: 'modules', label: 'Module access', description: 'Review the user’s resulting module availability.' },
+  { id: 'review', label: 'Review & create', description: 'Review all details and confirm to create the user and issue an invitation.' },
 ]
 
 export default function UserWizard({ basePath = '' }) {
@@ -51,6 +50,7 @@ export default function UserWizard({ basePath = '' }) {
   const moduleAssignments = useModuleAssignments()
 
   const [step, setStep] = useState(0)
+  const [completedSteps, setCompletedSteps] = useState(() => new Set())
   const [highestStep, setHighestStep] = useState(0)
   const [values, setValues] = useState(emptyUserInvite)
   const [errors, setErrors] = useState({})
@@ -68,6 +68,17 @@ export default function UserWizard({ basePath = '' }) {
   const activeStep = STEPS[step] || STEPS[0]
   const isFinalStep = step === STEPS.length - 1
   const usersListPath = basePath ? `${basePath}/users` : '..'
+
+  const validCompletedSteps = useMemo(() => {
+    const valid = new Set()
+    for (const idx of completedSteps) {
+      const def = STEPS[idx]
+      if (!def) continue
+      const stepErrs = validateUserWizardStep(def.id, values, validationContext)
+      if (Object.keys(stepErrs).length === 0) valid.add(idx)
+    }
+    return valid
+  }, [completedSteps, values, validationContext])
 
   function setField(name, value) {
     setValues(prev => ({ ...prev, [name]: value }))
@@ -101,6 +112,14 @@ export default function UserWizard({ basePath = '' }) {
         roleIds: nextRoleIds,
       }
     })
+    // Revalidate dependent steps (Roles, Module access, Review)
+    setCompletedSteps(prev => {
+      const next = new Set(prev)
+      next.delete(3)
+      next.delete(4)
+      next.delete(5)
+      return next
+    })
     setHighestStep(prev => Math.min(prev, 2))
     setErrors(prev => ({ ...prev, departmentIds: undefined, businessUnitIds: undefined, roleIds: undefined }))
     setSubmitError('')
@@ -124,6 +143,13 @@ export default function UserWizard({ basePath = '' }) {
         roleIds: nextRoleIds,
       }
     })
+    setCompletedSteps(prev => {
+      const next = new Set(prev)
+      next.delete(3)
+      next.delete(4)
+      next.delete(5)
+      return next
+    })
     setHighestStep(prev => Math.min(prev, 2))
     setErrors(prev => ({ ...prev, businessUnitIds: undefined, roleIds: undefined }))
     setSubmitError('')
@@ -136,6 +162,12 @@ export default function UserWizard({ basePath = '' }) {
         ? prev.roleIds.filter(id => id !== roleId)
         : [...prev.roleIds, roleId]
       return { ...prev, roleIds: nextRoleIds }
+    })
+    setCompletedSteps(prev => {
+      const next = new Set(prev)
+      next.delete(4)
+      next.delete(5)
+      return next
     })
     setErrors(prev => ({ ...prev, roleIds: undefined }))
     setSubmitError('')
@@ -158,7 +190,6 @@ export default function UserWizard({ basePath = '' }) {
       return
     }
 
-    // Returning forward to an already unlocked step: verify every intermediate step remains valid
     for (let idx = step; idx < targetIndex; idx++) {
       const stepErrors = validateUserWizardStep(STEPS[idx].id, values, validationContext)
       if (Object.keys(stepErrors).length > 0) {
@@ -187,6 +218,7 @@ export default function UserWizard({ basePath = '' }) {
 
     if (!isFinalStep) {
       const nextIndex = step + 1
+      setCompletedSteps(prev => new Set([...prev, step]))
       setErrors({})
       setStep(nextIndex)
       setHighestStep(prev => Math.max(prev, nextIndex))
@@ -219,6 +251,7 @@ export default function UserWizard({ basePath = '' }) {
     try {
       const payload = buildUserInvitePayload(values)
       const result = await inviteUser(orgId, payload, { csrfToken: auth.csrfToken })
+      setCompletedSteps(prev => new Set([...prev, step]))
       setCreatedResult({ payload, response: result })
     } catch (err) {
       setSubmitError(err?.message || 'We could not create this user.')
@@ -233,6 +266,7 @@ export default function UserWizard({ basePath = '' }) {
     setErrors({})
     setSubmitError('')
     setCreatedResult(null)
+    setCompletedSteps(new Set())
     setStep(0)
     setHighestStep(0)
   }
@@ -250,182 +284,159 @@ export default function UserWizard({ basePath = '' }) {
   if (createdResult) {
     const fullName = [createdResult.payload.firstName, createdResult.payload.lastName].filter(Boolean).join(' ')
     return (
-      <div className="workspace-wizard">
-        <section className="workspace-frame registration-panel space-y-6">
-          <div className="space-y-2">
-            <h1 tabIndex={-1}>User created</h1>
-            <p className="page-intro">
-              The organisation membership has been created and the onboarding invitation has been issued.
-            </p>
-          </div>
+      <section className="stoxa-wizard-container workspace-frame rounded-panel space-y-6">
+        <div className="space-y-2">
+          <h1 tabIndex={-1} className="stoxa-wizard-title">User created</h1>
+          <p className="stoxa-wizard-description">
+            The organisation membership has been created and the onboarding invitation has been issued.
+          </p>
+        </div>
 
-          <SuccessMessage>
-            {fullName} ({createdResult.payload.email}) has been invited to {organisationName || 'this organisation'}.
-          </SuccessMessage>
+        <SuccessMessage>
+          {fullName} ({createdResult.payload.email}) has been invited to {organisationName || 'this organisation'}.
+        </SuccessMessage>
 
-          <Card as="section" surface="inset">
-            <h2 className="text-base font-bold text-heading">Summary</h2>
-            <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              <div className="min-w-0">
-                <dt className="text-sm text-body">Name</dt>
-                <dd className="mt-1 wrap-anywhere font-semibold text-heading">{fullName}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-sm text-body">Email</dt>
-                <dd className="mt-1 wrap-anywhere font-semibold text-heading">{createdResult.payload.email}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-sm text-body">Departments</dt>
-                <dd className="mt-1 wrap-anywhere font-semibold text-heading">{listSummary(selectedDepartments)}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-sm text-body">Roles</dt>
-                <dd className="mt-1 wrap-anywhere font-semibold text-heading">{listSummary(selectedRoles)}</dd>
-              </div>
-            </dl>
-          </Card>
+        <Card as="section" surface="inset">
+          <h2 className="text-base font-bold text-heading">Summary</h2>
+          <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="text-sm text-body">Name</dt>
+              <dd className="mt-1 wrap-anywhere font-semibold text-heading">{fullName}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-sm text-body">Email</dt>
+              <dd className="mt-1 wrap-anywhere font-semibold text-heading">{createdResult.payload.email}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-sm text-body">Departments</dt>
+              <dd className="mt-1 wrap-anywhere font-semibold text-heading">{listSummary(selectedDepartments)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-sm text-body">Roles</dt>
+              <dd className="mt-1 wrap-anywhere font-semibold text-heading">{listSummary(selectedRoles)}</dd>
+            </div>
+          </dl>
+        </Card>
 
-          <FormActions className="justify-end gap-3">
-            <Button type="button" variant="outline" onClick={resetWizard}>
-              Create Another User
-            </Button>
-            <Button to={usersListPath}>
-              View Users
-            </Button>
-          </FormActions>
-        </section>
-      </div>
+        <FormActions className="justify-end gap-3">
+          <Button type="button" variant="outline" onClick={resetWizard}>
+            Create Another User
+          </Button>
+          <Button to={usersListPath}>
+            View Users
+          </Button>
+        </FormActions>
+      </section>
     )
   }
 
   return (
-    <div className="workspace-wizard">
-      <div className="registration-layout">
-        <nav className="registration-progress workspace-frame" aria-label="User creation progress">
-          <ol>
-            {STEPS.map((item, index) => {
-              const current = index === step
-              const unlocked = index <= highestStep
-              const stepValid = Object.keys(validateUserWizardStep(item.id, values, validationContext)).length === 0
-              const complete = !current && index < highestStep && stepValid
+    <div className="space-y-4">
+      <AccessBreadcrumbs
+        items={[
+          { label: 'Access', to: basePath || '../..' },
+          { label: 'Users', to: usersListPath },
+          { label: 'Create user' },
+        ]}
+      />
+      <StoxaWizard
+      eyebrow="Access"
+      title="Create user"
+      description="Create an organisation membership, assign departments, business units, and roles, and send an invitation."
+      steps={STEPS}
+      currentStep={step}
+      completedSteps={validCompletedSteps}
+      maxUnlockedStep={highestStep}
+      onStepSelect={handleSelectStep}
+      stepperAriaLabel="User creation progress"
+      stepHeading={activeStep.label}
+      stepDescription={activeStep.description}
+      submitType="submit"
+      onSubmitForm={handleSubmit}
+      formRef={formRef}
+      nextLabel={isFinalStep ? 'Create User' : 'Continue'}
+      busy={busy}
+      busyLabel={isFinalStep ? 'Creating User…' : 'Validating…'}
+      final={isFinalStep}
+      error={submitError}
+    >
+      {step === 0 && (
+        <PersonalDetailsStep
+          values={values}
+          errors={errors}
+          onChange={setField}
+          disabled={busy}
+        />
+      )}
 
-              return (
-                <StepIndicator
-                  key={item.id}
-                  label={item.label}
-                  number={index + 1}
-                  current={current}
-                  complete={complete}
-                  onSelect={!current && unlocked ? () => handleSelectStep(index) : undefined}
-                />
-              )
-            })}
-          </ol>
-          <div className="mx-2 my-2">
-            <StepProgressBar current={step + 1} total={STEPS.length} label="User creation progress" />
-          </div>
-        </nav>
+      {step === 1 && (
+        <AccountSetupStep
+          values={values}
+          errors={errors}
+          onChange={setField}
+          disabled={busy}
+        />
+      )}
 
-        <section className="registration-panel workspace-frame">
-          <h1 tabIndex={-1}>Create user</h1>
-          <p className="page-intro">{activeStep.intro}</p>
+      {step === 2 && (
+        <OrganisationAssignmentStep
+          organisationName={organisationName}
+          departments={departments.items}
+          departmentsLoading={departments.loading}
+          departmentsError={departments.error}
+          onRetryDepartments={departments.refresh}
+          businessUnits={businessUnits.items}
+          businessUnitsLoading={businessUnits.loading}
+          businessUnitsError={businessUnits.error}
+          onRetryBusinessUnits={businessUnits.refresh}
+          values={values}
+          errors={errors}
+          onToggleDepartment={handleToggleDepartment}
+          onToggleBusinessUnit={handleToggleBusinessUnit}
+          disabled={busy}
+        />
+      )}
 
-          <form
-            ref={formRef}
-            className="registration-form"
-            onSubmit={handleSubmit}
-            noValidate
-            aria-busy={busy}
-          >
-            {step === 0 && (
-              <PersonalDetailsStep
-                values={values}
-                errors={errors}
-                onChange={setField}
-                disabled={busy}
-              />
-            )}
+      {step === 3 && (
+        <RoleAssignmentStep
+          roles={roles.items}
+          rolesLoading={roles.loading}
+          rolesError={roles.error}
+          onRetryRoles={roles.refresh}
+          values={values}
+          errors={errors}
+          onToggleRole={handleToggleRole}
+          disabled={busy}
+        />
+      )}
 
-            {step === 1 && (
-              <AccountSetupStep
-                values={values}
-                errors={errors}
-                onChange={setField}
-                disabled={busy}
-              />
-            )}
+      {step === 4 && (
+        <ModuleAccessStep
+          subscribedModuleCodes={subscribedModuleCodes}
+          moduleAssignments={moduleAssignments.items}
+          assignmentsLoading={moduleAssignments.loading}
+          assignmentsError={moduleAssignments.error}
+          onRetryAssignments={moduleAssignments.refresh}
+          selectedRoles={selectedRoles}
+          selectedDepartmentIds={values.departmentIds}
+          selectedBusinessUnitIds={values.businessUnitIds}
+        />
+      )}
 
-            {step === 2 && (
-              <OrganisationAssignmentStep
-                organisationName={organisationName}
-                departments={departments.items}
-                departmentsLoading={departments.loading}
-                departmentsError={departments.error}
-                onRetryDepartments={departments.refresh}
-                businessUnits={businessUnits.items}
-                businessUnitsLoading={businessUnits.loading}
-                businessUnitsError={businessUnits.error}
-                onRetryBusinessUnits={businessUnits.refresh}
-                values={values}
-                errors={errors}
-                onToggleDepartment={handleToggleDepartment}
-                onToggleBusinessUnit={handleToggleBusinessUnit}
-                disabled={busy}
-              />
-            )}
-
-            {step === 3 && (
-              <RoleAssignmentStep
-                roles={roles.items}
-                rolesLoading={roles.loading}
-                rolesError={roles.error}
-                onRetryRoles={roles.refresh}
-                values={values}
-                errors={errors}
-                onToggleRole={handleToggleRole}
-                disabled={busy}
-              />
-            )}
-
-            {step === 4 && (
-              <ModuleAccessStep
-                subscribedModuleCodes={subscribedModuleCodes}
-                moduleAssignments={moduleAssignments.items}
-                assignmentsLoading={moduleAssignments.loading}
-                assignmentsError={moduleAssignments.error}
-                onRetryAssignments={moduleAssignments.refresh}
-                selectedRoles={selectedRoles}
-                selectedDepartmentIds={values.departmentIds}
-                selectedBusinessUnitIds={values.businessUnitIds}
-              />
-            )}
-
-            {step === 5 && (
-              <ReviewStep
-                values={values}
-                errors={errors}
-                organisationName={organisationName}
-                selectedDepartments={selectedDepartments}
-                selectedBusinessUnits={selectedBusinessUnits}
-                selectedRoles={selectedRoles}
-                subscribedModuleCodes={subscribedModuleCodes}
-                onToggleConfirm={checked => setField('confirmed', checked)}
-                disabled={busy}
-              />
-            )}
-
-            <ErrorMessage className="mt-4">{submitError}</ErrorMessage>
-
-            <FormActions className="justify-end">
-              <Button type="submit" disabled={busy}>
-                {busy
-                  ? (isFinalStep ? 'Creating User…' : 'Validating…')
-                  : (isFinalStep ? 'Create User' : 'Continue')}
-              </Button>
-            </FormActions>
-          </form>
-        </section>
-      </div>
+      {step === 5 && (
+        <ReviewStep
+          values={values}
+          errors={errors}
+          organisationName={organisationName}
+          selectedDepartments={selectedDepartments}
+          selectedBusinessUnits={selectedBusinessUnits}
+          selectedRoles={selectedRoles}
+          subscribedModuleCodes={subscribedModuleCodes}
+          onToggleConfirm={checked => setField('confirmed', checked)}
+          disabled={busy}
+        />
+      )}
+    </StoxaWizard>
     </div>
   )
 }

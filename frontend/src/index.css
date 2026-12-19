@@ -850,3 +850,411 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
   .access-desktop-only { display: none !important; }
   .access-mobile-only { display: block; }
 }
+
+/* ============================================================================
+   Platform-Wide Unified STOXA Wizard & Stepper System
+   One unified container holding header, step tracker, form heading,
+   form content, validation messages, and bottom navigation buttons.
+   ============================================================================ */
+
+.stoxa-wizard-container {
+  --wizard-green: #16a34a;
+  --wizard-green-ink: #ffffff;
+  --wizard-active-bg: #101114;
+  --wizard-active-ink: #ffffff;
+  --wizard-upcoming-bg: #e5e7eb;
+  --wizard-upcoming-ink: #374151;
+  --wizard-line: color-mix(in srgb, var(--color-body) 24%, transparent);
+  --wizard-divider: var(--workspace-divider, color-mix(in srgb, var(--color-body) 18%, transparent));
+  border-radius: var(--radius-panel);
+  padding: clamp(1.25rem, 3vw, 2rem);
+  min-width: 0;
+}
+
+.workspace-shell[data-theme="dark"] .stoxa-wizard-container,
+.stoxa-original-theme .stoxa-wizard-container {
+  --wizard-active-bg: #0a0a0c;
+  --wizard-active-ink: #ffffff;
+  --wizard-active-ring: color-mix(in srgb, var(--color-heading) 45%, transparent);
+}
+
+.workspace-shell[data-theme="light"] .stoxa-wizard-container {
+  --wizard-active-bg: #101114;
+  --wizard-active-ink: #ffffff;
+  --wizard-active-ring: transparent;
+}
+
+.stoxa-wizard-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--wizard-divider);
+}
+
+.stoxa-wizard-header-copy {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+
+.stoxa-wizard-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-body);
+}
+
+.stoxa-wizard-title {
+  margin-top: 0.35rem;
+  color: var(--color-heading);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.stoxa-wizard-description {
+  margin-top: 0.45rem;
+  max-width: 44rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-body);
+}
+
+.stoxa-wizard-step-counter {
+  font-size: 0.8125rem;
+  color: var(--color-body);
+  white-space: nowrap;
+}
+
+.stoxa-wizard-tracker {
+  padding-block: 1.25rem;
+  border-bottom: 1px solid var(--wizard-divider);
+}
+
+.stoxa-stepper-list {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stoxa-stepper-item {
+  display: flex;
+  align-items: flex-start;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.stoxa-stepper-item:last-child {
+  flex: 0 1 auto;
+}
+
+.stoxa-stepper-node {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.stoxa-stepper-trigger,
+.stoxa-stepper-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.125rem 0.25rem 0.125rem 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  min-width: 0;
+}
+
+.stoxa-stepper-trigger {
+  cursor: pointer;
+}
+
+.stoxa-stepper-trigger:hover .stoxa-stepper-label {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+
+.stoxa-stepper-trigger:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+.stoxa-stepper-circle {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.stoxa-stepper-label {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--color-body);
+  overflow-wrap: anywhere;
+}
+
+/* Completed step: green circle + white tick */
+[data-state="complete"] .stoxa-stepper-circle {
+  background: var(--wizard-green);
+  color: var(--wizard-green-ink);
+  border: 1.5px solid var(--wizard-green);
+}
+
+[data-state="complete"] .stoxa-stepper-label {
+  color: var(--color-heading);
+  font-weight: 550;
+}
+
+/* Active step: solid black circle + white number */
+[data-state="current"] .stoxa-stepper-circle {
+  background: var(--wizard-active-bg);
+  color: var(--wizard-active-ink);
+  border: 1.5px solid var(--wizard-active-ring, var(--wizard-active-bg));
+}
+
+[data-state="current"] .stoxa-stepper-label {
+  color: var(--color-heading);
+  font-weight: 700;
+}
+
+/* Upcoming step: light grey circle + dark number */
+[data-state="upcoming"] .stoxa-stepper-circle {
+  background: var(--wizard-upcoming-bg);
+  color: var(--wizard-upcoming-ink);
+  border: 1.5px solid var(--wizard-upcoming-bg);
+}
+
+[data-state="upcoming"] .stoxa-stepper-label {
+  color: var(--muted, var(--color-body));
+  opacity: 0.85;
+}
+
+.stoxa-stepper-connector {
+  flex: 1 1 1rem;
+  height: 2px;
+  min-width: 1rem;
+  margin-top: 1.05rem;
+  margin-inline: 0.45rem;
+  border-radius: 9999px;
+  background: var(--wizard-line);
+  transition: background-color 0.2s ease;
+}
+
+.stoxa-stepper-connector[data-complete="true"] {
+  background: var(--wizard-green);
+}
+
+/* Mobile responsive step tracker */
+.stoxa-stepper-mobile {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .stoxa-stepper-list {
+    display: none;
+  }
+
+  .stoxa-stepper-mobile {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .stoxa-stepper-mobile-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .stoxa-stepper-count {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-body);
+  }
+
+  .stoxa-stepper-current-name {
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--color-heading);
+  }
+
+  .stoxa-stepper-mobile-track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .stoxa-stepper-mobile-item {
+    display: flex;
+    align-items: center;
+  }
+
+  .stoxa-stepper-mobile-btn,
+  .stoxa-stepper-mobile-static {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 9999px;
+  }
+
+  .stoxa-stepper-mobile-btn {
+    cursor: pointer;
+  }
+
+  .stoxa-stepper-mobile-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+.stoxa-wizard-body {
+  padding-top: 1.35rem;
+  min-width: 0;
+}
+
+.stoxa-wizard-step-header {
+  margin-bottom: 1.25rem;
+}
+
+.stoxa-wizard-step-title {
+  color: var(--color-heading);
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.stoxa-wizard-step-description {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--color-body);
+}
+
+.stoxa-wizard-fields {
+  min-width: 0;
+}
+
+.stoxa-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--wizard-divider);
+}
+
+.stoxa-wizard-actions-left,
+.stoxa-wizard-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* Workspace theme adaptation for shared form inputs & cards inside unified wizard */
+.workspace-shell .stoxa-wizard-container .registration-field label,
+.workspace-shell .stoxa-wizard-container .terms-control {
+  color: var(--color-heading);
+}
+
+.workspace-shell .stoxa-wizard-container .stoxa-input,
+.workspace-shell .stoxa-wizard-container .registration-field input {
+  background: var(--color-surface);
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell[data-theme="light"] .stoxa-wizard-container .stoxa-input,
+.workspace-shell[data-theme="light"] .stoxa-wizard-container .registration-field input {
+  background: var(--color-raised);
+}
+
+.workspace-shell .stoxa-wizard-container .stoxa-input::placeholder,
+.workspace-shell .stoxa-wizard-container .registration-field input::placeholder {
+  color: var(--muted);
+}
+
+.workspace-shell .stoxa-wizard-container .stoxa-input[aria-invalid="true"],
+.workspace-shell .stoxa-wizard-container .registration-field input[aria-invalid="true"] {
+  border-color: var(--desktop-danger, #ef4444);
+  box-shadow: inset 0 0 0 1px var(--desktop-danger, #ef4444);
+}
+
+.workspace-shell .stoxa-wizard-container .field-error {
+  color: var(--desktop-danger, #f87171);
+}
+
+.workspace-shell[data-theme="light"] .stoxa-wizard-container .field-error {
+  color: var(--desktop-danger, #a72424);
+}
+
+.workspace-shell .stoxa-wizard-container .public-inset {
+  background: var(--color-surface);
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell .stoxa-wizard-container .public-raised {
+  background: var(--color-panel);
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell .stoxa-wizard-container .public-action-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 84%, var(--color-canvas));
+  border-color: var(--color-accent);
+}
+
+.workspace-shell .stoxa-wizard-container .public-action-outline {
+  border-color: var(--workspace-line);
+  color: var(--color-heading);
+}
+
+.workspace-shell .stoxa-wizard-container .public-action-outline:hover:not(:disabled) {
+  background: var(--workspace-hover);
+  border-color: var(--color-heading);
+}
+
+@media (max-width: 480px) {
+  .stoxa-wizard-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .stoxa-wizard-actions-left,
+  .stoxa-wizard-actions-right {
+    width: 100%;
+  }
+
+  .stoxa-wizard-actions-right > * {
+    flex: 1 1 auto;
+  }
+}

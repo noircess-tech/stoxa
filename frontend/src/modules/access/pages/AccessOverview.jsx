@@ -1,5 +1,7 @@
 import PageHeader from '../../workspace/components/PageHeader.jsx'
 import Button from '../../../components/ui/Button.jsx'
+import AccessBreadcrumbs from '../components/layout/AccessBreadcrumbs.jsx'
+import AccessOverviewCard from '../components/shared/AccessOverviewCard.jsx'
 import ApplicationsGrid from '../components/shared/ApplicationsGrid.jsx'
 import { useUsers } from '../hooks/useUsers.js'
 import { useDepartments } from '../hooks/useDepartments.js'
@@ -7,7 +9,14 @@ import { useBusinessUnits } from '../hooks/useBusinessUnits.js'
 import { useRoles } from '../hooks/useRoles.js'
 import { useModuleAssignments } from '../hooks/useModuleAssignments.js'
 
-const PENDING_STATUSES = new Set(['INVITED', 'PENDING', 'OTP_VERIFIED', 'PROFILE_PENDING', 'PASSWORD_PENDING', 'SECURITY_PENDING'])
+const PENDING_STATUSES = new Set([
+  'INVITED',
+  'PENDING',
+  'OTP_VERIFIED',
+  'PROFILE_PENDING',
+  'PASSWORD_PENDING',
+  'SECURITY_PENDING',
+])
 
 function countFor(resource) {
   if (resource.loading && !resource.data) return '—'
@@ -43,6 +52,7 @@ export default function AccessOverview({ basePath = '' }) {
   const anyLoading = resources.some(r => r.loading && !r.data)
   const anyError = resources.some(r => r.error && !r.data)
   const retryAll = () => resources.forEach(r => r.refresh())
+  const workspaceHomePath = basePath ? basePath.replace(/\/access\/?$/, '') || '..' : '..'
 
   const metrics = [
     { label: 'Users', value: countFor(users) },
@@ -55,47 +65,37 @@ export default function AccessOverview({ basePath = '' }) {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        icon="lock"
-        title="Access"
-        description="Manage your organisation structure, module availability, roles, permissions, and users."
-      />
-
-      <section
-        aria-labelledby="access-overview-heading"
-        className="workspace-frame rounded-panel p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="access-overview-heading" className="text-lg font-semibold tracking-tight text-heading">
-            Overview
-          </h2>
-          {anyLoading && (
-            <span className="text-xs text-body" role="status">
-              Loading access metrics…
-            </span>
-          )}
-        </div>
-
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-[var(--workspace-divider)] pt-4 sm:grid-cols-3 lg:grid-cols-6">
-          {metrics.map(metric => (
-            <div key={metric.label} className="min-w-0">
-              <dt className="text-xs font-medium text-body">{metric.label}</dt>
-              <dd className="mt-1.5 text-2xl font-semibold tracking-tight text-heading tabular-nums">
-                {metric.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        {anyError && !anyLoading && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--workspace-divider)] pt-4 text-sm text-body">
-            <span>Some access metrics could not be loaded from the backend service.</span>
-            <Button variant="outline" onClick={retryAll}>
-              Retry
+      <div className="space-y-3">
+        <AccessBreadcrumbs
+          items={[
+            { label: 'Workspace', to: workspaceHomePath },
+            { label: 'Access' },
+          ]}
+        />
+        <PageHeader
+          icon="lock"
+          title="Access"
+          description="Manage your organisation structure, module availability, roles, permissions, and users."
+        >
+          <div className="flex flex-wrap gap-2.5">
+            <Button variant="outline" to={`${basePath ? `${basePath}/audit-logs` : 'audit-logs'}`}>
+              Audit logs
+            </Button>
+            <Button variant="outline" to={`${basePath ? `${basePath}/security` : 'security'}`}>
+              Security
             </Button>
           </div>
-        )}
-      </section>
+        </PageHeader>
+      </div>
+
+      <AccessOverviewCard
+        title="Overview"
+        metrics={metrics}
+        loading={anyLoading}
+        loadingLabel="Loading access metrics…"
+        error={anyError ? 'Some access metrics could not be loaded from the backend service.' : ''}
+        onRetry={retryAll}
+      />
 
       <ApplicationsGrid basePath={basePath} />
     </div>

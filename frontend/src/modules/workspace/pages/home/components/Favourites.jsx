@@ -14,7 +14,7 @@ export default function Favourites({ applications }) {
       <p id="pinned-app-reorder-instructions" className="sr-only">
         Drag an app to reorder it. On its pin control, press Alt and the left or right arrow key to move it.
       </p>
-      {visible.length ? <ApplicationGrid applications={visible} pinned /> : (
+      {visible.length ? <ApplicationGrid applications={visible} pinned menuId="pinnedApps" /> : (
         <p className="text-sm">Pin the applications you want to keep close at hand.</p>
       )}
     </section>

@@ -76,7 +76,7 @@ export default function AppsLauncher({ applications }) {
         )}
       </AnimatePresence>
       <p role="status" className="sr-only">{results.length} apps found</p>
-      {results.length > 0 ? <ApplicationGrid applications={results} /> : (
+      {results.length > 0 ? <ApplicationGrid applications={results} menuId="homeLauncher" /> : (
         <WorkspaceEmptyState icon="search" title="No matching apps" description="Try another search or choose a different filter." />
       )}
     </section>

@@ -1,5 +1,7 @@
+import { useContext } from 'react'
 import { Link } from 'react-router-dom'
 import { Building2, Store, Boxes, Users, ShieldCheck, KeyRound } from 'lucide-react'
+import { PersonalisationContext } from '../../../workspace/features/personalisation/usePersonalisation.js'
 import { accessApplicationGroups } from '../../utils/accessConstants.js'
 
 const iconMap = {
@@ -11,18 +13,23 @@ const iconMap = {
   KeyRound,
 }
 
-function ApplicationTile({ app, basePath }) {
+function ApplicationTile({ app, basePath, layoutMode = 'grid' }) {
   const Icon = iconMap[app.icon]
   const to = basePath ? `${basePath}/${app.path}` : app.path
+  const isList = layoutMode === 'list'
 
   return (
     <article className="workspace-app-card relative h-full min-w-0 rounded-card">
       <Link
         to={to}
-        className="flex h-full min-h-21 min-w-0 items-center gap-3 rounded-card px-3 py-3 focus-visible:outline-2 focus-visible:outline-accent"
+        className={`flex h-full min-w-0 items-center gap-3 rounded-card focus-visible:outline-2 focus-visible:outline-accent ${
+          isList ? 'min-h-16 px-3.5 py-2.5' : 'min-h-21 px-3 py-3'
+        }`}
       >
         <span
-          className="workspace-tile grid size-12 shrink-0 place-items-center rounded-[.9rem] text-heading [&_svg]:size-6"
+          className={`workspace-tile grid shrink-0 place-items-center text-heading ${
+            isList ? 'size-10 rounded-xl [&_svg]:size-5' : 'size-12 rounded-[.9rem] [&_svg]:size-6'
+          }`}
           aria-hidden="true"
         >
           <Icon strokeWidth={1.65} />
@@ -36,6 +43,12 @@ function ApplicationTile({ app, basePath }) {
 }
 
 export default function ApplicationsGrid({ basePath = '' }) {
+  const personalisation = useContext(PersonalisationContext)
+  const layoutMode = personalisation?.preferences?.menuLayouts?.accessApplications ?? 'grid'
+  const listClass = layoutMode === 'list'
+    ? 'grid grid-cols-1 gap-2'
+    : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4'
+
   return (
     <section aria-labelledby="access-applications-heading" className="space-y-6">
       <h2 id="access-applications-heading" className="workspace-section-title">
@@ -48,10 +61,10 @@ export default function ApplicationsGrid({ basePath = '' }) {
             <h3 id={`access-group-${group.id}`} className="text-sm font-medium text-body">
               {group.label}
             </h3>
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+            <ul className={listClass} data-layout={layoutMode} data-menu-id="accessApplications">
               {group.applications.map(app => (
                 <li key={app.id} className="min-w-0">
-                  <ApplicationTile app={app} basePath={basePath} />
+                  <ApplicationTile app={app} basePath={basePath} layoutMode={layoutMode} />
                 </li>
               ))}
             </ul>

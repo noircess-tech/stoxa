@@ -126,13 +126,13 @@ export default function PermissionMatrix({ items = [], selected = [], onChange, 
                                 <label key={permission.code} title={permission.code}
                                   className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors ${checked ? 'border-accent/40 bg-accent/15 text-heading' : 'border-accent/15 bg-transparent text-body hover:bg-panel/40'} ${readOnly ? 'cursor-default' : ''}`}>
                                   <input type="checkbox" className="sr-only" checked={checked} disabled={readOnly} onChange={() => toggle(permission.code)} />
-                                  <span className={`grid size-4 place-items-center rounded border ${checked ? 'border-accent bg-accent text-on-accent' : 'border-accent/30'}`} aria-hidden="true">{checked ? '?' : ''}</span>
+                                  <span className={`grid size-4 place-items-center rounded border ${checked ? 'border-accent bg-accent text-on-accent' : 'border-accent/30'}`} aria-hidden="true">{checked ? '✓' : ''}</span>
                                   <span>{permission.label}</span>
                                 </label>
                               )
                             })}
                           </div>
-                          {!compact && <p className="mt-2 text-xs text-body/80">{row.permissions.map(p => p.code).join(' ? ')}</p>}
+                          {!compact && <p className="mt-2 text-xs text-body/80">{row.permissions.map(p => p.code).join(' · ')}</p>}
                         </td>
                       </tr>
                     ))}

@@ -40,6 +40,7 @@ const PricingPage = lazy(() => import('./modules/landing/pages/PricingPage.jsx')
 const ProductPage = lazy(() => import('./modules/landing/pages/ProductPage.jsx'))
 import { legalDocuments } from './modules/legal/data/legalDocuments.js'
 import LegalDocumentPage from './modules/legal/pages/LegalDocumentPage.jsx'
+import { isDemoEnvEnabled } from './modules/interactive-demo/demoMode.js'
 import { isOnboardingPreview, isPreviewHub, isSitePreview, previewRouterBase } from './modules/onboarding-preview/previewConfig.js'
 import RegistrationStepper from './modules/organisation-onboarding/components/OnboardingStepper.jsx'
 import { useRegistration } from './modules/organisation-onboarding/hooks/useOrganisationRegistration.js'
@@ -234,6 +235,8 @@ export default function App() {
     return <Suspense fallback={null}><WebPreview hub /></Suspense>
   }
 
+  const envDemoMode = isDemoEnvEnabled()
+
   return (
     <BrowserRouter basename={isOnboardingPreview ? previewRouterBase : import.meta.env.BASE_URL}>
       <MobileLifecycle />
@@ -254,7 +257,7 @@ export default function App() {
           }><AdminPortal /></Suspense>
         } />
         }
-        <Route path="*" element={<LiveSite />} />
+        <Route path="*" element={envDemoMode ? <Navigate to={publicPaths.demo} replace /> : <LiveSite />} />
       </Routes>
     </BrowserRouter>
   )

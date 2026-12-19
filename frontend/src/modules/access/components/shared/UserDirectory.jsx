@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
-import { Users, ShieldAlert, Clock, Building2, Store } from 'lucide-react'
+import { Users, ShieldAlert, Clock } from 'lucide-react'
 import { accessStatuses } from '../../utils/accessConstants.js'
+import { formatName } from '../../utils/accessFormatters.js'
 
 const statusIcons = {
   ACTIVE: Users,
@@ -18,8 +19,118 @@ const statusVariant = {
   PENDING: 'access-badge-invited',
 }
 
-export default function UserDirectory({ users = [], basePath = '' }) {
+export default function UserDirectory({ users = [], basePath = '', embedded = false }) {
   const hasUsers = users.length > 0
+
+  const content = !hasUsers ? (
+    <div className="access-empty-state">
+      <ShieldAlert size={40} className="access-empty-icon" aria-hidden="true" />
+      <h3 className="access-empty-title">No users yet</h3>
+      <p className="access-empty-description">Invite your first user to get started with organisation access.</p>
+      <Link to={`${basePath}/users/add`} className="access-action-btn is-primary">
+        <Users size={16} aria-hidden="true" />
+        <span>Add user</span>
+      </Link>
+    </div>
+  ) : (
+    <>
+      <div className="hidden overflow-x-auto rounded-control border border-[var(--workspace-line)] md:block">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-surface">
+            <tr>
+              <th scope="col" className="px-4 py-3 font-semibold text-heading">User</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-heading">Role & department</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-heading">Status</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-heading">Last active</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-heading">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map(user => {
+              const status = String(user.status || user.membershipStatus || 'ACTIVE').toUpperCase()
+              const Icon = statusIcons[status] || Users
+              const displayName = formatName(user)
+              return (
+                <tr key={user.id || user.email} className="border-t border-[var(--workspace-divider)]">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="grid size-8 shrink-0 place-items-center rounded-[var(--color-access-radius-md)] bg-[var(--color-access-blue-light)] text-xs font-bold text-[var(--color-access-blue)]">
+                        {(displayName || 'U')[0].toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-heading">{displayName}</p>
+                        <p className="truncate text-xs text-body">{user.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="text-sm text-heading">{user.role?.name || user.roleName || '—'}</p>
+                    <p className="text-xs text-body">{user.department?.name || user.departmentName || '—'}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`access-badge ${statusVariant[status] || 'access-badge-inactive'}`}>
+                      <Icon size={12} aria-hidden="true" />
+                      {accessStatuses[status] || status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-body">
+                    <p className="text-sm text-heading">
+                      {user.lastSeenAt ? new Date(user.lastSeenAt).toLocaleDateString() : '—'}
+                    </p>
+                    <p className="text-xs text-body">
+                      {user.lastSeenAt
+                        ? new Date(user.lastSeenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        : 'Never'}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Link
+                      to={`${basePath}/users/${encodeURIComponent(user.id || user.email)}`}
+                      className="text-sm font-medium text-heading hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      View
+                    </Link>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="space-y-2 md:hidden">
+        {users.map(user => {
+          const status = String(user.status || user.membershipStatus || 'ACTIVE').toUpperCase()
+          const Icon = statusIcons[status] || Users
+          const displayName = formatName(user)
+          return (
+            <Link
+              key={user.id || user.email}
+              to={`${basePath}/users/${encodeURIComponent(user.id || user.email)}`}
+              className="access-user-card"
+            >
+              <div className="grid size-11 shrink-0 place-items-center rounded-[var(--color-access-radius-lg)] bg-[var(--color-access-blue-light)] text-base font-bold text-[var(--color-access-blue)]">
+                {(displayName || 'U')[0].toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="access-user-name truncate">{displayName}</p>
+                <p className="access-user-email truncate">{user.email}</p>
+                <p className="access-user-meta">
+                  {user.role?.name || user.roleName || '—'} · {user.department?.name || user.departmentName || '—'}
+                </p>
+              </div>
+              <span className={`access-badge ${statusVariant[status] || 'access-badge-inactive'}`}>
+                <Icon size={12} aria-hidden="true" />
+                {accessStatuses[status] || status}
+              </span>
+            </Link>
+          )
+        })}
+      </div>
+    </>
+  )
+
+  if (embedded) return content
 
   return (
     <section className="access-section space-y-4">
@@ -28,107 +139,12 @@ export default function UserDirectory({ users = [], basePath = '' }) {
           <h2 className="access-section-title">User directory</h2>
           <p className="access-section-description">{users.length} people with organisation access.</p>
         </div>
-        <Link to={`${basePath}/users/add`} className="access-action-btn access-action-btn is-primary">
+        <Link to={`${basePath}/users/add`} className="access-action-btn is-primary">
           <Users size={16} aria-hidden="true" />
           <span>Add user</span>
         </Link>
       </div>
-
-      {!hasUsers ? (
-        <div className="access-empty-state">
-          <ShieldAlert size={40} className="access-empty-icon" aria-hidden="true" />
-          <h3 className="access-empty-title">No users yet</h3>
-          <p className="access-empty-description">Invite your first user to get started with organisation access.</p>
-          <Link to={`${basePath}/users/add`} className="access-action-btn access-action-btn is-primary">
-            <Users size={16} aria-hidden="true" />
-            <span>Add user</span>
-          </Link>
-        </div>
-      ) : (
-        <>
-          {/* Desktop: table */}
-          <div className="access-desktop-only">
-            <table className="access-table">
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th className="w-48">Role / Department</th>
-                  <th className="w-32">Status</th>
-                  <th className="w-32">Last active</th>
-                  <th className="w-40">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map(user => {
-                  const status = user.status || 'ACTIVE'
-                  const Icon = statusIcons[status] || Users
-                  return (
-                    <tr key={user.id || user.email}>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <div className="size-8 rounded-[var(--color-access-radius-md)] bg-[var(--color-access-blue-light)] text-[var(--color-access-blue)] grid place-items-center font-bold text-xs">
-                            {(user.firstName || user.email || 'U')[0].toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-[var(--color-access-heading)] truncate">{user.firstName || user.email || 'User'}</p>
-                            <p className="text-xs text-[var(--color-access-body)] truncate">{user.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <p className="text-sm text-[var(--color-access-heading)]">{user.roleName || '—'}</p>
-                        <p className="text-xs text-[var(--color-access-body)]">{user.departmentName || '—'}</p>
-                      </td>
-                      <td>
-                        <span className={`access-badge ${statusVariant[status] || 'access-badge-inactive'}`}>
-                          <Icon size={12} aria-hidden="true" />
-                          {accessStatuses[status] || status}
-                        </span>
-                      </td>
-                      <td>
-                        <p className="text-sm text-[var(--color-access-heading)]">{user.lastSeenAt ? new Date(user.lastSeenAt).toLocaleDateString() : '—'}</p>
-                        <p className="text-xs text-[var(--color-access-body)]">{user.lastSeenAt ? new Date(user.lastSeenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Never'}</p>
-                      </td>
-                      <td>
-                        <Link to={`${basePath}/users/${encodeURIComponent(user.id || user.email)}`} className="access-action-btn access-action-btn">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /><circle cx="12" cy="8" r="7" /></svg>
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile: cards */}
-          <div className="access-mobile-only space-y-2">
-            {users.map(user => {
-              const status = user.status || 'ACTIVE'
-              const Icon = statusIcons[status] || Users
-              return (
-                <Link key={user.id || user.email} to={`${basePath}/users/${encodeURIComponent(user.id || user.email)}`} className="access-user-card">
-                  <div className="size-12 rounded-[var(--color-access-radius-lg)] bg-[var(--color-access-blue-light)] text-[var(--color-access-blue)] grid place-items-center font-bold text-lg">
-                    {(user.firstName || user.email || 'U')[0].toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="access-user-name">{user.firstName || user.email || 'User'}</p>
-                    <p className="access-user-email">{user.email}</p>
-                    <p className="access-user-meta">{user.roleName || '—'} • {user.departmentName || '—'}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`access-badge ${statusVariant[status] || 'access-badge-inactive'}`}>
-                      <Icon size={12} aria-hidden="true" />
-                      {accessStatuses[status] || status}
-                    </span>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        </>
-      )}
+      <div className="access-section-body">{content}</div>
     </section>
   )
 }

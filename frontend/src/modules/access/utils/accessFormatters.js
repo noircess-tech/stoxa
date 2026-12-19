@@ -1,14 +1,14 @@
 export function formatDateTime(value) {
-  if (!value) return '?'
+  if (!value) return '—'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '?'
+  if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 export function formatName(item) {
-  if (!item) return '?'
+  if (!item) return '—'
   const name = [item.firstName, item.lastName].filter(Boolean).join(' ').trim()
-  return name || item.name || item.email || item.username || '?'
+  return name || item.name || item.email || item.username || '—'
 }
 
 export function titleCase(value) {
@@ -16,7 +16,7 @@ export function titleCase(value) {
     .toLowerCase()
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, char => char.toUpperCase())
-    .trim() || '?'
+    .trim() || '—'
 }
 
 export function listSummary(items, key = 'name') {

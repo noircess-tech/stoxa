@@ -3,6 +3,20 @@ export const layouts = [
   { value: 'list', label: 'List' },
 ]
 
+export const applicationMenus = [
+  { id: 'homeLauncher', label: 'Home applications', description: 'Applications menu on your workspace home screen.' },
+  { id: 'pinnedApps', label: 'Pinned applications', description: 'Pinned applications menu on your workspace home screen.' },
+  { id: 'appsCatalogue', label: 'Apps catalogue', description: 'Main applications directory menu.' },
+  { id: 'accessApplications', label: 'Access applications', description: 'Applications grid inside the Access workspace.' },
+]
+
+export const defaultMenuLayouts = {
+  homeLauncher: 'grid',
+  pinnedApps: 'grid',
+  appsCatalogue: 'grid',
+  accessApplications: 'grid',
+}
+
 export const iconSizes = [
   { value: 'small', label: 'Small' },
   { value: 'regular', label: 'Regular' },
@@ -32,4 +46,5 @@ export const defaultPersonalisation = {
   notificationSounds: true,
   highContrast: false,
   favourites: [],
+  menuLayouts: { ...defaultMenuLayouts },
 }

@@ -1,6 +1,7 @@
 import { isNative } from '../mobile/platform.js'
 import { readNativeToken } from '../mobile/native/sessionStorage.js'
 import { publicPaths } from '../constants/routePaths.js'
+import { isDemoModeActive } from '../modules/interactive-demo/demoMode.js'
 import { isOnboardingPreview, previewRouterBase } from '../modules/onboarding-preview/previewConfig.js'
 import { notifySessionExpired, sessionEpoch } from '../modules/sessions/services/sessionEvents.js'
 
@@ -26,7 +27,7 @@ export async function authenticatedFetch(path, options = {}) {
 
 async function requestJson(method, path, data, { credentials = 'include', csrfToken, headers, signal, sessionRequired, ...options } = {}) {
   const pathname = window.location.pathname.toLowerCase()
-  if (pathname === demoRoot || pathname.startsWith(demoRoot + '/')) {
+  if (isDemoModeActive() || pathname === demoRoot || pathname.startsWith(demoRoot + '/')) {
     return Response.json({ code: 'DEMO_API_DISABLED' }, { status: 403 })
   }
   if (import.meta.env.DEV && isOnboardingPreview) {

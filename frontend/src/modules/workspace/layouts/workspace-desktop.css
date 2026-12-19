@@ -258,6 +258,7 @@
 
 .desktop-launcher h2 { margin: 0 0 16px; font-size: 1.125rem; }
 .desktop-app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 95px), 1fr)); gap: 12px 14px; }
+.desktop-app-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .desktop-app-item { position: relative; min-width: 0; border-radius: 10px; }
 .desktop-app-item:hover,
 .desktop-app-item:focus-within { background: var(--workspace-hover); }
@@ -279,9 +280,22 @@
 }
 
 .desktop-app-shortcut:not(:any-link) { color: var(--color-body); }
-.desktop-app-grid [draggable="true"] { cursor: grab; }
+.desktop-app-list .desktop-app-shortcut {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 44px 8px 12px;
+  font-size: 13.5px;
+  text-align: left;
+}
+.desktop-app-grid [draggable="true"],
+.desktop-app-list [draggable="true"] { cursor: grab; }
 .desktop-app-icon { display: grid; flex: none; place-items: center; width: 64px; height: 64px; border-radius: 16px; }
 .desktop-app-icon svg { width: 28px; height: 28px; }
+.desktop-app-list .desktop-app-icon { width: 40px; height: 40px; border-radius: 11px; }
+.desktop-app-list .desktop-app-icon svg { width: 20px; height: 20px; }
 
 .workspace-shell[data-desktop][data-surface="flat"] .desktop-app-icon {
   background: var(--desktop-neutral);
@@ -306,6 +320,7 @@
 
 .desktop-app-pin:hover,
 .desktop-app-pin:focus-visible { color: var(--color-heading); opacity: 1; }
+.desktop-app-list .desktop-app-pin { inset: 50% 10px auto auto; transform: translateY(-50%); }
 
 @media (hover: hover) {
   .desktop-app-item:not(:hover, :focus-within) .desktop-app-pin:not([data-pinned]) { opacity: 0; }

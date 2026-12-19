@@ -1,1 +1,1 @@
-export default function StepNavigator() { return null }
+export { default } from '../../../../components/wizard/StoxaStepper.jsx'

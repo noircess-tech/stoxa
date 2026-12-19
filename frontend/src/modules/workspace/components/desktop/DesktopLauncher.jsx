@@ -7,10 +7,12 @@ import ApplicationIcon from '../applications/ApplicationIcon.jsx'
 
 const pinTransferType = 'application/x-stoxa-pin'
 
-function LauncherGrid({ applications, pinned = false, instructions }) {
+function LauncherGrid({ applications, pinned = false, instructions, menuId = 'homeLauncher' }) {
   const { preferences, toggleFavourite, moveFavourite } = usePersonalisation()
   const t = useWorkspaceText()
-  return <ul className="desktop-app-grid">
+  const activeLayout = preferences.menuLayouts?.[menuId] ?? preferences.layout ?? 'grid'
+  return <ul className={activeLayout === 'list' ? 'desktop-app-list' : 'desktop-app-grid'}
+    data-layout={activeLayout} data-menu-id={menuId}>
     {applications.map(app => {
       const Icon = app.component
       const favourite = preferences.favourites.includes(app.id)
@@ -62,11 +64,11 @@ export default function DesktopLauncher({ applications }) {
     {pinned.length > 0 && <section aria-labelledby={id + '-pinned'}>
       <h2 id={id + '-pinned'}>{t('pinnedApplications')}</h2>
       <p className="sr-only" id={id + '-reorder'}>{t('reorderApplications')}</p>
-      <LauncherGrid applications={pinned} pinned instructions={id + '-reorder'} />
+      <LauncherGrid applications={pinned} pinned instructions={id + '-reorder'} menuId="pinnedApps" />
     </section>}
     <section aria-labelledby={id + '-apps'}>
       <h2 id={id + '-apps'}>{t('applications')}</h2>
-      {applications.length ? <LauncherGrid applications={applications} /> : <p className="text-sm">{t('noApplications')}</p>}
+      {applications.length ? <LauncherGrid applications={applications} menuId="homeLauncher" /> : <p className="text-sm">{t('noApplications')}</p>}
       {saveError && <p role="alert" className="text-sm">{saveError}</p>}
     </section>
   </div>

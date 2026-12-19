@@ -1,1 +1,3 @@
-export default function WizardStepContent() { return null }
+export default function WizardStepContent({ children }) {
+  return <div className="min-w-0">{children}</div>
+}
